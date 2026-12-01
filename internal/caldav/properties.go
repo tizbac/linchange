@@ -335,19 +335,24 @@ func init() {
 			// unable to fetch the handful of events a change touched, which it
 			// then compensates for by re-querying a date range, so the omission
 			// costs a full range query on every edit.
-			reports := []struct{ name string }{
-				{"calendar-query"},
-				{"calendar-multiget"},
-				{"sync-collection"},
+			reports := []struct{ space, name string }{
+				{nsCalDAV, "calendar-query"},
+				{nsCalDAV, "calendar-multiget"},
+				{nsDAV, "sync-collection"},
 			}
 			if r.kind == kindPrincipalCollection {
-				reports = []struct{ name string }{{"principal-property-search"}}
+				reports = []struct{ space, name string }{{nsDAV, "principal-property-search"}}
 			}
+			// The report's own name is an element in the namespace that defines
+			// the report (RFC 4791 §5.1, RFC 6578 §3.2), not an element with no
+			// name at all: `<D:>calendar-query</D:>` is not well-formed XML, and a
+			// parser that rejects the document takes the whole PROPFIND answer
+			// with it, so the client sees a calendar server that answers nothing.
 			supported := el(nsDAV, "supported-report-set")
 			for _, rep := range reports {
 				supported.kids = append(supported.kids,
 					el(nsDAV, "supported-report",
-						el(nsDAV, "report", leaf(nsDAV, "", rep.name))))
+						el(nsDAV, "report", leaf(rep.space, rep.name, ""))))
 			}
 			return supported
 		}))
@@ -376,8 +381,11 @@ func init() {
 		on(kindCalendar, kindCalendarHome),
 		func(r propResource) *node {
 			// Proprietary but universally implemented: Apple and Thunderbird
-			// both look for it to decide whether to show sharing controls.
-			return el(nsDAV, "current-user-type", leaf(nsDAV, "", "unknown"))
+			// both look for it to decide whether to show sharing controls. The
+			// type is an element naming the type, not an element with no name:
+			// `<D:>unknown</D:>` is not well-formed XML and takes the whole
+			// PROPFIND answer down with it in a strict parser.
+			return el(nsDAV, "current-user-type", leaf(nsDAV, "unknown", ""))
 		}))
 
 	define(propSyncToken, liveProp(on(kindCalendar), func(r propResource) *node {

@@ -84,6 +84,61 @@ EMAIL;TYPE=work:bob@example.com
 TEL;TYPE=work:+39 02 1234
 END:VCARD`
 
+// A client that has signed in nowhere has one look at the server before it decides
+// whether a password is worth typing: the OPTIONS answer and the 401. A 401 with no
+// compliance header is what a mail filter's web front answers to every path, and a
+// careful client will not offer a password to that.
+func TestTheServiceAdvertisesAddressbookAccessBeforeAnyLogin(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	svc := contacts.New(db, nil)
+	verifier := mailauth.New(db, nil, nil)
+	srv := carddav.NewServer("/carddav", svc, db, verifier)
+	httpSrv := httptest.NewServer(srv.Handler())
+	defer httpSrv.Close()
+	client := &http.Client{Timeout: 10 * time.Second}
+
+	options, err := client.Do(mustRequest(t, "OPTIONS", httpSrv.URL+"/carddav/", ""))
+	if err != nil {
+		t.Fatalf("OPTIONS /carddav/: %v", err)
+	}
+	defer options.Body.Close()
+	if options.StatusCode != http.StatusOK {
+		t.Fatalf("OPTIONS gave %d, want 200", options.StatusCode)
+	}
+	if !strings.Contains(options.Header.Get("DAV"), "addressbook") {
+		t.Errorf("OPTIONS carries DAV: %q, which does not say this is an address book server", options.Header.Get("DAV"))
+	}
+
+	refused, err := client.Do(mustRequest(t, "PROPFIND", httpSrv.URL+"/carddav/", ""))
+	if err != nil {
+		t.Fatalf("PROPFIND /carddav/ without credentials: %v", err)
+	}
+	defer refused.Body.Close()
+	if refused.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("an unauthenticated PROPFIND gave %d, want 401", refused.StatusCode)
+	}
+	if !strings.Contains(refused.Header.Get("DAV"), "addressbook") {
+		t.Errorf("the 401 carries DAV: %q, which does not say this is an address book server", refused.Header.Get("DAV"))
+	}
+	if !strings.Contains(refused.Header.Get("WWW-Authenticate"), "Basic") {
+		t.Errorf("the 401 carries no challenge: %q", refused.Header.Get("WWW-Authenticate"))
+	}
+}
+
+func mustRequest(t *testing.T, method, url, body string) *http.Request {
+	t.Helper()
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	req, err := http.NewRequest(method, url, reader)
+	if err != nil {
+		t.Fatalf("building %s %s: %v", method, url, err)
+	}
+	return req
+}
+
 func TestCardDAVLifecycle(t *testing.T) {
 	db := testdb.Migrated(t)
 	seedUser(t, db, "alice@example.com")

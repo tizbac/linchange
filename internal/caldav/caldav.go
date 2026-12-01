@@ -74,6 +74,12 @@ type Server struct {
 // connection and a large allocation for as long as it likes.
 const defaultMaxObjectBytes = 1 << 20
 
+// The compliance classes this service advertises, in the DAV header (RFC 4918
+// §10.1). "3" declares the extended-MKCOL namespace, which is how a client
+// learns it may send MKCALENDAR; RFC 5689 requires the namespace itself, since a
+// client that does not know the token has no way to look up what it means.
+const davClasses = "1, 2, 3, access-control, calendar-access"
+
 // NewServer creates a CalDAV server.
 //
 // The verifier is the same one the IMAP, POP3 and SMTP listeners use. A calendar
@@ -141,9 +147,22 @@ func (s *Server) Handler() http.Handler {
 	both(r, "/.well-known/caldav", map[string]http.HandlerFunc{
 		"GET":  s.handleWellKnown,
 		"HEAD": s.handleWellKnown,
+		// A client that has only a domain name probes this path the way it probes
+		// every other one: with PROPFIND. RFC 6764 §4 says the discovery URI
+		// redirects, and a 405 from the router would leave a client that never
+		// logged in with nothing to follow.
+		"PROPFIND": s.handleWellKnown,
 		// OPTIONS is here for the same reason: a client checks what the service
 		// speaks before it has any reason to log in, and the answer describes the
 		// server rather than the caller's resources.
+		"OPTIONS": s.handleOptions,
+	})
+
+	// OPTIONS at the service root is answered before the login too. RFC 4791 §2
+	// requires the DAV header in it, and the header describes the server, not the
+	// caller: a client that has not signed in yet still has to learn whether this
+	// is a calendar server at all before it decides to offer a password.
+	both(r, s.prefix, map[string]http.HandlerFunc{
 		"OPTIONS": s.handleOptions,
 	})
 
@@ -154,7 +173,6 @@ func (s *Server) Handler() http.Handler {
 		private.Use(s.authenticate)
 
 		both(private, s.prefix, map[string]http.HandlerFunc{
-			"OPTIONS":  s.handleOptions,
 			"PROPFIND": s.handleRootPropfind,
 		})
 
@@ -274,10 +292,7 @@ func (s *Server) handleWellKnown(w http.ResponseWriter, r *http.Request) {
 // account at all. Getting it wrong produces a client that connects and then
 // shows an empty calendar with no error anywhere.
 func (s *Server) handleOptions(w http.ResponseWriter, r *http.Request) {
-	// 3 declares the extended-MKCOL namespace, which is how a client learns it
-	// may send MKCALENDAR. RFC 5689 also requires the namespace itself, since a
-	// client that does not know the token has no way to look up what it means.
-	w.Header().Set("DAV", "1, 2, 3, access-control, calendar-access")
+	w.Header().Set("DAV", davClasses)
 	w.Header().Set("Allow", "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, REPORT, MKCALENDAR")
 	w.Header().Set("MS-Author-Via", "DAV")
 	w.WriteHeader(http.StatusOK)
@@ -337,6 +352,13 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 // client shows beside the password box, and "linchange CalDAV" tells a user
 // which of several accounts on the same server they are giving a password to.
 func (s *Server) challenge(w http.ResponseWriter, detail string) {
+	// The compliance classes ride on the challenge itself. RFC 4918 §15.1 puts the
+	// DAV header on the server's answers, and a client that is refused before it
+	// has signed in reads this one to decide whether there is a calendar server
+	// here at all: a bare 401 is what a mail filter's web front answers to every
+	// path, and a careful client will not offer a password to that.
+	w.Header().Set("DAV", davClasses)
+	w.Header().Set("MS-Author-Via", "DAV")
 	w.Header().Set("WWW-Authenticate", `Basic realm="linchange CalDAV", charset="UTF-8"`)
 	if detail != "" {
 		w.Header().Set("X-CalDAV-Error", detail)

@@ -43,6 +43,10 @@ import (
 // card whether the server will accept it.
 const maxResourceSize = 64 * 1024
 
+// The compliance classes this service advertises, in the DAV header (RFC 4918
+// §10.1, RFC 6352 §9).
+const davClasses = "1, 2, 3, access-control, addressbook"
+
 type principalKey struct{}
 
 // Server is the CardDAV service.
@@ -71,7 +75,8 @@ func NewServer(prefix string, svc *contacts.Service, db *sqlx.DB, auth *mailauth
 	}
 }
 
-// Handler returns the authenticated CardDAV handler, mounted at the prefix.
+// Handler returns the CardDAV handler: OPTIONS answered on its own, everything
+// else behind the login.
 func (s *Server) Handler() http.Handler {
 	inner := &webdavcarddav.Handler{
 		Backend: &backend{prefix: s.prefix, contacts: s.contacts},
@@ -81,7 +86,22 @@ func (s *Server) Handler() http.Handler {
 	// TODO). A client trusts that answer, so a read-only share would look
 	// writable until its PUT or DELETE was refused. Correct the property from
 	// the access level this server actually granted.
-	return s.authenticate(s.correctPrivileges(inner))
+	authed := s.authenticate(s.correctPrivileges(inner))
+
+	// OPTIONS describes the server, not the caller, so it is answered before the
+	// login: RFC 6352 §9 requires the DAV header in it, and a client holding no
+	// credentials yet is exactly the one that needs to learn whether an address
+	// book service is here at all.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodOptions {
+			w.Header().Set("DAV", davClasses)
+			w.Header().Set("MS-Author-Via", "DAV")
+			w.Header().Set("Allow", "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, REPORT")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		authed.ServeHTTP(w, r)
+	})
 }
 
 // WellKnownHandler answers the RFC 6764 discovery path.
@@ -119,6 +139,13 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 }
 
 func (s *Server) challenge(w http.ResponseWriter) {
+	// The compliance classes ride on the challenge: RFC 6352 §9 and RFC 4918
+	// §15.1 put the DAV header on the server's answers, and a client that has not
+	// signed in yet reads this one to decide whether an address book server is
+	// here at all. A bare 401 is what a mail filter's web front answers to every
+	// path, and a careful client will not offer a password to that.
+	w.Header().Set("DAV", davClasses)
+	w.Header().Set("MS-Author-Via", "DAV")
 	w.Header().Set("WWW-Authenticate", `Basic realm="linchange CardDAV", charset="UTF-8"`)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusUnauthorized)

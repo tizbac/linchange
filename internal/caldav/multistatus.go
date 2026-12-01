@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"net/http"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -35,6 +36,18 @@ func (e *davError) Error() string {
 	return "caldav: " + e.Detail
 }
 
+// condition is the element naming the rule a request broke (RFC 4918 §14.2).
+//
+// The codes are written with their namespace in the source — "DAV:not-found" —
+// because that is how a condition is referred to in the specification and in a
+// log line. In the document it is an element *in* the DAV namespace, and an
+// element name may not contain a colon: `<D:DAV:not-found/>` is not XML 1.0, and
+// a strict parser rejects the whole body, leaving the client with a status code
+// and no explanation.
+func condition(code string) *node {
+	return el(nsDAV, strings.TrimPrefix(code, "DAV:"))
+}
+
 // write emits the error as a DAV:error document.
 //
 // A GET or PUT failure is answered in the body rather than by the status line
@@ -43,7 +56,7 @@ func (e *davError) Error() string {
 func (e *davError) write(w http.ResponseWriter) {
 	body := el(nsDAV, "error")
 	if e.Code != "" {
-		body.kids = append(body.kids, el(nsDAV, e.Code))
+		body.kids = append(body.kids, condition(e.Code))
 	}
 	if e.Detail != "" {
 		body.kids = append(body.kids, leaf(nsDAV, "responsedescription", e.Detail))
@@ -174,7 +187,7 @@ func (m *multiStatus) renderResponse(resp response) *node {
 		// rule behind it, and RFC 6578 §3.6 shows that response carrying a status
 		// and nothing else.
 		if resp.status.Code != "" {
-			out.kids = append(out.kids, el(nsDAV, "error", el(nsDAV, resp.status.Code)))
+			out.kids = append(out.kids, el(nsDAV, "error", condition(resp.status.Code)))
 		}
 		return out
 	}

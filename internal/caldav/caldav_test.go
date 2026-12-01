@@ -335,6 +335,67 @@ func TestNoCredentialsAreAnsweredWithAChallenge(t *testing.T) {
 	}
 }
 
+// A client that has not signed in yet decides whether to offer a password from the
+// refusal it got. A 401 with no compliance header is what a mail filter's web front
+// answers to every path, and a careful client will not send a password to that: the
+// account is never added, and the user is left with no way to add it.
+func TestTheChallengeSaysThisIsACalendarServer(t *testing.T) {
+	h := newHarness(t)
+
+	resp, _ := h.doAnon("PROPFIND", "/caldav/", "", nil)
+	dav := resp.Header.Get("DAV")
+	if !strings.Contains(dav, "calendar-access") {
+		t.Errorf("the 401 carries DAV: %q, which does not say this is a calendar server", dav)
+	}
+	if !strings.Contains(dav, "3") {
+		t.Errorf("the 401 carries DAV: %q, which does not declare the extended-MKCOL class a MKCALENDAR needs", dav)
+	}
+	if resp.Header.Get("MS-Author-Via") != "DAV" {
+		t.Errorf("MS-Author-Via is %q, want DAV", resp.Header.Get("MS-Author-Via"))
+	}
+}
+
+// The service root answers OPTIONS before the login for the same reason: the header
+// describes the server, not the caller.
+func TestOptionsAtTheServiceRootNeedsNoLogin(t *testing.T) {
+	h := newHarness(t)
+
+	resp, _ := h.doAnon("OPTIONS", "/caldav/", "", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("got %d, want 200", resp.StatusCode)
+	}
+	if !strings.Contains(resp.Header.Get("DAV"), "calendar-access") {
+		t.Errorf("DAV: %q does not mention calendar-access", resp.Header.Get("DAV"))
+	}
+}
+
+// A client holding only a domain name probes the discovery path the way it probes
+// every other one: with PROPFIND. Answering 405 there leaves it with nothing to
+// follow, and no account ever gets added.
+func TestTheDiscoveryPathRedirectsAProbeWithoutCredentials(t *testing.T) {
+	h := newHarness(t)
+
+	client := *h.srv.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+	req, err := http.NewRequest("PROPFIND", h.srv.URL+"/.well-known/caldav", nil)
+	if err != nil {
+		t.Fatalf("build the request: %v", err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("PROPFIND /.well-known/caldav: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("got %d, want 302", resp.StatusCode)
+	}
+	if loc := resp.Header.Get("Location"); loc != "/caldav/" {
+		t.Errorf("the redirect points at %q, want %q", loc, "/caldav/")
+	}
+}
+
 // A wrong password and an account that does not exist must be the same answer.
 // Anything else lets a caller enumerate accounts by timing or by status code.
 func TestAWrongPasswordIsIndistinguishableFromAnAccountThatDoesNotExist(t *testing.T) {
@@ -399,6 +460,36 @@ func TestTheDiscoveryDocumentIsAtTheRootOfTheOrigin(t *testing.T) {
 	}
 	if loc := resp.Header.Get("Location"); loc != "/caldav/" {
 		t.Errorf("the redirect points at %q, want %q", loc, "/caldav/")
+	}
+}
+
+// The condition element is an element in the DAV namespace, not one whose name
+// carries the prefix. `<D:DAV:not-found/>` is not XML 1.0 — a colon cannot appear
+// in an element name — and a strict parser rejects the whole body, leaving the
+// client with a status code and no reason to show the user.
+func TestAnErrorBodyIsWellFormedXML(t *testing.T) {
+	h := newHarness(t)
+
+	resp, body := h.do("MKCALENDAR", calPath("Work"), `<?xml version="1.0"?>
+<C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:set><D:prop><D:displayname>Something else</D:displayname><C:calendar/></D:prop></D:set></C:mkcalendar>`, nil)
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("got %d, want 409", resp.StatusCode)
+	}
+	var doc struct {
+		XMLName xml.Name `xml:"error"`
+		Detail  string   `xml:"responsedescription"`
+	}
+	if err := xml.Unmarshal([]byte(body), &doc); err != nil {
+		t.Fatalf("the error body is not well-formed XML (%v): %s", err, body)
+	}
+	if doc.XMLName.Local != "error" {
+		t.Errorf("the body's root is %q, want error", doc.XMLName.Local)
+	}
+	if doc.Detail == "" {
+		t.Errorf("the body carries no responsedescription: %s", body)
+	}
+	if !strings.Contains(body, "<D:displayname/>") {
+		t.Errorf("the condition is not named as an element of the DAV namespace: %s", body)
 	}
 }
 

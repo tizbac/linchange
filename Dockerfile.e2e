@@ -1,0 +1,18 @@
+# Lean Linchange image for end-to-end tests: the Go server only, no Angular build.
+FROM golang:1.27.3-alpine AS builder
+WORKDIR /app
+RUN apk add --no-cache gcc musl-dev make
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=1 go build -o /app/linchange ./cmd/linchange/
+
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates tzdata curl
+RUN addgroup -g 1000 linchange && adduser -D -u 1000 -G linchange linchange
+WORKDIR /app
+COPY --from=builder /app/linchange ./linchange
+RUN mkdir -p /var/lib/linchange && chown -R linchange:linchange /var/lib/linchange /app
+USER linchange
+EXPOSE 8080
+ENTRYPOINT ["./linchange"]
