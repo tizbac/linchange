@@ -7,6 +7,11 @@ set -euo pipefail
 # Defaults
 VERSION="${1:-$(git describe --tags --always --dirty 2>/dev/null || echo 'dev')}"
 OUTPUT_DIR="${2:-/tmp/linchange-pkg}"
+# The build steps cd around the repository, so the output directory is made
+# absolute here: a relative one would be read against whichever directory the
+# script is standing in when it copies the web frontend.
+mkdir -p "${OUTPUT_DIR}"
+OUTPUT_DIR="$(cd "${OUTPUT_DIR}" && pwd)"
 PROJECT_NAME="linchange"
 MAINTAINER="linchange <admin@linchange.example>"
 DESCRIPTION="Self-hosted mail server with webmail, calendar, and admin panel"
