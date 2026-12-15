@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -318,19 +319,16 @@ func (s *Server) createApplicationToken(ctx context.Context, q store.Querier, ad
 	return applicationPasswordPrefix + prefix + "_" + secretPart, row, nil
 }
 
-// appTokenVerificationURL is the page the person opens to approve. It uses the
-// origin the client reached this server at, so a deployment on a non-standard
-// port or behind a proxy sends the browser to the address that works. It is an
-// absolute address because the client hands it to a browser.
-func (s *Server) appTokenVerificationURL(r *http.Request, userCode string) string {
-	scheme := "http"
-	if r.TLS != nil {
-		scheme = "https"
+// appTokenVerificationURL is the page the person opens to approve. It is built
+// from the configured public address, never from the Host or forwarded headers
+// of an unauthenticated request: either is attacker-controlled and would let a
+// caller make the device flow return a phishing URL.
+func (s *Server) appTokenVerificationURL(_ *http.Request, userCode string) string {
+	base := strings.TrimSuffix(strings.TrimSpace(s.publicURL), "/")
+	if base == "" {
+		return "/app-auth?code=" + url.QueryEscape(userCode)
 	}
-	if forwarded := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]); forwarded == "https" || forwarded == "http" {
-		scheme = forwarded
-	}
-	return scheme + "://" + r.Host + "/app-auth?code=" + userCode
+	return base + "/app-auth?code=" + url.QueryEscape(userCode)
 }
 
 // newUserCode makes the short code the page shows. It avoids characters that

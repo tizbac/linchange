@@ -315,6 +315,10 @@ func (s *Server) chatConversationFor(w http.ResponseWriter, r *http.Request) (ch
 	}
 	member, err := s.chat.IsMember(r.Context(), conv.ID, Principal(r.Context()).Address)
 	if err != nil {
+		if errors.Is(err, chat.ErrMeetingExpired) || errors.Is(err, chat.ErrMeetingCancelled) {
+			s.writeError(w, http.StatusGone, err.Error())
+			return chat.Conversation{}, false
+		}
 		s.writeError(w, http.StatusInternalServerError, "could not check the conversation")
 		return chat.Conversation{}, false
 	}
@@ -329,6 +333,8 @@ func (s *Server) writeChatError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, chat.ErrInvalid):
 		s.writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, chat.ErrMeetingExpired), errors.Is(err, chat.ErrMeetingCancelled):
+		s.writeError(w, http.StatusGone, err.Error())
 	case errors.Is(err, chat.ErrNotMember), errors.Is(err, chat.ErrNotFound):
 		s.writeError(w, http.StatusNotFound, "no such conversation")
 	default:

@@ -66,6 +66,28 @@ func withTimestamps(s lockout.State, now time.Time) lockout.State {
 	return s
 }
 
+// LockSubject serialises concurrent login attempts for an account and source
+// address inside the caller's transaction. Without it, a parallel burst can
+// read the same failure count, all pass the lock check, and overwrite each
+// other's increments, so the lockout threshold can be evaded.
+func (a *AuthAttempts) LockSubject(ctx context.Context, q Querier, address string, ip netip.Addr) error {
+	if address != "" {
+		if _, err := q.ExecContext(ctx,
+			`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+			"auth-account:"+address); err != nil {
+			return fmt.Errorf("store: locking auth attempts for account: %w", err)
+		}
+	}
+	if ip.IsValid() {
+		if _, err := q.ExecContext(ctx,
+			`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+			"auth-ip:"+ip.String()); err != nil {
+			return fmt.Errorf("store: locking auth attempts for address: %w", err)
+		}
+	}
+	return nil
+}
+
 // AccountState reads the recorded failures for an address.
 //
 // An address with no row is a clean slate rather than an error, so the caller

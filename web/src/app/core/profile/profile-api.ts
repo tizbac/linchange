@@ -76,8 +76,13 @@ export class ProfileApi {
     );
   }
 
-  setRecoveryEmail(email: string): Promise<void> {
-    return firstValueFrom(this.http.put<void>(`${API}/profile/recovery-email`, { email }));
+  setRecoveryEmail(email: string, currentPassword: string): Promise<void> {
+    return firstValueFrom(
+      this.http.put<void>(`${API}/profile/recovery-email`, {
+        email,
+        current_password: currentPassword,
+      }),
+    );
   }
 
   setOutOfOffice(setting: OutOfOffice): Promise<OutOfOffice> {

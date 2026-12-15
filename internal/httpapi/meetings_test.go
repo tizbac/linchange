@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"net/http"
 	"regexp"
 	"strings"
 	"testing"
@@ -374,6 +375,66 @@ func TestMeetingsLifecycle(t *testing.T) {
 
 	if code, body := do(t, srv, "POST", "/api/v1/meetings/"+uid+"/resend", nil, auth); code != 400 {
 		t.Errorf("resend of a cancelled meeting = %d %v, want 400", code, body)
+	}
+}
+
+// Meeting rooms cannot be opened by clients and stop working once the meeting
+// expires or is cancelled, even for authenticated participants.
+func TestMeetingChatRoomRequiresLiveMeeting(t *testing.T) {
+	db := testMigratedDB(t)
+	srv, _ := newMeetingsServer(t, db)
+	seedUser(t, db, "alice@example.com", "local", true, true)
+	seedUser(t, db, "bob@example.com", "local", true, true)
+	setPassword(t, db, "alice@example.com", "correct horse battery staple")
+	setPassword(t, db, "bob@example.com", "correct horse battery staple")
+	alice := adminToken(t, srv, "alice@example.com")
+	bob := adminToken(t, srv, "bob@example.com")
+
+	start := time.Now().UTC().Add(48 * time.Hour).Truncate(time.Second)
+	code, created := do(t, srv, http.MethodPost, "/api/v1/meetings", map[string]any{
+		"title": "Private room", "start": start, "end": start.Add(time.Hour),
+		"attendees": []map[string]string{{"address": "bob@example.com"}},
+	}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("create meeting = %d %v, want 201", code, created)
+	}
+	uid := mustField(t, created, "uid")
+	var room string
+	if err := db.Get(&room, `SELECT chat_conversation FROM meetings WHERE uid = $1`, uid); err != nil {
+		t.Fatalf("reading meeting room: %v", err)
+	}
+	if room == "" {
+		t.Fatal("meeting created without a chat room")
+	}
+
+	// A client cannot choose the meeting kind through the chat REST endpoint.
+	code, body := do(t, srv, http.MethodPost, "/api/v1/chat/conversations", map[string]any{
+		"kind": "meeting", "title": "forged", "members": []string{"bob@example.com"},
+	}, alice)
+	if code != http.StatusBadRequest {
+		t.Fatalf("client-created meeting room = %d %v, want 400", code, body)
+	}
+
+	historyPath := "/api/v1/chat/conversations/" + room + "/messages"
+	if code, body := do(t, srv, http.MethodGet, historyPath, nil, bob); code != http.StatusOK {
+		t.Fatalf("live meeting history = %d %v, want 200", code, body)
+	}
+
+	if _, err := db.Exec(`UPDATE meetings SET expires_at = now() - interval '1 minute' WHERE uid = $1`, uid); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := do(t, srv, http.MethodGet, historyPath, nil, bob); code != http.StatusGone {
+		t.Fatalf("expired meeting history = %d %v, want 410", code, body)
+	}
+
+	if _, err := db.Exec(`UPDATE meetings SET expires_at = now() + interval '1 hour' WHERE uid = $1`, uid); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := do(t, srv, http.MethodPost, "/api/v1/meetings/"+uid+"/cancel", nil, alice); code != http.StatusOK {
+		t.Fatalf("cancel meeting = %d %v, want 200", code, body)
+	}
+	if code, body := do(t, srv, http.MethodGet, historyPath, nil, bob); code != http.StatusGone {
+		t.Fatalf("cancelled meeting history = %d %v, want 410", code, body)
 	}
 }
 

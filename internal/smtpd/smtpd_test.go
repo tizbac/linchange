@@ -54,6 +54,7 @@ func newBackend(t *testing.T, dir login.Directory) (*Backend, *sqlx.DB) {
 		store.NewSendCounters(),
 		store.NewSharedMailboxes(),
 		store.NewSharedMailboxGrants(),
+		100,
 	), db
 }
 
@@ -250,7 +251,7 @@ func TestAuthenticateSharedMailbox(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("declaring shared mailbox: %v", err)
 	}
-	if err := store.NewSharedMailboxGrants().Grant(context.Background(), db, "shared@example.com", "user@example.com", policy.GrantEditor, &[]string{"user@example.com"}[0]); err != nil {
+	if err := store.NewSharedMailboxGrants().Grant(context.Background(), db, "shared@example.com", "user@example.com", policy.GrantOwner, &[]string{"user@example.com"}[0]); err != nil {
 		t.Fatalf("granting shared access: %v", err)
 	}
 
@@ -272,7 +273,7 @@ func TestAuthenticateSharedMailbox(t *testing.T) {
 }
 
 // TestAuthenticateSharedMailboxAccessDenied proves that a user without
-// write access to a shared mailbox cannot use the #shared syntax.
+// owner access to a shared mailbox cannot use the #shared syntax to send as it.
 func TestAuthenticateSharedMailboxAccessDenied(t *testing.T) {
 	dir := &stubDirectory{ok: false}
 	backend, db := newBackend(t, dir)
@@ -314,5 +315,18 @@ func TestAuthenticateSharedMailboxAccessDenied(t *testing.T) {
 	}
 	if s.authenticated {
 		t.Error("login must not succeed")
+	}
+
+	// Editing the mailbox is not sending as it; only the owner grant allows
+	// submitting with the shared sender identity.
+	if err := store.NewSharedMailboxGrants().Grant(context.Background(), db, "shared@example.com", "user@example.com", policy.GrantEditor, &[]string{"user@example.com"}[0]); err != nil {
+		t.Fatalf("raising shared access to editor: %v", err)
+	}
+	s = &session{backend: backend}
+	if err := s.authenticate("user@example.com#shared@example.com", "password"); err == nil {
+		t.Fatal("login must fail for an editor grant (owner is required to send as)")
+	}
+	if s.authenticated {
+		t.Error("editor login must not succeed")
 	}
 }

@@ -19,6 +19,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"github.com/linchange/linchange/config"
 	"github.com/linchange/linchange/internal/blobstore"
 	"github.com/linchange/linchange/internal/delivery"
 	"github.com/linchange/linchange/internal/imapd"
@@ -55,6 +56,12 @@ type Options struct {
 	// body is only bounded so far; this is the limit that has to hold.
 	MaxAttachmentBytes int64
 	MaxMessageBytes    int64
+	// Submission carries the outbound send policy (daily cap and whether a
+	// domain admin may override it per user/domain).
+	Submission config.Submission
+	// MaxRecipients caps the number of envelope recipients on one send. Zero
+	// keeps the built-in default.
+	MaxRecipients int
 }
 
 // Service is the mail reading and writing surface.
@@ -66,6 +73,10 @@ type Service struct {
 	outbound           delivery.Config
 	maxAttachmentBytes int64
 	maxMessageBytes    int64
+	maxRecipients      int
+	dailySendLimit     int
+	dailyLimitOverride bool
+	sendCounters       *store.SendCounters
 
 	mailboxes  *imapd.MailboxRepo
 	messages   *imapd.MessageRepo
@@ -122,6 +133,10 @@ func New(opts Options) (*Service, error) {
 	if maxMessage <= 0 {
 		maxMessage = defaultMaxMessageBytes
 	}
+	maxRecipients := opts.MaxRecipients
+	if maxRecipients <= 0 {
+		maxRecipients = 100
+	}
 
 	return &Service{
 		db:                 opts.DB,
@@ -131,6 +146,10 @@ func New(opts Options) (*Service, error) {
 		outbound:           opts.Outbound,
 		maxAttachmentBytes: maxAttachment,
 		maxMessageBytes:    maxMessage,
+		maxRecipients:      maxRecipients,
+		dailySendLimit:     opts.Submission.DailySendLimit,
+		dailyLimitOverride: opts.Submission.DailySendLimitOverridable,
+		sendCounters:       store.NewSendCounters(),
 		mailboxes:          imapd.NewMailboxRepo(),
 		messages:           imapd.NewMessageRepo(),
 		users:              store.NewUsers(),

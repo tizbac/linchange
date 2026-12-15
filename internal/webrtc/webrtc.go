@@ -24,6 +24,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -146,13 +147,20 @@ func New(cfg config.WebRTC, fallbackIP string, log *slog.Logger) (*Service, erro
 	server, err := turn.NewServer(turn.ServerConfig{
 		Realm:       s.realm,
 		AuthHandler: s.authHandler,
+		// A relay allocation is not a general-purpose proxy. Pion's default
+		// permission handler allows every peer, including loopback and
+		// private networks reachable from this host; restrict relayed peers to
+		// routable unicast addresses so a TURN credential cannot be used to
+		// probe the server's own network.
 		PacketConnConfigs: []turn.PacketConnConfig{{
 			PacketConn:            udpConn,
 			RelayAddressGenerator: relay,
+			PermissionHandler:     allowedRelayPeer,
 		}},
 		ListenerConfigs: []turn.ListenerConfig{{
 			Listener:              tcpListener,
 			RelayAddressGenerator: relay,
+			PermissionHandler:     allowedRelayPeer,
 		}},
 		// Pion logs every allocation at info level. The server's own log
 		// already says it started, and per-allocation lines would drown a
@@ -259,6 +267,34 @@ func (s *Service) authHandler(username, realm string, _ net.Addr) ([]byte, bool)
 		return nil, false
 	}
 	return turn.GenerateAuthKey(username, realm, s.credential(username)), true
+}
+
+// allowedRelayPeer rejects relay peers that could be used to reach services on
+// the host or its local networks: loopback, link-local, multicast,
+// unspecified, private ranges and carrier-grade NAT. Media peers on the public
+// internet remain permitted.
+func allowedRelayPeer(_ net.Addr, peerIP net.IP) bool {
+	if peerIP == nil {
+		return false
+	}
+	ip, ok := netip.AddrFromSlice(peerIP)
+	if !ok {
+		return false
+	}
+	ip = ip.Unmap().WithZone("")
+	if !ip.IsValid() || ip.IsLoopback() || ip.IsUnspecified() ||
+		ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsInterfaceLocalMulticast() || ip.IsMulticast() || ip.IsPrivate() {
+		return false
+	}
+	// 100.64.0.0/10 is carrier-grade NAT, not a public peer either.
+	if ip.Is4() {
+		b := ip.As4()
+		if b[0] == 100 && b[1] >= 64 && b[1] <= 127 {
+			return false
+		}
+	}
+	return true
 }
 
 // credential is the password for a username: base64(HMAC-SHA1(secret,

@@ -26,10 +26,10 @@ func TestApplicationPasswordDeviceFlow(t *testing.T) {
 	if device == "" || userCode == "" || !strings.Contains(verify, "/app-auth?code=") {
 		t.Fatalf("incomplete approval: %v", started)
 	}
-	// The browser is sent to the origin the client reached, not to a configured
-	// hostname that may be a different address or port.
-	if !strings.HasPrefix(verify, "http://example.com/app-auth?code=") {
-		t.Fatalf("the verification address = %q, want the request's origin", verify)
+	// The browser is sent to the configured public origin, not to a Host or
+	// forwarded header supplied by the caller.
+	if !strings.HasPrefix(verify, "http://mail.test.invalid/app-auth?code=") {
+		t.Fatalf("the verification address = %q, want the configured public URL", verify)
 	}
 
 	// The browser page names what is asking, only to a signed-in person.

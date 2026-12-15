@@ -111,6 +111,28 @@ func TestAuthHandlerAcceptsFreshAndRefusesExpired(t *testing.T) {
 	}
 }
 
+func TestAllowedRelayPeerRejectsInternalAddresses(t *testing.T) {
+	denied := []string{
+		"127.0.0.1", "::1", "0.0.0.0", "10.0.0.5", "172.16.1.2", "192.168.1.10",
+		"169.254.1.2", "fe80::1", "224.0.0.1", "ff02::1", "100.64.0.1",
+	}
+	for _, raw := range denied {
+		ip := net.ParseIP(raw)
+		if allowedRelayPeer(nil, ip) {
+			t.Errorf("relay peer %s was allowed", raw)
+		}
+	}
+	for _, raw := range []string{"198.51.100.7", "203.0.113.9", "2001:db8::5"} {
+		ip := net.ParseIP(raw)
+		if !allowedRelayPeer(nil, ip) {
+			t.Errorf("public relay peer %s was refused", raw)
+		}
+	}
+	if allowedRelayPeer(nil, nil) {
+		t.Error("a nil peer address was allowed")
+	}
+}
+
 // TestBuiltInServerStarts binds a real socket pair and shuts it down again, so
 // the Pion wiring and the advertised port are exercised rather than only the
 // credential arithmetic.

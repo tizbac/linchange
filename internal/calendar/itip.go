@@ -135,7 +135,7 @@ func (s *Service) Apply(ctx context.Context, q store.Querier, who policy.Princip
 	case ical.MethodRequest:
 		return s.applyRequest(ctx, q, who, ev, in)
 	case ical.MethodReply:
-		return s.applyReply(ctx, q, ev)
+		return s.applyReply(ctx, q, who, ev)
 	case ical.MethodCancel:
 		return s.applyCancel(ctx, q, who, ev)
 	case ical.MethodAdd:
@@ -262,7 +262,7 @@ func autoAnswer(ev ical.Event, address string) (ical.Attendee, bool) {
 }
 
 // applyReply records an answer to an invitation.
-func (s *Service) applyReply(ctx context.Context, q store.Querier, ev ical.Event) (Applied, error) {
+func (s *Service) applyReply(ctx context.Context, q store.Querier, who policy.Principal, ev ical.Event) (Applied, error) {
 	result := Applied{Method: ical.MethodReply, UID: ev.UID}
 
 	// A REPLY names the answering party as its sole attendee.
@@ -275,6 +275,14 @@ func (s *Service) applyReply(ctx context.Context, q store.Querier, ev ical.Event
 	if answer.PartStat == "" {
 		result.Action = ActionIgnored
 		result.Note = "the reply carries no answer"
+		return result, nil
+	}
+	// A REPLY speaks only for its sender. Without this check an attendee could
+	// put another guest's address in the document (or claim to be the organiser
+	// answering for a guest) and change that person's answer.
+	if !strings.EqualFold(strings.TrimSpace(answer.Address), strings.TrimSpace(who.Address)) {
+		result.Action = ActionIgnored
+		result.Note = "the reply's attendee is not the authenticated sender"
 		return result, nil
 	}
 

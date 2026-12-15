@@ -1141,6 +1141,15 @@ func (s *Server) handleEventICS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Exporting an event is a read of the calendar it lives on. Checking the
+	// calendar before loading the event keeps the same ownership/share rule as
+	// handleGetEvent; checking only the path/event id relationship would let
+	// any authenticated caller read any event by guessing two small integers.
+	if _, err := s.calendar.Readable(ctx, s.db, Principal(ctx), id); err != nil {
+		s.writeError(w, mapErrorCode(err), err.Error())
+		return
+	}
+
 	row, err := store.NewEvents().Get(ctx, s.db, eventID)
 	if err != nil {
 		s.writeError(w, mapErrorCode(err), err.Error())
@@ -1176,6 +1185,24 @@ func (s *Server) handleEventInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	who := Principal(ctx)
+	cal, err := s.calendar.Readable(ctx, s.db, who, id)
+	if err != nil {
+		s.writeError(w, mapErrorCode(err), err.Error())
+		return
+	}
+	level, err := s.calendar.Level(ctx, s.db, who, cal)
+	if err != nil {
+		s.writeError(w, mapErrorCode(err), err.Error())
+		return
+	}
+	// Generating an invitation rewrites the organizer to the caller, so it is
+	// a write-side action on the calendar and not available to a read-only share.
+	if level != store.CalendarShareWrite {
+		s.writeError(w, http.StatusForbidden, "you do not have write access to that calendar")
+		return
+	}
+
 	row, err := store.NewEvents().Get(ctx, s.db, eventID)
 	if err != nil {
 		s.writeError(w, mapErrorCode(err), err.Error())
@@ -1196,7 +1223,6 @@ func (s *Server) handleEventInvite(w http.ResponseWriter, r *http.Request) {
 
 	// The organizer must be the calendar owner for the invitation to be valid.
 	// The stored event may have a different organizer if it was received via iTIP.
-	who := Principal(ctx)
 	ev.Organizer = ical.Organizer{Address: who.Address}
 
 	// Generate the iTIP REQUEST

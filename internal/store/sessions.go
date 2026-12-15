@@ -83,12 +83,45 @@ func (s Session) Live(now time.Time) bool {
 	return s.RevokedAt == nil && now.Before(s.ExpiresAt)
 }
 
-// Sessions reads and writes the sessions table.
-type Sessions struct{}
+// Sessions reads and writes the sessions table, applying the deployment's
+// configured idle and absolute lifetimes.
+type Sessions struct {
+	absoluteTTL time.Duration
+	idleTTL     time.Duration
+}
 
-// NewSessions returns a repository. It is stateless, so this is free and the
-// value can be constructed anywhere.
-func NewSessions() *Sessions { return &Sessions{} }
+// NewSessions returns a repository using the package defaults. Callers that
+// have a configuration should use NewSessionsWithTTLs instead.
+func NewSessions() *Sessions {
+	return &Sessions{absoluteTTL: DefaultSessionAbsoluteTTL, idleTTL: DefaultSessionIdleTTL}
+}
+
+// NewSessionsWithTTLs returns a repository enforcing the configured lifetimes.
+// A non-positive value keeps the package default so a hand-built test config
+// cannot accidentally make sessions immortal.
+func NewSessionsWithTTLs(absolute, idle time.Duration) *Sessions {
+	if absolute <= 0 {
+		absolute = DefaultSessionAbsoluteTTL
+	}
+	if idle <= 0 {
+		idle = DefaultSessionIdleTTL
+	}
+	return &Sessions{absoluteTTL: absolute, idleTTL: idle}
+}
+
+func (s *Sessions) absoluteTTLOrDefault() time.Duration {
+	if s != nil && s.absoluteTTL > 0 {
+		return s.absoluteTTL
+	}
+	return DefaultSessionAbsoluteTTL
+}
+
+func (s *Sessions) idleTTLOrDefault() time.Duration {
+	if s != nil && s.idleTTL > 0 {
+		return s.idleTTL
+	}
+	return DefaultSessionIdleTTL
+}
 
 // CreateSessionRequest is what a completed login supplies.
 type CreateSessionRequest struct {
@@ -189,7 +222,7 @@ func (s *Sessions) Create(ctx context.Context, q Querier, req CreateSessionReque
 	}
 	absolute := req.AbsoluteTTL
 	if absolute <= 0 {
-		absolute = DefaultSessionAbsoluteTTL
+		absolute = s.absoluteTTLOrDefault()
 	}
 
 	principal, err := LoadPrincipal(ctx, q, req.Address)
@@ -346,7 +379,7 @@ func (s *Sessions) LoadForRefresh(ctx context.Context, q Querier, id, refreshTok
 	}
 
 	session := row.toSession()
-	if err := s.checkLive(session, DefaultSessionIdleTTL); err != nil {
+	if err := s.checkLive(session, s.idleTTLOrDefault()); err != nil {
 		return Session{}, err
 	}
 	if !session.Principal.Enabled {
@@ -519,7 +552,7 @@ func (s *Sessions) fetch(ctx context.Context, q Querier, id string) (Session, er
 	}
 
 	session := row.toSession()
-	if err := s.checkLive(session, DefaultSessionIdleTTL); err != nil {
+	if err := s.checkLive(session, s.idleTTLOrDefault()); err != nil {
 		return Session{}, err
 	}
 	if !session.Principal.Enabled {

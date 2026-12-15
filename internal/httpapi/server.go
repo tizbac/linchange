@@ -10,10 +10,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -170,6 +172,15 @@ type Server struct {
 	// hostname is the installation's own name, which the health check compares
 	// against the reverse DNS entries of the outbound address.
 	hostname string
+	// trustedProxies are the reverse proxy CIDRs whose forwarded headers are
+	// believed. Empty means the plain TCP peer is always the client and headers
+	// such as X-Forwarded-For/Proto are ignored.
+	trustedProxies []string
+	proxyPrefixes  []netip.Prefix
+	// behindTLSProxy says the plain HTTP listener is reached through a TLS
+	// terminating proxy. Only then is X-Forwarded-Proto honoured, and only from
+	// a trusted proxy peer.
+	behindTLSProxy bool
 }
 
 // Options are the inputs to New.
@@ -285,6 +296,18 @@ func New(opts Options) (*Server, error) {
 	// principal may do. Constructing it per consumer would work until the day
 	// one consumer learned a switch the others did not, and then impersonation
 	// would be permitted in one place and refused in another.
+	trustedProxies := make([]string, 0, len(cfg.Server.TrustedProxies))
+	proxyPrefixes := make([]netip.Prefix, 0, len(cfg.Server.TrustedProxies))
+	for _, raw := range cfg.Server.TrustedProxies {
+		trimmed := strings.TrimSpace(raw)
+		prefix, perr := netip.ParsePrefix(trimmed)
+		if perr != nil {
+			return nil, fmt.Errorf("httpapi: server.trusted_proxies %q is not a CIDR block", raw)
+		}
+		trustedProxies = append(trustedProxies, trimmed)
+		proxyPrefixes = append(proxyPrefixes, prefix)
+	}
+
 	pol := policy.Policy{
 		Impersonation: policy.Impersonation{
 			Allowed:       cfg.Auth.Impersonation.Allowed,
@@ -293,12 +316,17 @@ func New(opts Options) (*Server, error) {
 		},
 	}
 
+	// One session repository enforces the configured idle and absolute
+	// lifetimes everywhere a token or session is issued or checked. Creating
+	// it once keeps login, refresh and request authorization on the same rule.
+	sessions := store.NewSessionsWithTTLs(cfg.Auth.Session.AbsoluteTimeout, cfg.Auth.Session.IdleTimeout)
+
 	auth, err := login.New(login.Options{
 		Credentials: store.NewCredentials(),
 		Enrolments:  store.NewTOTP(),
 		Attempts:    store.NewAuthAttempts(),
 		Challenges:  store.NewChallenges(),
-		Sessions:    store.NewSessions(),
+		Sessions:    sessions,
 		// The two repositories below are what make impersonation more than a
 		// configuration switch: one holds the per-user permission and the
 		// other records that it was used. They are stateless, so sharing the
@@ -334,15 +362,59 @@ func New(opts Options) (*Server, error) {
 		return nil, err
 	}
 
-	// The reset link email is an outbox send that arrives with P3; until then a
-	// nil sinker means the token is stored and treated as sent, which keeps the
-	// flow exercisable end to end.
+	// The webmail service is built here so the HTTP layer only calls methods on
+	// it. It is the same object the inbound delivery path will use to apply
+	// rules, so a rule behaves identically however a message arrived.
+	mailService, err := webmail.New(webmail.Options{
+		DB:              opts.DB,
+		Blobs:           opts.Blobs,
+		Logger:          log,
+		Hostname:        cfg.Server.Hostname,
+		Submission:      cfg.Mail.Submission,
+		MaxRecipients:   cfg.Mail.RecipientsPerMessage,
+		MaxMessageBytes: cfg.Mail.MaxMessageBytes,
+		Outbound: delivery.Config{
+			SMTP: delivery.SMTPConfig{
+				Host:           cfg.Mail.Outbound.SMTPHost,
+				Port:           cfg.Mail.Outbound.SMTPPort,
+				TLS:            cfg.Mail.Outbound.SMTPStartTLS,
+				ConnectTimeout: cfg.Mail.Outbound.ConnectTimeout,
+				CommandTimeout: cfg.Mail.Outbound.CommandTimeout,
+				Username:       cfg.Mail.Outbound.SMTPUsername,
+				Password:       cfg.Mail.Outbound.SMTPPassword,
+			},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	publicURL := strings.TrimSuffix(cfg.MeetingsPublicURL(), "/")
+	// The reset link is delivered through the ordinary outbox. A sinker that
+	// silently did nothing made the self-service flow look healthy while no
+	// mail ever left the server.
+	resetSink := func(ctx context.Context, to, token string, expiresAt time.Time) error {
+		link := publicURL + "/reset-password?token=" + url.QueryEscape(token)
+		body := fmt.Sprintf(`Hello,
+
+A password reset was requested for your linchange account. Use the link below
+to choose a new password. It works once and expires at %s.
+
+%s
+
+If you did not ask for this, you can ignore this message.
+`, expiresAt.UTC().Format("2006-01-02 15:04 UTC"), link)
+		_, err := mailService.SendExternal(ctx, systemFromAddress(publicURL, cfg.Server.Hostname),
+			to, "Reset your linchange password", body)
+		return err
+	}
+
 	r, err := reset.New(reset.Options{
 		SecondaryEmails:   store.NewSecondaryEmails(),
 		Tokens:            store.NewResetTokens(),
 		Credentials:       store.NewCredentials(),
-		Sessions:          store.NewSessions(),
-		Sinker:            nil,
+		Sessions:          sessions,
+		Sinker:            resetSink,
 		Enabled:           cfg.Auth.Reset.Enabled,
 		Argon2:            cfg.Auth.Local.Argon2,
 		MinPasswordLength: cfg.Auth.Local.MinPasswordLength,
@@ -377,30 +449,6 @@ func New(opts Options) (*Server, error) {
 				Allowed:       cfg.Auth.Impersonation.Allowed,
 				RequireReason: cfg.Auth.Impersonation.RequireReason,
 				RequireGrant:  cfg.Auth.Impersonation.RequireGrant,
-			},
-		},
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	// The webmail service is built here so the HTTP layer only calls methods on
-	// it. It is the same object the inbound delivery path will use to apply
-	// rules, so a rule behaves identically however a message arrived.
-	mailService, err := webmail.New(webmail.Options{
-		DB:       opts.DB,
-		Blobs:    opts.Blobs,
-		Logger:   log,
-		Hostname: cfg.Server.Hostname,
-		Outbound: delivery.Config{
-			SMTP: delivery.SMTPConfig{
-				Host:           cfg.Mail.Outbound.SMTPHost,
-				Port:           cfg.Mail.Outbound.SMTPPort,
-				TLS:            cfg.Mail.Outbound.SMTPStartTLS,
-				ConnectTimeout: cfg.Mail.Outbound.ConnectTimeout,
-				CommandTimeout: cfg.Mail.Outbound.CommandTimeout,
-				Username:       cfg.Mail.Outbound.SMTPUsername,
-				Password:       cfg.Mail.Outbound.SMTPPassword,
 			},
 		},
 	})
@@ -541,7 +589,8 @@ func New(opts Options) (*Server, error) {
 		captcha:            captchaManager,
 		admin:              adm,
 		tokens:             tokens,
-		sessions:           store.NewSessions(),
+		sessions:           sessions,
+		policies:           pol,
 		mail:               mailService,
 		calendar:           calService,
 		caldav:             caldavServer,
@@ -576,6 +625,9 @@ func New(opts Options) (*Server, error) {
 		healthPoller:       opts.Health,
 		healthChecker:      healthChecker,
 		hostname:           cfg.Server.Hostname,
+		trustedProxies:     trustedProxies,
+		proxyPrefixes:      proxyPrefixes,
+		behindTLSProxy:     cfg.Server.HTTPBehindTLSProxy,
 	}, nil
 }
 
@@ -583,15 +635,19 @@ func New(opts Options) (*Server, error) {
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
+	// X-Forwarded-For is honoured only when the TCP peer is one of the
+	// configured reverse proxies. A direct client cannot spoof its address;
+	// chi's middleware falls back to RemoteAddr for an untrusted peer.
+	if len(s.trustedProxies) > 0 {
+		r.Use(middleware.ClientIPFromXFF(s.trustedProxies...))
+	}
 	r.Use(s.securityHeaders)
-	// No IP middleware runs by default, so the client IP is the direct peer.
-	// Behind a reverse proxy, add middleware.ClientIPFromXFF(trusted CIDRs)
-	// here: clientIP then prefers the value it publishes over RemoteAddr.
 	r.Use(s.recover)
 	r.NotFound(notFound)
 	r.MethodNotAllowed(methodNotAllowed)
 
 	r.Get("/healthz", s.health)
+	r.Get("/verify-email", s.handleVerifyEmailGet)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/auth/login", s.handleLogin)
@@ -600,6 +656,7 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/auth/captcha", s.handleCaptcha)
 		r.Post("/auth/reset/request", s.handleResetRequest)
 		r.Post("/auth/reset/complete", s.handleResetComplete)
+		r.Post("/auth/verify-email", s.handleVerifyEmailPost)
 		// A mail client asks for an application password; the person approves
 		// it in their browser, where the account password and second factor
 		// are asked for. The client never sees those.
@@ -857,14 +914,56 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 			s.writeError(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
-		principal, sessionID, err := s.tokens.Parse(raw, token.TypeAccess)
+		_, sessionID, err := s.tokens.Parse(raw, token.TypeAccess)
 		if err != nil {
 			s.writeError(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
-		if _, err := s.sessions.Load(r.Context(), s.db, sessionID); err != nil {
+		// The signed token is only a cache of identity. Reload the session and
+		// its current principal so demotions, forced password changes, mailbox
+		// changes, disables and impersonation grants take effect immediately.
+		session, err := s.sessions.Load(r.Context(), s.db, sessionID)
+		if err != nil {
 			s.writeError(w, http.StatusUnauthorized, "this sign-in is no longer active")
 			return
+		}
+		principal := session.Principal
+		principal.Authenticated = true
+
+		if session.Impersonating != "" {
+			// An impersonation session acts as the target for every data route,
+			// while the auth control routes stay reachable so the administrator
+			// can always sign out or end an impersonation whose grant was
+			// revoked.
+			permitted := s.policies.Impersonation.Allowed &&
+				principal.Can(policy.ActionAdminister) == nil
+			if permitted && s.policies.Impersonation.RequireGrant {
+				active, err := store.NewImpersonationGrants().ActiveFor(
+					r.Context(), s.db, session.Address, session.Impersonating)
+				if err != nil {
+					s.log.ErrorContext(r.Context(), "checking impersonation grant failed", "error", err)
+					s.writeError(w, http.StatusInternalServerError, "the sign-in could not be verified")
+					return
+				}
+				permitted = active
+			}
+			if !permitted {
+				switch r.URL.Path {
+				case "/api/v1/auth/stop-impersonating", "/api/v1/auth/logout", "/api/v1/auth/me":
+					// Control routes use the session owner and do not expose data.
+				default:
+					s.writeError(w, http.StatusForbidden, "this impersonation is no longer permitted")
+					return
+				}
+			} else {
+				target, err := store.LoadPrincipal(r.Context(), s.db, session.Impersonating)
+				if err != nil {
+					s.writeError(w, http.StatusUnauthorized, "this sign-in is no longer active")
+					return
+				}
+				target.Authenticated = true
+				principal = target
+			}
 		}
 
 		ctx := context.WithValue(r.Context(), principalKey, principal)
@@ -911,7 +1010,7 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
-		if r.TLS != nil {
+		if s.requestIsHTTPS(r) {
 			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}
 		next.ServeHTTP(w, r)
@@ -943,6 +1042,40 @@ func Principal(ctx context.Context) policy.Principal {
 func SessionID(ctx context.Context) string {
 	id, _ := ctx.Value(sessionIDKey).(string)
 	return id
+}
+
+// requestIsHTTPS reports whether the browser reached this request over TLS,
+// either directly or through the configured TLS-terminating proxy. Forwarded
+// headers are only considered when http_behind_tls_proxy is on and the TCP
+// peer is a trusted proxy, so a direct client cannot spoof the scheme.
+func (s *Server) requestIsHTTPS(r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
+	if !s.behindTLSProxy || !s.isTrustedProxyPeer(r.RemoteAddr) {
+		return false
+	}
+	values := strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")
+	proto := strings.TrimSpace(values[len(values)-1])
+	return strings.EqualFold(proto, "https")
+}
+
+func (s *Server) isTrustedProxyPeer(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = remoteAddr
+	}
+	ip, err := netip.ParseAddr(strings.Trim(host, "[]"))
+	if err != nil {
+		return false
+	}
+	ip = ip.Unmap().WithZone("")
+	for _, prefix := range s.proxyPrefixes {
+		if prefix.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 // clientIP resolves the caller's address. It prefers the value a proxy
@@ -1033,7 +1166,7 @@ func mapErrorCode(err error) int {
 	if errors.Is(err, meetings.ErrDenied) {
 		return http.StatusForbidden
 	}
-	if errors.Is(err, meetings.ErrExpired) {
+	if errors.Is(err, meetings.ErrExpired) || errors.Is(err, meetings.ErrCancelled) {
 		return http.StatusGone
 	}
 	if errors.Is(err, ErrInvalid) {
@@ -1041,6 +1174,19 @@ func mapErrorCode(err error) int {
 	}
 	// Unknown: assume server error to be safe
 	return http.StatusInternalServerError
+}
+
+// systemFromAddress is the no-reply sender service notices use. It is derived
+// from the configured public address, never from a request header.
+func systemFromAddress(publicURL, hostname string) string {
+	host := strings.TrimSpace(hostname)
+	if u, err := url.Parse(publicURL); err == nil && u.Hostname() != "" {
+		host = u.Hostname()
+	}
+	if host == "" {
+		host = "localhost"
+	}
+	return "noreply@" + host
 }
 
 func notFound(w http.ResponseWriter, r *http.Request) {

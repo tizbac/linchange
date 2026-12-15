@@ -215,3 +215,116 @@ func (s *SecondaryEmails) List(ctx context.Context, q Querier, address string) (
 	}
 	return out, rows.Err()
 }
+
+// VerifiedTarget picks the verified address a reset or invitation link may be
+// sent to. The primary verified address wins; otherwise any verified one is
+// used. Unverified rows are never returned.
+func (s *SecondaryEmails) VerifiedTarget(ctx context.Context, q Querier, address string) (string, error) {
+	list, err := s.List(ctx, q, address)
+	if err != nil {
+		return "", err
+	}
+	fallback := ""
+	for _, e := range list {
+		if e.VerifiedAt == nil {
+			continue
+		}
+		if e.IsPrimary {
+			return e.Email, nil
+		}
+		if fallback == "" {
+			fallback = e.Email
+		}
+	}
+	return fallback, nil
+}
+
+// SetPending records an address awaiting verification. It does not promote the
+// row to primary until the token is redeemed, so an attacker with a stolen
+// session cannot redirect a reset by merely saving an address.
+func (s *SecondaryEmails) SetPending(ctx context.Context, q Querier, address, email string) error {
+	if address == "" || email == "" {
+		return errors.New("store: a pending secondary email needs an address and an email")
+	}
+	const upsert = `
+		INSERT INTO user_secondary_emails (address, email, is_primary, verified_at)
+		VALUES ($1, $2, false, NULL)
+		ON CONFLICT (address, email) DO NOTHING`
+	if _, err := q.ExecContext(ctx, upsert, address, email); err != nil {
+		return fmt.Errorf("store: recording a pending secondary email: %w", err)
+	}
+	return nil
+}
+
+// SetVerified records an address as verified and makes it the primary reset
+// target for the account. An administrator provisioning an account may use
+// this directly; a self-service change must first redeem an email token.
+func (s *SecondaryEmails) SetVerified(ctx context.Context, q Querier, address, email string) error {
+	if address == "" || email == "" {
+		return errors.New("store: a verified secondary email needs an address and an email")
+	}
+	if _, err := q.ExecContext(ctx, `
+		UPDATE user_secondary_emails SET is_primary = false
+		WHERE address = $1 AND is_primary = true AND email <> $2`, address, email); err != nil {
+		return fmt.Errorf("store: clearing the primary secondary email: %w", err)
+	}
+	const upsert = `
+		INSERT INTO user_secondary_emails (address, email, is_primary, verified_at)
+		VALUES ($1, $2, true, now())
+		ON CONFLICT (address, email) DO UPDATE
+		SET is_primary = true, verified_at = COALESCE(user_secondary_emails.verified_at, now())`
+	if _, err := q.ExecContext(ctx, upsert, address, email); err != nil {
+		return fmt.Errorf("store: recording a verified secondary email: %w", err)
+	}
+	return nil
+}
+
+// Clear removes every secondary email for an account, used when the person
+// clears their recovery address.
+func (s *SecondaryEmails) Clear(ctx context.Context, q Querier, address string) error {
+	if _, err := q.ExecContext(ctx, `DELETE FROM user_secondary_emails WHERE address = $1`, address); err != nil {
+		return fmt.Errorf("store: clearing secondary emails: %w", err)
+	}
+	return nil
+}
+
+// EmailVerifications issues and redeems the tokens that prove control of a
+// recovery address.
+type EmailVerifications struct{}
+
+// NewEmailVerifications returns the repository.
+func NewEmailVerifications() *EmailVerifications { return &EmailVerifications{} }
+
+// Create stores a verification token digest for one address/email pair.
+func (e *EmailVerifications) Create(ctx context.Context, q Querier, address, email string, tokenHash []byte, expiresAt time.Time) error {
+	if address == "" || email == "" || len(tokenHash) == 0 {
+		return errors.New("store: a verification token needs an address, email and digest")
+	}
+	if _, err := q.ExecContext(ctx, `
+		INSERT INTO email_verification_tokens (address, email, token_hash, expires_at)
+		VALUES ($1, $2, $3, $4)`, address, email, tokenHash, expiresAt); err != nil {
+		return fmt.Errorf("store: creating an email verification token: %w", err)
+	}
+	return nil
+}
+
+// Consume atomically spends a live token and returns the address and email it
+// verifies. Expired, spent and unknown tokens all fail the same way.
+func (e *EmailVerifications) Consume(ctx context.Context, q Querier, tokenHash []byte) (address, email string, ok bool, err error) {
+	if len(tokenHash) == 0 {
+		return "", "", false, nil
+	}
+	const update = `
+		UPDATE email_verification_tokens
+		SET consumed_at = now()
+		WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > now()
+		RETURNING address, email`
+	err = q.QueryRowxContext(ctx, update, tokenHash).Scan(&address, &email)
+	if IsNotFound(err) {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, fmt.Errorf("store: consuming an email verification token: %w", err)
+	}
+	return address, email, true, nil
+}

@@ -268,3 +268,22 @@ func TestAddressBookOfferCannotBeAnsweredByAStranger(t *testing.T) {
 		t.Fatalf("carol's offer disappeared after bob's attempt: %v", offers)
 	}
 }
+
+// A signed access token is a cache of the user's rights. Demoting an admin must
+// take effect on the next request, not when the token happens to expire.
+func TestAdminDemotionAppliesToLiveToken(t *testing.T) {
+	db := testMigratedDB(t)
+	seedUser(t, db, "alice@example.com", "local", true, true)
+	setPassword(t, db, "alice@example.com", "correct horse battery staple")
+	exec(t, db, `UPDATE users SET is_domain_admin = true WHERE address = 'alice@example.com'`)
+	srv := newServer(t, db)
+	headers := adminToken(t, srv, "alice@example.com")
+
+	if code, body := do(t, srv, http.MethodGet, "/api/v1/admin/domains", nil, headers); code != http.StatusOK {
+		t.Fatalf("admin read before demotion = %d %v, want 200", code, body)
+	}
+	exec(t, db, `UPDATE users SET is_domain_admin = false WHERE address = 'alice@example.com'`)
+	if code, body := do(t, srv, http.MethodGet, "/api/v1/admin/domains", nil, headers); code != http.StatusForbidden {
+		t.Fatalf("admin read after demotion = %d %v, want 403", code, body)
+	}
+}

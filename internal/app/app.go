@@ -266,6 +266,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 			store.NewSendCounters(),
 			store.NewSharedMailboxes(),
 			store.NewSharedMailboxGrants(),
+			cfg.Mail.RecipientsPerMessage,
 		)
 		smtpSrv, err := smtpd.New(*cfg, backend, log, a.ACMEManager)
 		if err != nil {
@@ -430,7 +431,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 
 	if addr := cfg.Listener.HTTP.Addr; addr != "" {
 		handler := apiHandler
-		if cfg.Listener.HTTPS.Addr != "" && cfg.TLS.RedirectHTTP {
+		// Behind a TLS-terminating proxy the plain listener is serving the
+		// proxied HTTPS request already; redirecting it to https would loop.
+		if !cfg.Server.HTTPBehindTLSProxy && cfg.Listener.HTTPS.Addr != "" && cfg.TLS.RedirectHTTP {
 			// ACME challenges must keep working over plain HTTP, so when
 			// both are in play the challenge handler sits in front and the
 			// redirect is its fallback; without ACME the redirect is the

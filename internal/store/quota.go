@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -94,6 +96,41 @@ func (q *Quotas) Exceeded(ctx context.Context, qr Querier, owner string, limit i
 		return false, err
 	}
 	return usage.UsedBytes+adding > limit, nil
+}
+
+// EffectiveDailySendLimit resolves the cap that applies to an address: the
+// deployment's global value, optionally overridden first by the address's
+// domain and then by the user's own setting when overridable is true. Zero
+// means unlimited.
+func EffectiveDailySendLimit(ctx context.Context, q Querier, address string, global int, overridable bool) (int, error) {
+	if !overridable {
+		return global, nil
+	}
+	limit := global
+	address = strings.ToLower(strings.TrimSpace(address))
+	if _, domain, ok := strings.Cut(address, "@"); ok && domain != "" {
+		d, err := NewDomains().Get(ctx, q, domain)
+		switch {
+		case err == nil:
+			if d.DailySendLimit != nil {
+				limit = *d.DailySendLimit
+			}
+		case errors.Is(err, ErrNotFound):
+		default:
+			return 0, fmt.Errorf("store: resolving domain send limit for %s: %w", address, err)
+		}
+	}
+	u, err := NewUsers().Get(ctx, q, address)
+	switch {
+	case err == nil:
+		if u.DailySendLimit != nil {
+			limit = *u.DailySendLimit
+		}
+	case errors.Is(err, ErrNotFound):
+	default:
+		return 0, fmt.Errorf("store: resolving user send limit for %s: %w", address, err)
+	}
+	return limit, nil
 }
 
 // SendCounter is how much one principal has sent on one UTC day. The cap is

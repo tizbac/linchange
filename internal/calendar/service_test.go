@@ -127,6 +127,57 @@ func baseEvent(summary string, start time.Time, attendees ...string) ical.Event 
 // The server fills in what a client must not choose for itself: a UID nobody can
 // collide, an organizer, a timestamp and a revision. An invitation missing any of
 // these cannot be cancelled by anyone.
+// A REPLY may only change the answer of the authenticated sender. Otherwise
+// any attendee could forge another guest's accept/decline on a shared UID.
+func TestITIPReplyCannotAnswerForAnotherAttendee(t *testing.T) {
+	ctx := context.Background()
+	database := db(t)
+	c := seed(t, database)
+	start := utc(2026, 4, 10, 9, 0)
+	ev := ical.Event{
+		UID: "reply-uid@example.com", Summary: "Review",
+		Start: start, End: start.Add(time.Hour), Timezone: "UTC",
+		Status: ical.StatusConfirmed, ShowAs: ical.ShowAsBusy,
+		Organizer: ical.Organizer{Address: "alice@example.com", Name: "Alice"},
+		Attendees: []ical.Attendee{
+			{Address: "bob@example.com", Role: ical.RoleRequired, PartStat: ical.PartStatNeedsAction, RSVP: true},
+			{Address: "carol@example.com", Role: ical.RoleRequired, PartStat: ical.PartStatNeedsAction, RSVP: true},
+		},
+	}
+	row, err := c.svc.Create(ctx, database, c.alice, calendar.Draft{Event: ev})
+	if err != nil {
+		t.Fatalf("creating event: %v", err)
+	}
+
+	forged := ical.BuildReply(ev, ical.Attendee{
+		Address: "bob@example.com", PartStat: ical.PartStatAccepted,
+	})
+	res, err := c.svc.Apply(ctx, database, c.carol, calendar.Incoming{Document: forged})
+	if err != nil {
+		t.Fatalf("Apply as carol: %v", err)
+	}
+	if res.Action != calendar.ActionIgnored {
+		t.Fatalf("forged reply action = %q, want ignored", res.Action)
+	}
+	got, err := store.NewEvents().Get(ctx, database, row.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range got.Attendees {
+		if a.Address == "bob@example.com" && a.PartStat != ical.PartStatNeedsAction {
+			t.Fatalf("carol changed bob's answer to %q", a.PartStat)
+		}
+	}
+
+	res, err = c.svc.Apply(ctx, database, c.bob, calendar.Incoming{Document: forged})
+	if err != nil {
+		t.Fatalf("Apply as bob: %v", err)
+	}
+	if res.Action != calendar.ActionUpdated {
+		t.Fatalf("own reply action = %q, want updated", res.Action)
+	}
+}
+
 func TestCreateFillsInWhatTheClientMustNotChoose(t *testing.T) {
 	database := db(t)
 	c := seed(t, database)

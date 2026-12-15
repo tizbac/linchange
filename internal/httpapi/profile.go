@@ -2,17 +2,21 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"image/png"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/boombuler/barcode"
 	"github.com/boombuler/barcode/qr"
 	"github.com/go-chi/chi/v5"
+	"github.com/jmoiron/sqlx"
 
 	"github.com/linchange/linchange/internal/auth/password"
 	"github.com/linchange/linchange/internal/auth/secret"
@@ -133,7 +137,8 @@ func (s *Server) handleProfilePassword(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleProfileRecoveryEmail(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Email string `json:"email"`
+		Email           string `json:"email"`
+		CurrentPassword string `json:"current_password"`
 	}
 	if err := decodeChatJSON(w, r, &in); err != nil {
 		s.writeError(w, http.StatusBadRequest, "malformed request")
@@ -142,16 +147,167 @@ func (s *Server) handleProfileRecoveryEmail(w http.ResponseWriter, r *http.Reque
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	if email != "" {
 		addr, err := mail.ParseAddress(email)
-		if err != nil || !strings.EqualFold(addr.Address, email) {
+		if err != nil || !strings.EqualFold(addr.Address, email) || addr.Name != "" {
 			s.writeError(w, http.StatusBadRequest, "that is not a valid email address")
 			return
 		}
 	}
-	if err := store.NewUsers().SetRecoveryEmail(r.Context(), s.db, Principal(r.Context()).Address, email); err != nil {
+	address := Principal(r.Context()).Address
+	// Changing the recovery address can redirect a future account invitation
+	// or reset link. Require the current password so a stolen browser session
+	// alone cannot quietly replace it.
+	cred, err := store.NewCredentials().Get(r.Context(), s.db, address)
+	if errors.Is(err, store.ErrNoCredential) {
+		s.writeError(w, http.StatusBadRequest, "this account's password is managed by your directory")
+		return
+	}
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "could not read the account")
+		return
+	}
+	ok, err := password.Verify(in.CurrentPassword, cred.Hash)
+	if err != nil || !ok {
+		s.writeError(w, http.StatusBadRequest, "the current password is incorrect")
+		return
+	}
+
+	if email == "" {
+		if err := store.InTx(r.Context(), s.db, func(tx *sqlx.Tx) error {
+			if err := store.NewSecondaryEmails().Clear(r.Context(), tx, address); err != nil {
+				return err
+			}
+			return store.NewUsers().SetRecoveryEmail(r.Context(), tx, address, "")
+		}); err != nil {
+			s.writeError(w, http.StatusInternalServerError, "could not save the recovery email")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	// An address already verified for this account is simply promoted.
+	target, err := store.NewSecondaryEmails().VerifiedTarget(r.Context(), s.db, address)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "could not read the recovery email")
+		return
+	}
+	if strings.EqualFold(target, email) {
+		if err := store.InTx(r.Context(), s.db, func(tx *sqlx.Tx) error {
+			if err := store.NewSecondaryEmails().SetVerified(r.Context(), tx, address, email); err != nil {
+				return err
+			}
+			return store.NewUsers().SetRecoveryEmail(r.Context(), tx, address, email)
+		}); err != nil {
+			s.writeError(w, http.StatusInternalServerError, "could not save the recovery email")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	token, err := secret.GenerateToken()
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "could not prepare the verification")
+		return
+	}
+	expiresAt := time.Now().Add(24 * time.Hour)
+	if err := store.InTx(r.Context(), s.db, func(tx *sqlx.Tx) error {
+		if err := store.NewSecondaryEmails().SetPending(r.Context(), tx, address, email); err != nil {
+			return err
+		}
+		return store.NewEmailVerifications().Create(r.Context(), tx, address, email,
+			secret.Hash(token), expiresAt)
+	}); err != nil {
 		s.writeError(w, http.StatusInternalServerError, "could not save the recovery email")
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	link := strings.TrimSuffix(s.publicURL, "/") + "/verify-email?token=" + url.QueryEscape(token)
+	body := fmt.Sprintf(`Hello,
+
+Confirm this address as the recovery email for %s by opening the link below.
+It works once and expires at %s.
+
+%s
+
+If you did not make this change, ignore this message and consider changing
+your password.
+`, address, expiresAt.UTC().Format("2006-01-02 15:04 UTC"), link)
+	if _, err := s.mail.SendExternal(r.Context(),
+		systemFromAddress(s.publicURL, s.hostname), email,
+		"Verify your recovery email", body); err != nil {
+		s.log.ErrorContext(r.Context(), "sending a recovery-email verification failed",
+			"address", address, "to", email, "error", err)
+		s.writeError(w, http.StatusInternalServerError, "could not send the verification email")
+		return
+	}
+	// The address is pending until the token is redeemed.
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// verifyRecoveryToken redeems one email-verification token and promotes the
+// address to verified/primary only if this call consumed a live token.
+func (s *Server) verifyRecoveryToken(ctx context.Context, token string) error {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return errInvalidEmailVerification
+	}
+	return store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
+		address, email, ok, err := store.NewEmailVerifications().Consume(
+			ctx, tx, secret.Hash(token))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return errInvalidEmailVerification
+		}
+		if err := store.NewSecondaryEmails().SetVerified(ctx, tx, address, email); err != nil {
+			return err
+		}
+		return store.NewUsers().SetRecoveryEmail(ctx, tx, address, email)
+	})
+}
+
+var errInvalidEmailVerification = errors.New("this verification link is not valid or has expired")
+
+func (s *Server) handleVerifyEmailPost(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Token string `json:"token"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		s.writeError(w, http.StatusBadRequest, "malformed request")
+		return
+	}
+	if err := s.verifyRecoveryToken(r.Context(), in.Token); err != nil {
+		if errors.Is(err, errInvalidEmailVerification) {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		s.log.ErrorContext(r.Context(), "verifying a recovery email failed", "error", err)
+		s.writeError(w, http.StatusInternalServerError, "could not verify the address")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// handleVerifyEmailGet is the landing page for the link in the verification
+// email, so clicking it from a mail client completes verification without
+// requiring a signed-in tab.
+func (s *Server) handleVerifyEmailGet(w http.ResponseWriter, r *http.Request) {
+	if err := s.verifyRecoveryToken(r.Context(), r.URL.Query().Get("token")); err != nil {
+		status := http.StatusInternalServerError
+		message := "The verification could not be completed."
+		if errors.Is(err, errInvalidEmailVerification) {
+			status = http.StatusBadRequest
+			message = "This verification link is not valid or has expired."
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(message + "\n"))
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte("Your recovery email is verified.\n"))
 }
 
 // handleProfileOutOfOffice saves the caller's automatic reply. Dates arrive as
@@ -302,7 +458,7 @@ func (s *Server) handleProfile2FAConfirm(w http.ResponseWriter, r *http.Request)
 		s.writeError(w, http.StatusInternalServerError, "could not enable two-factor authentication")
 		return
 	}
-	_ = store.NewTOTP().MarkUsed(r.Context(), s.db, address, step)
+	_, _ = store.NewTOTP().MarkUsed(r.Context(), s.db, address, step)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -332,7 +488,7 @@ func (s *Server) handleProfile2FADisable(w http.ResponseWriter, r *http.Request)
 	now := time.Now()
 	step, verr := s.totpVerifier.Verify(rec.SecretEncrypted, in.Code, rec.LastUsedAt.Time, now)
 	if verr == nil {
-		_ = store.NewTOTP().MarkUsed(r.Context(), s.db, address, step)
+		_, _ = store.NewTOTP().MarkUsed(r.Context(), s.db, address, step)
 	} else {
 		index, ok := secret.VerifyRecoveryCode(in.Code, rec.RecoveryDigests)
 		if !ok {

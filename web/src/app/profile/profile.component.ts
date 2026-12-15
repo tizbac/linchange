@@ -164,7 +164,7 @@ import { ApplicationToken, OutOfOffice, Profile, ProfileApi, TwoFactorStart } fr
           <section class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
             <h2 class="text-lg font-semibold text-slate-900" i18n="@@profile.recoveryTitle">Recovery email</h2>
             <p class="mt-1 text-sm text-slate-500" i18n="@@profile.recoveryDescription">
-              An address we can use if you lose access to this mailbox.
+              An address we can use if you lose access to this mailbox. A new address must be verified by email before it is used.
             </p>
             <form class="mt-4 flex flex-col gap-2 sm:flex-row" (ngSubmit)="saveRecovery()">
               <input
@@ -176,9 +176,18 @@ import { ApplicationToken, OutOfOffice, Profile, ProfileApi, TwoFactorStart } fr
                 i18n-placeholder="@@profile.recoveryPlaceholder"
                 class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
+              <input
+                type="password"
+                name="recoveryPassword"
+                autocomplete="current-password"
+                [(ngModel)]="recoveryPassword"
+                placeholder="Current password"
+                i18n-placeholder="@@profile.currentPassword"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 sm:w-56"
+              />
               <button
                 type="submit"
-                [disabled]="busy()"
+                [disabled]="busy() || !recoveryPassword"
                 class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
                 i18n="@@profile.save"
               >
@@ -447,6 +456,7 @@ export class ProfileComponent implements OnInit {
   protected newPassword = '';
   protected confirmPassword = '';
   protected recoveryEmail = '';
+  protected recoveryPassword = '';
   protected applicationDescription = '';
   protected oooEnabled = false;
   protected oooStart = '';
@@ -552,8 +562,9 @@ export class ProfileComponent implements OnInit {
     this.ok.set('');
     this.busy.set(true);
     try {
-      await this.api.setRecoveryEmail(this.recoveryEmail.trim());
-      this.ok.set($localize`:@@profile.recoverySaved:Recovery email saved.`);
+      await this.api.setRecoveryEmail(this.recoveryEmail.trim(), this.recoveryPassword);
+      this.recoveryPassword = '';
+      this.ok.set($localize`:@@profile.recoverySaved:Recovery email saved. If the address is new, check it for a verification link.`);
       await this.load();
     } catch (err) {
       this.error.set(errorMessage(err));

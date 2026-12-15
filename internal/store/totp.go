@@ -132,17 +132,26 @@ func (t *TOTP) Store(ctx context.Context, q Querier, address string, secretEncry
 // first's step with an earlier one and the code would become reusable again. That
 // makes this statement, not the verification, the thing that actually enforces
 // single use.
-func (t *TOTP) MarkUsed(ctx context.Context, q Querier, address string, step int64) error {
+//
+// The boolean reports whether this call claimed the step. False means another
+// request already advanced last_used_at to this step or beyond; the caller must
+// treat that as a replay, not as success.
+func (t *TOTP) MarkUsed(ctx context.Context, q Querier, address string, step int64) (bool, error) {
 	const update = `
 		UPDATE user_totp
 		SET last_used_at = to_timestamp($2)
 		WHERE address = $1
 		  AND (last_used_at IS NULL OR last_used_at < to_timestamp($2))`
 
-	if _, err := q.ExecContext(ctx, update, address, step*30); err != nil {
-		return fmt.Errorf("store: marking totp used: %w", err)
+	res, err := q.ExecContext(ctx, update, address, step*30)
+	if err != nil {
+		return false, fmt.Errorf("store: marking totp used: %w", err)
 	}
-	return nil
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("store: marking totp used: %w", err)
+	}
+	return n > 0, nil
 }
 
 // ConsumeRecoveryCode spends one recovery code and reports whether it was still

@@ -32,6 +32,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jmoiron/sqlx"
+
 	"github.com/linchange/linchange/config"
 	"github.com/linchange/linchange/internal/auth/lockout"
 	"github.com/linchange/linchange/internal/auth/policy"
@@ -284,12 +286,47 @@ func New(opts Options) (*Authenticator, error) {
 // the log, because a caller that can tell the reasons apart can enumerate
 // accounts.
 func (a *Authenticator) Password(ctx context.Context, q store.Querier, req Request) (PasswordResult, error) {
+	if db, ok := q.(*sqlx.DB); ok {
+		var out PasswordResult
+		var opErr error
+		err := store.InTx(ctx, db, func(tx *sqlx.Tx) error {
+			out, opErr = a.password(ctx, tx, req)
+			// Credential refusals are committed outcomes: the failure counters
+			// and any lock they triggered must survive the rejection.
+			if opErr != nil && !isCommittedAuthOutcome(opErr) {
+				return opErr
+			}
+			return nil
+		})
+		if err != nil {
+			return PasswordResult{}, err
+		}
+		return out, opErr
+	}
+	return a.password(ctx, q, req)
+}
+
+// isCommittedAuthOutcome reports whether err is the expected result of a
+// refused sign-in rather than a transaction-level failure.
+func isCommittedAuthOutcome(err error) bool {
+	return errors.Is(err, ErrInvalidCredentials) ||
+		errors.Is(err, ErrEnrolmentRequired) ||
+		errors.Is(err, ErrDirectoryUnavailable)
+}
+
+// password is the password step itself, run inside a transaction when the
+// caller supplied a database handle so failure accounting and lock state share
+// one serialised view.
+func (a *Authenticator) password(ctx context.Context, q store.Querier, req Request) (PasswordResult, error) {
 	var out PasswordResult
 	now := a.now()
 
 	principal, err := store.LoadPrincipal(ctx, q, req.Login)
 	if err != nil {
 		if !errors.Is(err, store.ErrNotFound) {
+			return out, err
+		}
+		if err := a.attempts.LockSubject(ctx, q, "", req.IP); err != nil {
 			return out, err
 		}
 		// No account. Spend the same argon2 time a real check would and count
@@ -308,6 +345,9 @@ func (a *Authenticator) Password(ctx context.Context, q store.Querier, req Reque
 	// Everything below uses the address as the database spells it, so that the
 	// lockout rows, the challenge and the principal all agree on one subject.
 	address := principal.Address
+	if err := a.attempts.LockSubject(ctx, q, address, req.IP); err != nil {
+		return out, err
+	}
 
 	if err := principal.Can(policy.ActionAuthenticate); err != nil {
 		a.dummyVerify(req.Password)
@@ -394,6 +434,25 @@ func (a *Authenticator) Password(ctx context.Context, q store.Querier, req Reque
 // single conditional statement, so two requests carrying the same valid code
 // cannot both mint a session.
 func (a *Authenticator) SecondFactor(ctx context.Context, q store.Querier, req SecondFactorRequest) (Granted, error) {
+	if db, ok := q.(*sqlx.DB); ok {
+		var out Granted
+		var opErr error
+		err := store.InTx(ctx, db, func(tx *sqlx.Tx) error {
+			out, opErr = a.secondFactor(ctx, tx, req)
+			if opErr != nil && !isCommittedAuthOutcome(opErr) {
+				return opErr
+			}
+			return nil
+		})
+		if err != nil {
+			return Granted{}, err
+		}
+		return out, opErr
+	}
+	return a.secondFactor(ctx, q, req)
+}
+
+func (a *Authenticator) secondFactor(ctx context.Context, q store.Querier, req SecondFactorRequest) (Granted, error) {
 	var out Granted
 	now := a.now()
 
@@ -408,6 +467,9 @@ func (a *Authenticator) SecondFactor(ctx context.Context, q store.Querier, req S
 		return out, err
 	}
 	address := challenge.Address
+	if err := a.attempts.LockSubject(ctx, q, address, req.IP); err != nil {
+		return out, err
+	}
 
 	if decision, lerr := a.locked(ctx, q, address, req.IP, now); lerr != nil {
 		return out, lerr
@@ -507,8 +569,16 @@ func (a *Authenticator) acceptSecondFactor(
 		}
 		// The recorded step only ever moves forward, so a duplicate request
 		// carrying a code that was accepted a moment ago cannot reopen the
-		// window behind it.
-		return a.enrolments.MarkUsed(ctx, q, address, step)
+		// window behind it. Losing the atomic claim means another request
+		// already spent this step: treat it as a replay.
+		claimed, err := a.enrolments.MarkUsed(ctx, q, address, step)
+		if err != nil {
+			return err
+		}
+		if !claimed {
+			return totp.ErrReplay
+		}
+		return nil
 	}
 
 	// ErrNoTOTP is used to say "this code did not match", because the caller
@@ -790,6 +860,9 @@ func (a *Authenticator) grant(
 func (a *Authenticator) locked(
 	ctx context.Context, q store.Querier, address string, ip netip.Addr, now time.Time,
 ) (lockout.Decision, error) {
+	if err := a.attempts.LockSubject(ctx, q, address, ip); err != nil {
+		return lockout.Decision{}, err
+	}
 	account, err := a.attempts.AccountState(ctx, q, address)
 	if err != nil {
 		return lockout.Decision{}, fmt.Errorf("login: reading account failure history: %w", err)
@@ -809,6 +882,9 @@ func (a *Authenticator) locked(
 func (a *Authenticator) recordFailure(
 	ctx context.Context, q store.Querier, address string, ip netip.Addr, now time.Time,
 ) error {
+	if err := a.attempts.LockSubject(ctx, q, address, ip); err != nil {
+		return err
+	}
 	if address != "" {
 		account, err := a.attempts.AccountState(ctx, q, address)
 		if err != nil {

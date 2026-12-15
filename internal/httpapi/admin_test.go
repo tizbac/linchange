@@ -1111,6 +1111,22 @@ func TestImpersonationFlowEndToEnd(t *testing.T) {
 		t.Errorf("/me is_domain_admin = %v, want true", body["is_domain_admin"])
 	}
 
+	// The impersonating session must act as the target on data routes, not
+	// merely display a banner while retaining the admin's privileges. Bob has a
+	// mailbox; the domain-admin owner does not, so this only succeeds when the
+	// request principal has actually been switched.
+	code, body = do(t, srv, http.MethodGet, "/api/v1/mail/folders", nil, as)
+	if code != http.StatusOK {
+		t.Fatalf("mail folders during impersonation = %d %v, want 200", code, body)
+	}
+	folders, _ := body["folders"].([]any)
+	if len(folders) == 0 {
+		t.Fatalf("impersonation returned no folders for bob: %v", body)
+	}
+	if owner, _ := folders[0].(map[string]any)["owner"].(string); owner != "bob@example.com" {
+		t.Errorf("impersonated mailbox owner = %q, want bob@example.com", owner)
+	}
+
 	// And the sign-in is on the record, which is the whole reason the audit
 	// entry is written inside the session's transaction.
 	code, body = do(t, srv, http.MethodGet, "/api/v1/admin/audit?action=impersonation.start", nil, headers)
@@ -1134,6 +1150,12 @@ func TestImpersonationFlowEndToEnd(t *testing.T) {
 	}
 	if code, body := signIn("bob@example.com"); code != http.StatusUnauthorized {
 		t.Errorf("impersonation after revocation = %d %v, want 401", code, body)
+	}
+
+	// A revoked grant also stops the outstanding impersonating session from
+	// reading data immediately, without waiting for the access token to expire.
+	if code, body := do(t, srv, http.MethodGet, "/api/v1/mail/folders", nil, as); code != http.StatusForbidden {
+		t.Fatalf("data read after grant revocation = %d %v, want 403", code, body)
 	}
 
 	// Ending the impersonation revokes the session, so the token the client is

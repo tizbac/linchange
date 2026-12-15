@@ -315,8 +315,12 @@ func TestTOTPMarkUsedAdvancesTheStep(t *testing.T) {
 	}
 
 	const step = int64(1_700_000_000 / 30)
-	if err := totp.MarkUsed(ctx, db, "alice@example.com", step); err != nil {
+	claimed, err := totp.MarkUsed(ctx, db, "alice@example.com", step)
+	if err != nil {
 		t.Fatalf("MarkUsed: %v", err)
+	}
+	if !claimed {
+		t.Fatal("the first MarkUsed did not claim the step")
 	}
 	got, err := totp.Get(ctx, db, "alice@example.com")
 	if err != nil {
@@ -331,8 +335,12 @@ func TestTOTPMarkUsedAdvancesTheStep(t *testing.T) {
 	}
 
 	// A later step advances it.
-	if err := totp.MarkUsed(ctx, db, "alice@example.com", step+1); err != nil {
+	claimed, err = totp.MarkUsed(ctx, db, "alice@example.com", step+1)
+	if err != nil {
 		t.Fatalf("MarkUsed: %v", err)
+	}
+	if !claimed {
+		t.Error("a later step was not claimed")
 	}
 	got, _ = totp.Get(ctx, db, "alice@example.com")
 	if !got.LastUsedAt.Time.After(want) {
@@ -355,13 +363,21 @@ func TestTOTPMarkUsedNeverMovesBackwards(t *testing.T) {
 	}
 
 	const later = int64(1_700_000_000 / 30)
-	if err := totp.MarkUsed(ctx, db, "alice@example.com", later); err != nil {
+	claimed, err := totp.MarkUsed(ctx, db, "alice@example.com", later)
+	if err != nil {
 		t.Fatalf("MarkUsed: %v", err)
+	}
+	if !claimed {
+		t.Fatal("the first MarkUsed did not claim the step")
 	}
 
 	// A step behind, which is what a late duplicate request would carry.
-	if err := totp.MarkUsed(ctx, db, "alice@example.com", later-2); err != nil {
+	claimed, err = totp.MarkUsed(ctx, db, "alice@example.com", later-2)
+	if err != nil {
 		t.Fatalf("MarkUsed: %v", err)
+	}
+	if claimed {
+		t.Error("a backwards step was reported as claimed")
 	}
 	got, err := totp.Get(ctx, db, "alice@example.com")
 	if err != nil {
@@ -371,10 +387,14 @@ func TestTOTPMarkUsedNeverMovesBackwards(t *testing.T) {
 		t.Errorf("last_used_at = %v, want it left at %v", got.LastUsedAt.Time, time.Unix(later*30, 0))
 	}
 
-	// Re-marking the same step is a no-op rather than an error, because two
-	// requests carrying the same code is normal rather than exceptional.
-	if err := totp.MarkUsed(ctx, db, "alice@example.com", later); err != nil {
+	// Re-marking the same step claims nothing: another request already spent
+	// it, and the login must treat that as a replay.
+	claimed, err = totp.MarkUsed(ctx, db, "alice@example.com", later)
+	if err != nil {
 		t.Errorf("re-marking the same step: %v", err)
+	}
+	if claimed {
+		t.Error("re-marking the same step was reported as claimed")
 	}
 }
 
@@ -469,7 +489,7 @@ func TestTOTPStoreReplacesAnEnrolment(t *testing.T) {
 		t.Fatalf("Store: %v", err)
 	}
 	const step = int64(1_700_000_000 / 30)
-	if err := totp.MarkUsed(ctx, db, "alice@example.com", step); err != nil {
+	if _, err := totp.MarkUsed(ctx, db, "alice@example.com", step); err != nil {
 		t.Fatalf("MarkUsed: %v", err)
 	}
 

@@ -53,6 +53,14 @@ var ErrNotMember = errors.New("chat: not a member of this conversation")
 // kind, missing members.
 var ErrInvalid = errors.New("chat: invalid request")
 
+// ErrMeetingExpired and ErrMeetingCancelled report that a meeting room no
+// longer admits participants. The conversation row remains as history, but
+// reading, writing, calling and media in it are refused.
+var (
+	ErrMeetingExpired   = errors.New("chat: this meeting has expired")
+	ErrMeetingCancelled = errors.New("chat: this meeting has been cancelled")
+)
+
 // Conversation is one room: a direct message, a group, or a meeting's chat.
 type Conversation struct {
 	ID         int64  `db:"id" json:"-"`
@@ -137,7 +145,22 @@ func New(db *sqlx.DB, blobs *blobstore.Store, log *slog.Logger) *Service {
 // idempotent: a caller does not have to know whether the room exists before
 // asking for it.
 func (s *Service) Create(ctx context.Context, q store.Querier, req CreateRequest) (Conversation, error) {
+	return s.create(ctx, q, req, false)
+}
+
+// CreateMeetingRoom opens the conversation tied to a meeting. It is separate
+// from Create on purpose: clients may create direct and group conversations,
+// but a meeting room is created only by the meetings service after it has
+// validated the meeting and its guest list.
+func (s *Service) CreateMeetingRoom(ctx context.Context, q store.Querier, req CreateRequest) (Conversation, error) {
+	return s.create(ctx, q, req, true)
+}
+
+func (s *Service) create(ctx context.Context, q store.Querier, req CreateRequest, allowMeeting bool) (Conversation, error) {
 	kind := strings.ToLower(strings.TrimSpace(req.Kind))
+	if kind == KindMeeting && !allowMeeting {
+		return Conversation{}, fmt.Errorf("%w: meeting rooms are created by the meeting service", ErrInvalid)
+	}
 	createdBy := normalise(req.CreatedBy)
 	members := normaliseMembers(req.Members)
 
@@ -163,6 +186,35 @@ func (s *Service) Create(ctx context.Context, q store.Querier, req CreateRequest
 		}
 		if len(members) == 0 {
 			return Conversation{}, fmt.Errorf("%w: a meeting conversation needs members", ErrInvalid)
+		}
+		var organizer string
+		err := q.GetContext(ctx, &organizer, `
+			SELECT organizer FROM meetings WHERE uid = $1`, req.MeetingUID)
+		if store.IsNotFound(err) {
+			return Conversation{}, fmt.Errorf("%w: no such meeting", ErrInvalid)
+		}
+		if err != nil {
+			return Conversation{}, fmt.Errorf("chat: loading meeting: %w", err)
+		}
+		if !strings.EqualFold(strings.TrimSpace(organizer), createdBy) {
+			return Conversation{}, fmt.Errorf("%w: only the organiser may open the meeting room", ErrInvalid)
+		}
+		for _, member := range members {
+			if member == createdBy {
+				continue
+			}
+			var invited bool
+			if err := q.GetContext(ctx, &invited, `
+				SELECT EXISTS (
+					SELECT 1 FROM meeting_invites mi
+					JOIN meetings mt ON mt.id = mi.meeting_id
+					WHERE mt.uid = $1 AND mi.address = $2
+				)`, req.MeetingUID, member); err != nil {
+				return Conversation{}, fmt.Errorf("chat: checking meeting guest: %w", err)
+			}
+			if !invited {
+				return Conversation{}, fmt.Errorf("%w: %s is not invited to this meeting", ErrInvalid, member)
+			}
 		}
 	default:
 		return Conversation{}, fmt.Errorf("%w: unknown kind %q", ErrInvalid, kind)
@@ -438,8 +490,18 @@ func (s *Service) ListFor(ctx context.Context, member string) ([]Summary, error)
 		    ORDER BY id DESC
 		    LIMIT 1
 		) lm ON true
-		WHERE m.member IS NOT NULL
-		   OR (c.kind = 'group' AND c.group_id = ANY($2))
+		WHERE (m.member IS NOT NULL
+		       OR (c.kind = 'group' AND c.group_id = ANY($2)))
+		  AND (c.kind <> 'meeting' OR EXISTS (
+		      SELECT 1 FROM meetings mt
+		      JOIN events ev ON ev.id = mt.event_id
+		      WHERE mt.uid = c.meeting_uid
+		        AND mt.expires_at > now()
+		        AND NOT ev.cancelled
+		        AND (mt.organizer = $1 OR EXISTS (
+		            SELECT 1 FROM meeting_invites mi
+		            WHERE mi.meeting_id = mt.id AND mi.address = $1))
+		  ))
 		ORDER BY COALESCE(lm.created_at, c.created_at) DESC`, member, groupIDs)
 	if err != nil {
 		return nil, fmt.Errorf("chat: listing conversations: %w", err)
@@ -655,26 +717,79 @@ func (s *Service) IsMember(ctx context.Context, conversationID int64, member str
 	if err != nil {
 		return false, err
 	}
+	member = normalise(member)
+	var exists bool
 	if conv.Kind == KindGroup && conv.GroupID != 0 {
-		ok, err := s.groups.IsMember(ctx, s.db, conv.GroupID, normalise(member))
+		exists, err = s.groups.IsMember(ctx, s.db, conv.GroupID, member)
 		if store.IsNotFound(err) {
-			return false, nil
+			exists, err = false, nil
 		}
+	} else {
+		err = s.db.GetContext(ctx, &exists, `
+			SELECT EXISTS (
+			    SELECT 1 FROM chat_members WHERE conversation_id = $1 AND member = $2
+			)`, conversationID, member)
 		if err != nil {
+			err = fmt.Errorf("chat: checking membership: %w", err)
+		}
+	}
+	if err != nil {
+		return false, err
+	}
+	if !exists {
+		return false, nil
+	}
+	if conv.Kind == KindMeeting {
+		if err := s.validateMeetingAccess(ctx, conv, member); err != nil {
+			if errors.Is(err, ErrNotMember) {
+				return false, nil
+			}
 			return false, err
 		}
-		return ok, nil
 	}
+	return true, nil
+}
 
-	var exists bool
-	err = s.db.GetContext(ctx, &exists, `
-		SELECT EXISTS (
-		    SELECT 1 FROM chat_members WHERE conversation_id = $1 AND member = $2
-		)`, conversationID, normalise(member))
-	if err != nil {
-		return false, fmt.Errorf("chat: checking membership: %w", err)
+// validateMeetingAccess enforces the meeting's own rules on top of chat room
+// membership: the caller must be the organiser or an invited guest, and the
+// meeting must still be live and not cancelled. Blocking authenticated users
+// here as well as on invitation-token routes is what stops an expired room
+// from staying reachable through history, messaging or calls.
+func (s *Service) validateMeetingAccess(ctx context.Context, conv Conversation, member string) error {
+	if conv.Kind != KindMeeting {
+		return nil
 	}
-	return exists, nil
+	row := struct {
+		Organizer string    `db:"organizer"`
+		ExpiresAt time.Time `db:"expires_at"`
+		Cancelled bool      `db:"cancelled"`
+		Invited   bool      `db:"invited"`
+	}{}
+	err := s.db.GetContext(ctx, &row, `
+		SELECT mt.organizer, mt.expires_at, ev.cancelled,
+		       EXISTS (
+		           SELECT 1 FROM meeting_invites mi
+		           WHERE mi.meeting_id = mt.id AND mi.address = $2
+		       ) AS invited
+		FROM meetings mt
+		JOIN events ev ON ev.id = mt.event_id
+		WHERE mt.uid = $1`, conv.MeetingUID, normalise(member))
+	if store.IsNotFound(err) {
+		return ErrNotMember
+	}
+	if err != nil {
+		return fmt.Errorf("chat: checking meeting access: %w", err)
+	}
+	if !strings.EqualFold(strings.TrimSpace(row.Organizer), normalise(member)) && !row.Invited {
+		return ErrNotMember
+	}
+	if row.Cancelled {
+		return ErrMeetingCancelled
+	}
+	if !row.ExpiresAt.After(time.Now()) {
+		return ErrMeetingExpired
+	}
+	return nil
 }
 
 // messageColumns is the one projection shared by history and by the copy of a
@@ -828,6 +943,11 @@ func (s *Service) MarkRead(ctx context.Context, conversationID int64, member str
 	conv, err := s.byID(ctx, conversationID)
 	if err != nil {
 		return err
+	}
+	if conv.Kind == KindMeeting {
+		if err := s.validateMeetingAccess(ctx, conv, member); err != nil {
+			return err
+		}
 	}
 
 	if conv.Kind == KindGroup && conv.GroupID != 0 {

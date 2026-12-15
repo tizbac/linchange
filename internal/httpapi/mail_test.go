@@ -538,3 +538,59 @@ func TestDraftReplacementReopenAndSendShareTheEditablePolicy(t *testing.T) {
 			sentHTML[0], sentHTML[1], cleaned)
 	}
 }
+
+// Recipient caps and the daily send cap must be enforced by the shared send
+// path, not only by the SMTP listener, and the counter must actually advance.
+func TestSendEnforcesRecipientAndDailyLimits(t *testing.T) {
+	db := testMigratedDB(t)
+	cfg := testConfig()
+	cfg.Mail.RecipientsPerMessage = 1
+	cfg.Mail.Submission.DailySendLimit = 1
+	cfg.Mail.Submission.DailySendLimitOverridable = true
+	blobs := testBlobs(t)
+	srv, err := httpapi.New(httpapi.Options{DB: db, Config: cfg, Blobs: blobs, Captcha: testCaptcha(t)})
+	if err != nil {
+		t.Fatalf("building server: %v", err)
+	}
+	headers := mailUser(t, srv, db, "alice@example.com")
+
+	code, body := do(t, srv, http.MethodPost, "/api/v1/mail/compose/send", map[string]any{
+		"to":        []map[string]any{{"address": "bob@example.com"}, {"address": "carol@example.com"}},
+		"text_body": "hello",
+	}, headers)
+	if code != http.StatusBadRequest {
+		t.Fatalf("send over recipient cap = %d %v, want 400", code, body)
+	}
+
+	sendOne := func() (int, map[string]any) {
+		return do(t, srv, http.MethodPost, "/api/v1/mail/compose/send", map[string]any{
+			"to": []map[string]any{{"address": "bob@example.com"}}, "text_body": "hello",
+		}, headers)
+	}
+	if code, body := sendOne(); code != http.StatusAccepted {
+		t.Fatalf("first send = %d %v, want 202", code, body)
+	}
+	if code, body := sendOne(); code != http.StatusForbidden {
+		t.Fatalf("second send over daily cap = %d %v, want 403", code, body)
+	}
+
+	// A per-user override raises the cap when overrides are allowed.
+	exec(t, db, `UPDATE users SET daily_send_limit = 2 WHERE address = 'alice@example.com'`)
+	if code, body := sendOne(); code != http.StatusAccepted {
+		t.Fatalf("send with raised daily cap = %d %v, want 202", code, body)
+	}
+	if code, body := sendOne(); code != http.StatusForbidden {
+		t.Fatalf("send over raised cap = %d %v, want 403", code, body)
+	}
+
+	var outbox, counter int
+	if err := db.Get(&outbox, `SELECT count(*) FROM outbox`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Get(&counter, `SELECT count FROM send_counters WHERE owner = 'alice@example.com'`); err != nil {
+		t.Fatal(err)
+	}
+	if outbox != 2 || counter != 2 {
+		t.Fatalf("outbox rows = %d and send counter = %d, want both 2", outbox, counter)
+	}
+}

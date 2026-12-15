@@ -111,6 +111,12 @@ func (s *Service) CreateUser(ctx context.Context, actor policy.Principal, req Cr
 			if err := s.users.SetRecoveryEmail(ctx, q, user.Address, recovery); err != nil {
 				return fmt.Errorf("admin: storing the personal email: %w", err)
 			}
+			// An administrator provisioning the account is trusted to nominate
+			// the recovery address; a self-service change still has to prove
+			// control of it by email.
+			if err := store.NewSecondaryEmails().SetVerified(ctx, q, user.Address, recovery); err != nil {
+				return fmt.Errorf("admin: storing the personal email: %w", err)
+			}
 			user.RecoveryEmail = recovery
 		}
 
@@ -214,6 +220,13 @@ func (s *Service) UpdateUser(ctx context.Context, actor policy.Principal, addres
 				return err
 			}
 			if err := s.users.SetRecoveryEmail(ctx, q, address, personal); err != nil {
+				return fmt.Errorf("admin: storing the personal email: %w", err)
+			}
+			if personal == "" {
+				if err := store.NewSecondaryEmails().Clear(ctx, q, address); err != nil {
+					return fmt.Errorf("admin: clearing the personal email: %w", err)
+				}
+			} else if err := store.NewSecondaryEmails().SetVerified(ctx, q, address, personal); err != nil {
 				return fmt.Errorf("admin: storing the personal email: %w", err)
 			}
 		}
@@ -466,18 +479,23 @@ func (s *Service) InviteUser(ctx context.Context, actor policy.Principal, addres
 		if !user.Enabled {
 			return fmt.Errorf("%w: the account is disabled", ErrInvalid)
 		}
-		if user.RecoveryEmail == "" {
-			return fmt.Errorf("%w: set a personal email before inviting this account", ErrInvalid)
+		// An invitation carries a set-password credential, so it may only go
+		// to an address that is verified for this account. The legacy
+		// recovery_email column is display metadata, not proof of control.
+		target, err := store.NewSecondaryEmails().VerifiedTarget(ctx, q, user.Address)
+		if err != nil {
+			return fmt.Errorf("admin: reading verified recovery addresses: %w", err)
 		}
-		if _, err := normalisePersonalEmail(user.RecoveryEmail); err != nil {
-			return err
+		if target == "" {
+			return fmt.Errorf("%w: verify a recovery email before inviting this account", ErrInvalid)
 		}
+		user.RecoveryEmail = target
 		if err := s.record(ctx, q, actor, change{
 			action:     ActionUserInvite,
 			targetType: "user",
 			targetID:   user.Address,
 			target:     user.Address,
-			detail:     map[string]any{"sent_to": user.RecoveryEmail},
+			detail:     map[string]any{"sent_to": target},
 		}); err != nil {
 			return err
 		}

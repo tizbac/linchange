@@ -278,6 +278,9 @@ func (h *Hub) conversation(ctx context.Context, c *client, uid string) (Conversa
 	}
 	member, err := h.svc.IsMember(ctx, conv.ID, c.member)
 	if err != nil {
+		if errors.Is(err, ErrMeetingExpired) || errors.Is(err, ErrMeetingCancelled) {
+			return Conversation{}, err
+		}
 		return Conversation{}, errors.New("could not check membership")
 	}
 	if !member {

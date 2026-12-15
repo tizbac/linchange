@@ -19,6 +19,7 @@ import (
 	"github.com/linchange/linchange/config"
 	"github.com/linchange/linchange/internal/auth/mailauth"
 	pwd "github.com/linchange/linchange/internal/auth/password"
+	"github.com/linchange/linchange/internal/auth/policy"
 	"github.com/linchange/linchange/internal/blobstore"
 	"github.com/linchange/linchange/internal/imapd"
 	"github.com/linchange/linchange/internal/store"
@@ -164,6 +165,84 @@ func TestLoginUnknownUser(t *testing.T) {
 	err = cmd.Wait()
 	if err == nil {
 		t.Fatal("expected login to fail for unknown user")
+	}
+}
+
+func TestSharedMailboxReadGrantCannotMutate(t *testing.T) {
+	_, db, addr := setupServer(t)
+	ctx := context.Background()
+
+	shared := "shared@example.com"
+	enabled := true
+	if err := store.NewUsers().Create(ctx, db, store.CreateUserRequest{
+		Address:        shared,
+		Source:         policy.SourceShared,
+		DisplayName:    "Shared",
+		MailboxEnabled: &enabled,
+	}); err != nil {
+		t.Fatalf("create shared principal: %v", err)
+	}
+	owner := "alice@example.com"
+	if err := store.NewSharedMailboxes().Declare(ctx, db, store.CreateSharedMailboxRequest{
+		Address: shared, DisplayName: "Shared", UpdatedBy: &owner,
+	}); err != nil {
+		t.Fatalf("declare shared mailbox: %v", err)
+	}
+	if err := store.NewSharedMailboxGrants().Grant(ctx, db, shared, owner, policy.GrantRead, &owner); err != nil {
+		t.Fatalf("grant read access: %v", err)
+	}
+	if err := imapd.NewMailboxRepo().EnsureFolders(ctx, db, shared); err != nil {
+		t.Fatalf("create shared folders: %v", err)
+	}
+
+	msg := []byte("From: alice@example.com\r\nTo: shared@example.com\r\nSubject: Nope\r\n\r\nbody\r\n")
+
+	// Direct "user#shared" login with a read grant can read but must not
+	// create folders or append messages.
+	sharedClient, err := imapclient.DialInsecure(addr, nil)
+	if err != nil {
+		t.Fatalf("dial shared client: %v", err)
+	}
+	defer sharedClient.Close()
+	if err := sharedClient.Login(owner+"#"+shared, "testpassword123").Wait(); err != nil {
+		t.Fatalf("shared login: %v", err)
+	}
+	if _, err := sharedClient.Select("INBOX", nil).Wait(); err != nil {
+		t.Fatalf("select shared INBOX: %v", err)
+	}
+	appendCmd := sharedClient.Append("INBOX", int64(len(msg)), nil)
+	if _, err := appendCmd.Write(msg); err != nil {
+		t.Fatalf("append write: %v", err)
+	}
+	if err := appendCmd.Close(); err != nil {
+		t.Fatalf("append close: %v", err)
+	}
+	if _, err := appendCmd.Wait(); err == nil {
+		t.Fatal("read-only shared member appended a message")
+	}
+	if err := sharedClient.Create("Forbidden", nil).Wait(); err == nil {
+		t.Fatal("read-only shared member created a folder")
+	}
+
+	// In a personal session, addressing the shared mailbox by name must also
+	// enforce the read-only grant on writes.
+	personal, err := imapclient.DialInsecure(addr, nil)
+	if err != nil {
+		t.Fatalf("dial personal client: %v", err)
+	}
+	defer personal.Close()
+	if err := personal.Login(owner, "testpassword123").Wait(); err != nil {
+		t.Fatalf("personal login: %v", err)
+	}
+	appendCmd = personal.Append(shared+"/INBOX", int64(len(msg)), nil)
+	if _, err := appendCmd.Write(msg); err != nil {
+		t.Fatalf("personal append write: %v", err)
+	}
+	if err := appendCmd.Close(); err != nil {
+		t.Fatalf("personal append close: %v", err)
+	}
+	if _, err := appendCmd.Wait(); err == nil {
+		t.Fatal("read-only shared member appended via shared namespace")
 	}
 }
 

@@ -624,3 +624,44 @@ func TestAGroupCalendarOfferReachesThePeopleInTheGroup(t *testing.T) {
 		t.Errorf("the group-shared calendar is not in bob's list: %v", bobCalendars)
 	}
 }
+
+// An event export is a read of the calendar it lives on. Knowing a calendar id
+// and an event id must not be enough to read somebody else's event.
+func TestEventExportRequiresCalendarAccess(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	seedUser(t, db, "alice@example.com", "local", true, true)
+	setPassword(t, db, "alice@example.com", "correct horse battery staple")
+	seedUser(t, db, "bob@example.com", "local", true, true)
+	setPassword(t, db, "bob@example.com", "correct horse battery staple")
+
+	alice := bearer(t, srv, "alice@example.com")
+	bob := bearer(t, srv, "bob@example.com")
+
+	code, cal := do(t, srv, http.MethodPost, "/api/v1/calendars", map[string]any{"name": "Private"}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("creating calendar = %d %v", code, cal)
+	}
+	calID := int(cal["id"].(float64))
+
+	code, event := do(t, srv, http.MethodPost,
+		fmt.Sprintf("/api/v1/calendars/%d/events", calID),
+		map[string]any{"event": map[string]any{
+			"Summary": "Private appointment",
+			"Start":   "2026-12-15T10:00:00Z",
+			"End":     "2026-12-15T11:00:00Z",
+		}}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("creating event = %d %v", code, event)
+	}
+	eventID := int64(event["ID"].(float64))
+
+	base := fmt.Sprintf("/api/v1/calendars/%d/events/%d.ics", calID, eventID)
+	if code, body := do(t, srv, http.MethodGet, base, nil, bob); code != http.StatusForbidden {
+		t.Fatalf("foreign ICS export = %d %v, want 403", code, body)
+	}
+	invite := fmt.Sprintf("/api/v1/calendars/%d/events/%d/invite.ics", calID, eventID)
+	if code, body := do(t, srv, http.MethodGet, invite, nil, bob); code != http.StatusForbidden {
+		t.Fatalf("foreign invite export = %d %v, want 403", code, body)
+	}
+}

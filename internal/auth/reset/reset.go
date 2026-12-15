@@ -337,23 +337,7 @@ func (r *Resetter) Complete(ctx context.Context, q store.Querier, req CompleteRe
 // verified one. Unverified addresses are skipped: a reset link is a credential
 // and must only be sent somewhere the user has proved to hold.
 func (r *Resetter) resetTarget(ctx context.Context, q store.Querier, address string) (string, error) {
-	list, err := r.emails.List(ctx, q, address)
-	if err != nil {
-		return "", err
-	}
-	fallback := ""
-	for _, e := range list {
-		if e.VerifiedAt == nil {
-			continue
-		}
-		if e.IsPrimary {
-			return e.Email, nil
-		}
-		if fallback == "" {
-			fallback = e.Email
-		}
-	}
-	return fallback, nil
+	return r.emails.VerifiedTarget(ctx, q, address)
 }
 
 func ipString(a netip.Addr) string {

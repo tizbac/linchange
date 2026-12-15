@@ -226,12 +226,14 @@ type meResponse struct {
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
-	principal := Principal(r.Context())
 	session, err := s.sessions.Load(r.Context(), s.db, SessionID(r.Context()))
 	if err != nil {
 		s.writeError(w, http.StatusUnauthorized, "this sign-in is no longer active")
 		return
 	}
+	// /me describes the session owner, not the target of an active
+	// impersonation; the banner fields say who the requests are acting as.
+	principal := session.Principal
 	out := meResponse{
 		Address:                    principal.Address,
 		Source:                     string(principal.Source),

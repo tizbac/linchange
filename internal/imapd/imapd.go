@@ -278,7 +278,10 @@ func (l imapLogger) Printf(format string, args ...interface{}) {
 
 // session holds the state for one IMAP connection.
 type session struct {
-	backend       *backend
+	backend *backend
+	// actor is the authenticated account that owns this session, even when
+	// user has been switched to a shared mailbox by "user#shared" login.
+	actor         string
 	user          string
 	sharedTarget  string // set when logged in as "user#shared"; the shared principal
 	authenticated bool
@@ -290,6 +293,7 @@ type session struct {
 type selectedMailbox struct {
 	name         string
 	mailboxID    int64
+	owner        string
 	uidValidity  uint32
 	uidNext      uint32
 	messageCount uint32
@@ -335,6 +339,7 @@ func (s *session) Login(username, password string) error {
 	// The canonical address, not whatever the client typed. Every mailbox and
 	// quota lookup below is keyed on it, and so is a shared mailbox grant, so
 	// this must be the stored spelling.
+	s.actor = principal.Address
 	s.user = principal.Address
 
 	if sharedTarget != "" {
@@ -538,6 +543,10 @@ func normalizeAsterisks(s string) string {
 func (s *session) Create(mailbox string, options *imap.CreateOptions) error {
 	ctx := context.Background()
 
+	if err := s.requireManage(ctx, s.user); err != nil {
+		return err
+	}
+
 	// Resolve the mailbox name.
 	name := strings.Trim(mailbox, "/")
 	if name == "" || name == "INBOX" {
@@ -558,6 +567,10 @@ func (s *session) Create(mailbox string, options *imap.CreateOptions) error {
 // Delete removes a mailbox.
 func (s *session) Delete(mailbox string) error {
 	ctx := context.Background()
+
+	if err := s.requireManage(ctx, s.user); err != nil {
+		return err
+	}
 
 	name := strings.Trim(mailbox, "/")
 	if name == "" || name == "INBOX" {
@@ -581,6 +594,10 @@ func (s *session) Delete(mailbox string) error {
 // Rename renames a mailbox.
 func (s *session) Rename(oldName, newName string, options *imap.RenameOptions) error {
 	ctx := context.Background()
+
+	if err := s.requireManage(ctx, s.user); err != nil {
+		return err
+	}
 
 	oldName = strings.Trim(oldName, "/")
 	newName = strings.Trim(newName, "/")
@@ -630,6 +647,10 @@ func (s *session) Unselect() error {
 func (s *session) Subscribe(mailbox string) error {
 	ctx := context.Background()
 
+	if err := s.requireManage(ctx, s.user); err != nil {
+		return err
+	}
+
 	name := strings.Trim(mailbox, "/")
 	mb, err := s.backend.mailboxStore.GetByName(ctx, s.backend.db, s.user, name)
 	if err != nil {
@@ -647,6 +668,10 @@ func (s *session) Subscribe(mailbox string) error {
 // Unsubscribe unsubscribes from a mailbox.
 func (s *session) Unsubscribe(mailbox string) error {
 	ctx := context.Background()
+
+	if err := s.requireManage(ctx, s.user); err != nil {
+		return err
+	}
 
 	name := strings.Trim(mailbox, "/")
 	mb, err := s.backend.mailboxStore.GetByName(ctx, s.backend.db, s.user, name)
@@ -672,6 +697,9 @@ func (s *session) Status(mailbox string, options *imap.StatusOptions) (*imap.Sta
 	}
 
 	owner, localName := s.resolveMailbox(ctx, name)
+	if err := s.requireRead(ctx, owner); err != nil {
+		return nil, ErrMailboxNotFound
+	}
 
 	mb, err := s.backend.mailboxStore.GetByName(ctx, s.backend.db, owner, localName)
 	if err != nil {
@@ -714,6 +742,9 @@ func (s *session) Append(mailbox string, r imap.LiteralReader, options *imap.App
 	}
 
 	owner, localName := s.resolveMailbox(ctx, name)
+	if err := s.requireManage(ctx, owner); err != nil {
+		return nil, err
+	}
 
 	mb, err := s.backend.mailboxStore.GetByName(ctx, s.backend.db, owner, localName)
 	if err != nil {
@@ -870,6 +901,9 @@ func (s *session) Search(kind imapserver.NumKind, criteria *imap.SearchCriteria,
 	if s.selected == nil {
 		return nil, ErrMailboxSelected
 	}
+	if err := s.requireRead(ctx, s.selected.owner); err != nil {
+		return nil, ErrMailboxNotFound
+	}
 
 	var ids []uint32
 	var err error
@@ -913,6 +947,9 @@ func (s *session) Fetch(w *imapserver.FetchWriter, numSet imap.NumSet, options *
 
 	if s.selected == nil {
 		return ErrMailboxSelected
+	}
+	if err := s.requireRead(ctx, s.selected.owner); err != nil {
+		return ErrMailboxNotFound
 	}
 
 	messages, err := s.backend.messageStore.GetByUIDSet(ctx, s.backend.db, s.selected.mailboxID, numSet)
@@ -969,6 +1006,9 @@ func (s *session) Store(w *imapserver.FetchWriter, numSet imap.NumSet, flags *im
 
 	if s.selected == nil {
 		return ErrMailboxSelected
+	}
+	if err := s.requireManage(ctx, s.selected.owner); err != nil {
+		return err
 	}
 
 	if flags == nil {
@@ -1030,6 +1070,9 @@ func (s *session) Expunge(w *imapserver.ExpungeWriter, uids *imap.UIDSet) error 
 	if s.selected == nil {
 		return ErrMailboxSelected
 	}
+	if err := s.requireManage(ctx, s.selected.owner); err != nil {
+		return err
+	}
 
 	if uids != nil {
 		// UID EXPUNGE - delete specific UIDs
@@ -1079,8 +1122,16 @@ func (s *session) Copy(numSet imap.NumSet, dest string) (*imap.CopyData, error) 
 		return nil, ErrMailboxSelected
 	}
 
+	if err := s.requireRead(ctx, s.selected.owner); err != nil {
+		return nil, ErrMailboxNotFound
+	}
+
 	destName := strings.Trim(dest, "/")
-	destMB, err := s.backend.mailboxStore.GetByName(ctx, s.backend.db, s.user, destName)
+	destOwner, destLocal := s.resolveMailbox(ctx, destName)
+	if err := s.requireManage(ctx, destOwner); err != nil {
+		return nil, err
+	}
+	destMB, err := s.backend.mailboxStore.GetByName(ctx, s.backend.db, destOwner, destLocal)
 	if err != nil {
 		return nil, ErrMailboxNotFound
 	}
@@ -1133,9 +1184,16 @@ func (s *session) Move(w *imapserver.MoveWriter, numSet imap.NumSet, dest string
 	if s.selected == nil {
 		return ErrMailboxSelected
 	}
+	if err := s.requireManage(ctx, s.selected.owner); err != nil {
+		return err
+	}
 
 	destName := strings.Trim(dest, "/")
-	destMB, err := s.backend.mailboxStore.GetByName(ctx, s.backend.db, s.user, destName)
+	destOwner, destLocal := s.resolveMailbox(ctx, destName)
+	if err := s.requireManage(ctx, destOwner); err != nil {
+		return err
+	}
+	destMB, err := s.backend.mailboxStore.GetByName(ctx, s.backend.db, destOwner, destLocal)
 	if err != nil {
 		return ErrMailboxNotFound
 	}
@@ -1221,11 +1279,61 @@ func (s *session) readableShared(ctx context.Context, name string) (string, bool
 	if err != nil || mbx.Address != name {
 		return "", false
 	}
-	access, err := s.backend.sharedGrants.Access(ctx, s.backend.db, name, s.user)
-	if err != nil || !access.AtLeast(policy.GrantRead) {
+	access, err := s.backend.sharedGrants.Access(ctx, s.backend.db, name, s.account())
+	if err != nil || policy.CanSharedMailbox(policy.ActionReadMailbox, access) != nil {
 		return "", false
 	}
 	return name, true
+}
+
+// account is the authenticated account that owns this session. Falls back to
+// user for sessions assembled directly in tests.
+func (s *session) account() string {
+	if s.actor != "" {
+		return s.actor
+	}
+	return s.user
+}
+
+// requireRead re-checks the caller's read access to owner on every operation.
+// A shared mailbox is always checked against the current grant, so revoking a
+// grant takes effect on the next command rather than at reconnect.
+func (s *session) requireRead(ctx context.Context, owner string) error {
+	if owner == "" || strings.EqualFold(owner, s.account()) {
+		return nil
+	}
+	mbx, err := s.backend.sharedMailboxes.Get(ctx, s.backend.db, owner)
+	if err != nil {
+		return ErrMailboxNotFound
+	}
+	access, err := s.backend.sharedGrants.Access(ctx, s.backend.db, mbx.Address, s.account())
+	if err != nil {
+		return ErrMailboxNotFound
+	}
+	if err := policy.CanSharedMailbox(policy.ActionReadMailbox, access); err != nil {
+		return ErrMailboxNotFound
+	}
+	return nil
+}
+
+// requireManage re-checks that the caller may modify owner. A shared mailbox
+// needs editor access; the mailbox owner themselves is always allowed.
+func (s *session) requireManage(ctx context.Context, owner string) error {
+	if owner == "" || strings.EqualFold(owner, s.account()) {
+		return nil
+	}
+	mbx, err := s.backend.sharedMailboxes.Get(ctx, s.backend.db, owner)
+	if err != nil {
+		return ErrMailboxNotFound
+	}
+	access, err := s.backend.sharedGrants.Access(ctx, s.backend.db, mbx.Address, s.account())
+	if err != nil {
+		return ErrMailboxNotFound
+	}
+	if err := policy.CanSharedMailbox(policy.ActionManageMailbox, access); err != nil {
+		return ErrMailboxReadOnly
+	}
+	return nil
 }
 
 // selectMailbox opens and selects a mailbox by name.
@@ -1238,6 +1346,9 @@ func (s *session) selectMailbox(name string, readOnly bool) error {
 	}
 
 	owner, localName := s.resolveMailbox(ctx, name)
+	if err := s.requireRead(ctx, owner); err != nil {
+		return ErrMailboxNotFound
+	}
 
 	mb, err := s.backend.mailboxStore.GetByName(ctx, s.backend.db, owner, localName)
 	if err != nil {
@@ -1252,6 +1363,7 @@ func (s *session) selectMailbox(name string, readOnly bool) error {
 	s.selected = &selectedMailbox{
 		name:         mb.Name,
 		mailboxID:    mb.ID,
+		owner:        owner,
 		uidValidity:  mb.UIDValidity,
 		uidNext:      mb.UIDNext,
 		messageCount: uint32(count),

@@ -343,6 +343,10 @@ func (s *Service) Send(ctx context.Context, owner string, req ComposeRequest) (S
 	if err := req.Validate(); err != nil {
 		return SendResult{}, err
 	}
+	recipients := req.recipients()
+	if s.maxRecipients > 0 && len(recipients) > s.maxRecipients {
+		return SendResult{}, fmt.Errorf("%w: a message may have at most %d recipients", ErrInvalid, s.maxRecipients)
+	}
 
 	from := composeAddress(req.From, owner)
 	// Otherwise a client could send as anybody by putting their address in From.
@@ -378,7 +382,19 @@ func (s *Service) Send(ctx context.Context, owner string, req ComposeRequest) (S
 
 	var outboxID int64
 	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
-		id, err := s.outbox.InsertMessage(ctx, tx, owner, from, digest[:], size, req.recipients())
+		limit, lerr := store.EffectiveDailySendLimit(ctx, tx, owner,
+			s.dailySendLimit, s.dailyLimitOverride)
+		if lerr != nil {
+			return lerr
+		}
+		count, cerr := s.sendCounters.Increment(ctx, tx, owner, 1)
+		if cerr != nil {
+			return cerr
+		}
+		if limit > 0 && count > limit {
+			return fmt.Errorf("%w: daily send limit exceeded", ErrDenied)
+		}
+		id, err := s.outbox.InsertMessage(ctx, tx, owner, from, digest[:], size, recipients)
 		if err != nil {
 			return err
 		}
@@ -388,7 +404,7 @@ func (s *Service) Send(ctx context.Context, owner string, req ComposeRequest) (S
 	if err != nil {
 		return SendResult{}, err
 	}
-	s.recordAudit(ctx, owner, "message.send", fmt.Sprintf("%d recipient(s)", len(req.recipients())))
+	s.recordAudit(ctx, owner, "message.send", fmt.Sprintf("%d recipient(s)", len(recipients)))
 
 	result := SendResult{OutboxID: outboxID, MessageID: messageIDOf(raw)}
 	sentID, err := s.file(ctx, owner, "Sent", raw, []string{`\Seen`})

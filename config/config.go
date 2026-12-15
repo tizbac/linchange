@@ -356,7 +356,8 @@ type Mail struct {
 	DefaultQuotaBytes int64 `yaml:"default_quota_bytes"`
 	// MaxQuotaBytes caps what a domain admin may grant.
 	MaxQuotaBytes int64 `yaml:"max_quota_bytes"`
-	// RecipientsPerMessage caps the RCPT TO count on inbound mail.
+	// RecipientsPerMessage caps recipients on one submitted or composed
+	// message (SMTP submission and the web/Exchange send paths).
 	RecipientsPerMessage int `yaml:"recipients_per_message"`
 	// MaxMessageBytes caps a single message at delivery time.
 	MaxMessageBytes int64 `yaml:"max_message_bytes"`

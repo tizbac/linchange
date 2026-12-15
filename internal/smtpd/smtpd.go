@@ -20,29 +20,31 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/linchange/linchange/config"
+	"github.com/linchange/linchange/internal/acme"
 	"github.com/linchange/linchange/internal/auth/mailauth"
 	"github.com/linchange/linchange/internal/auth/policy"
 	"github.com/linchange/linchange/internal/blobstore"
 	"github.com/linchange/linchange/internal/delivery"
 	"github.com/linchange/linchange/internal/logging"
 	"github.com/linchange/linchange/internal/mail"
-	"github.com/linchange/linchange/internal/acme"
 	"github.com/linchange/linchange/internal/store"
 )
 
 // Backend implements smtp.Backend for authenticated submission.
 type Backend struct {
-	db             *sqlx.DB
-	cfg            config.Submission
-	aliasStore     *store.Aliases
-	auth           *mailauth.Verifier
-	outboxRepo     *delivery.OutboxRepository
-	blobStore      *blobstore.Store
-	logger         *slog.Logger
-	dailySendLimit int
-	sendRepo       *store.SendCounters
-	sharedMailboxes *store.SharedMailboxes
-	sharedGrants    *store.SharedMailboxGrants
+	db                        *sqlx.DB
+	cfg                       config.Submission
+	aliasStore                *store.Aliases
+	auth                      *mailauth.Verifier
+	outboxRepo                *delivery.OutboxRepository
+	blobStore                 *blobstore.Store
+	logger                    *slog.Logger
+	dailySendLimit            int
+	dailySendLimitOverridable bool
+	maxRecipients             int
+	sendRepo                  *store.SendCounters
+	sharedMailboxes           *store.SharedMailboxes
+	sharedGrants              *store.SharedMailboxGrants
 }
 
 // NewBackend creates the SMTP backend from the application configuration.
@@ -57,19 +59,25 @@ func NewBackend(
 	sendRepo *store.SendCounters,
 	sharedMailboxes *store.SharedMailboxes,
 	sharedGrants *store.SharedMailboxGrants,
+	maxRecipients int,
 ) *Backend {
+	if maxRecipients <= 0 {
+		maxRecipients = 100
+	}
 	return &Backend{
-		db:               db,
-		cfg:              cfg,
-		aliasStore:       aliases,
-		auth:             auth,
-		outboxRepo:       outboxRepo,
-		blobStore:        blobStore,
-		logger:           log,
-		dailySendLimit:   cfg.DailySendLimit,
-		sendRepo:         sendRepo,
-		sharedMailboxes:  sharedMailboxes,
-		sharedGrants:     sharedGrants,
+		db:                        db,
+		cfg:                       cfg,
+		aliasStore:                aliases,
+		auth:                      auth,
+		outboxRepo:                outboxRepo,
+		blobStore:                 blobStore,
+		logger:                    log,
+		dailySendLimit:            cfg.DailySendLimit,
+		dailySendLimitOverridable: cfg.DailySendLimitOverridable,
+		maxRecipients:             maxRecipients,
+		sendRepo:                  sendRepo,
+		sharedMailboxes:           sharedMailboxes,
+		sharedGrants:              sharedGrants,
 	}
 }
 
@@ -78,9 +86,13 @@ type session struct {
 	conn          *smtp.Conn
 	backend       *Backend
 	authenticated bool
-	from          string
-	recipients    []string
-	sharedTarget  string
+	// identity is the account submitting mail (the base user, or the shared
+	// mailbox for user#shared); from is the current envelope sender, which may
+	// be an alias of identity.
+	identity     string
+	from         string
+	recipients   []string
+	sharedTarget string
 }
 
 // NewSession is called when a new connection is established.
@@ -94,27 +106,32 @@ func (b *Backend) NewSession(conn *smtp.Conn) (smtp.Session, error) {
 	return s, nil
 }
 
-// recipientAddrsFromHeaders returns the To and Cc addresses of a message.
-//
-// A message whose headers cannot be parsed yields nothing rather than an
-// error: the envelope recipients are already known, and refusing mail because a
-// header is malformed would reject messages that any other MTA delivers.
-func recipientAddrsFromHeaders(msg []byte) []string {
+// recipientKindsFromHeaders maps the visible header addresses to their kind
+// for display metadata. Delivery recipients always come from the SMTP
+// envelope; headers never decide who receives a message.
+func recipientKindsFromHeaders(msg []byte) map[string]delivery.OutboxRecipientKind {
 	parsed, err := mail.Parse(msg)
 	if err != nil {
 		return nil
 	}
-
-	seen := make(map[string]bool)
-	var addrs []string
-	for _, a := range parsed.Recipients() {
-		if a.Address == "" || seen[a.Address] {
-			continue
+	kinds := make(map[string]delivery.OutboxRecipientKind)
+	for _, group := range []struct {
+		header string
+		kind   delivery.OutboxRecipientKind
+	}{
+		{"To", delivery.To}, {"Cc", delivery.CC}, {"Bcc", delivery.BCC},
+	} {
+		for _, a := range parsed.AddressList(group.header) {
+			addr := strings.ToLower(strings.TrimSpace(a.Address))
+			if addr == "" {
+				continue
+			}
+			if _, exists := kinds[addr]; !exists {
+				kinds[addr] = group.kind
+			}
 		}
-		seen[a.Address] = true
-		addrs = append(addrs, a.Address)
 	}
-	return addrs
+	return kinds
 }
 
 // AuthMechanisms returns the list of supported authentication mechanisms.
@@ -166,7 +183,9 @@ func (s *session) authenticate(username string, password string) error {
 		return errors.New("invalid credentials")
 	}
 
-	// If a shared target was given, verify the user has write access to it.
+	// If a shared target was given, verify the user may send as it. Sending as
+	// shared is an owner-level action, matching the shared-mailbox policy that
+	// webmail enforces too.
 	if sharedTarget != "" {
 		// Verify the shared mailbox exists.
 		_, err := s.backend.sharedMailboxes.Get(s.context(), s.backend.db, sharedTarget)
@@ -176,15 +195,17 @@ func (s *session) authenticate(username string, password string) error {
 			return errors.New("invalid credentials")
 		}
 		access, err := s.backend.sharedGrants.Access(s.context(), s.backend.db, sharedTarget, principal.Address)
-		if err != nil || !access.AtLeast(policy.GrantContribute) {
+		if err != nil || policy.CanSharedMailbox(policy.ActionSendMail, access) != nil {
 			s.backend.logger.Warn("smtp login: shared mailbox access denied",
 				"user", principal.Address, "target", sharedTarget)
 			return errors.New("invalid credentials")
 		}
 		s.from = sharedTarget
+		s.identity = sharedTarget
 		s.sharedTarget = sharedTarget
 	} else {
 		s.from = principal.Address
+		s.identity = principal.Address
 	}
 
 	// Only mark as authenticated after all checks pass.
@@ -199,8 +220,12 @@ func (s *session) Mail(from string, opts *smtp.MailOptions) error {
 		return smtp.ErrAuthRequired
 	}
 
+	identity := s.identity
+	if identity == "" {
+		identity = s.from
+	}
 	if s.backend.cfg.EnforceSenderIdentity {
-		if from != s.from {
+		if from != identity {
 			// Check if from is an alias of the authenticated user.
 			alias, err := s.backend.aliasStore.Get(s.context(), s.backend.db, from)
 			if err != nil {
@@ -209,7 +234,7 @@ func (s *session) Mail(from string, opts *smtp.MailOptions) error {
 			// Check if the authenticated user is one of the alias targets.
 			authorized := false
 			for _, t := range alias.Targets {
-				if t.TargetAddress != nil && *t.TargetAddress == s.from {
+				if t.TargetAddress != nil && *t.TargetAddress == identity {
 					authorized = true
 					break
 				}
@@ -226,6 +251,13 @@ func (s *session) Mail(from string, opts *smtp.MailOptions) error {
 
 // Rcpt accepts a recipient address.
 func (s *session) Rcpt(to string, opts *smtp.RcptOptions) error {
+	if s.backend.maxRecipients > 0 && len(s.recipients) >= s.backend.maxRecipients {
+		return &smtp.SMTPError{
+			Code:         452,
+			EnhancedCode: smtp.EnhancedCode{4, 5, 3},
+			Message:      "Too many recipients",
+		}
+	}
 	s.recipients = append(s.recipients, to)
 	return nil
 }
@@ -243,59 +275,28 @@ func (s *session) Data(r io.Reader) error {
 		return fmt.Errorf("blob store: %w", err)
 	}
 
-	// Check daily send limit.
-	if s.backend.dailySendLimit > 0 {
-		counter, err := s.backend.sendRepo.Today(s.context(), s.backend.db, s.from)
-		if err != nil {
-			return fmt.Errorf("send counter: %w", err)
-		}
-		if counter.Count >= s.backend.dailySendLimit {
-			return &smtp.SMTPError{
-				Code:         552,
-				EnhancedCode: smtp.EnhancedCode{5, 2, 2},
-				Message:      "Daily send limit exceeded",
-			}
-		}
-	}
-
-	// Extract recipient addresses from headers. The envelope is what actually
-	// gets delivered to, so it stays the source of truth; the headers only add
-	// per-recipient header kinds for the delivery report.
-	headerAddrs := recipientAddrsFromHeaders(msg)
-	if len(headerAddrs) == 0 {
-		headerAddrs = append(headerAddrs, s.recipients...)
-	}
-
-	// Build recipient list with deduplication.
+	// The SMTP envelope is authoritative for routing. Headers are only used to
+	// label a recipient as To/Cc/Bcc for the delivery report; a header address
+	// missing from RCPT TO is never delivered to.
+	kinds := recipientKindsFromHeaders(msg)
 	seen := make(map[string]bool)
-	var recipients []delivery.OutboxRecipient
-	for i, addr := range headerAddrs {
-		if seen[addr] {
+	recipients := make([]delivery.OutboxRecipient, 0, len(s.recipients))
+	for _, raw := range s.recipients {
+		addr := strings.ToLower(strings.TrimSpace(raw))
+		if addr == "" || seen[addr] {
 			continue
 		}
 		seen[addr] = true
+		kind := delivery.To
+		if k, ok := kinds[addr]; ok {
+			kind = k
+		}
 		recipients = append(recipients, delivery.OutboxRecipient{
-			Position: i,
+			Position: len(recipients),
 			Address:  addr,
-			Kind:     delivery.To,
+			Kind:     kind,
 		})
 	}
-
-	if len(recipients) == 0 {
-		// Fallback to envelope recipients if headers had no To/Cc.
-		for i, addr := range s.recipients {
-			if seen[addr] {
-				continue
-			}
-			seen[addr] = true
-			recipients = append(recipients, delivery.OutboxRecipient{
-				Position: i,
-				Address:  addr,
-				Kind:     delivery.To,
-			})
-		}
-	}
-
 	if len(recipients) == 0 {
 		return &smtp.SMTPError{
 			Code:         550,
@@ -303,11 +304,42 @@ func (s *session) Data(r io.Reader) error {
 			Message:      "No valid recipients",
 		}
 	}
+	if s.backend.maxRecipients > 0 && len(recipients) > s.backend.maxRecipients {
+		return &smtp.SMTPError{
+			Code:         552,
+			EnhancedCode: smtp.EnhancedCode{5, 5, 3},
+			Message:      "Too many recipients",
+		}
+	}
 
-	// Insert into outbox.
-	_, err = s.backend.outboxRepo.InsertMessage(s.context(), nil, s.from, s.from, digest[:], size, recipients)
+	owner := s.identity
+	if owner == "" {
+		owner = s.from
+	}
+	err = store.InTx(s.context(), s.backend.db, func(tx *sqlx.Tx) error {
+		limit, lerr := store.EffectiveDailySendLimit(s.context(), tx, owner,
+			s.backend.dailySendLimit, s.backend.dailySendLimitOverridable)
+		if lerr != nil {
+			return fmt.Errorf("send counter: %w", lerr)
+		}
+		if s.backend.sendRepo != nil {
+			count, cerr := s.backend.sendRepo.Increment(s.context(), tx, owner, 1)
+			if cerr != nil {
+				return fmt.Errorf("send counter: %w", cerr)
+			}
+			if limit > 0 && count > limit {
+				return &smtp.SMTPError{
+					Code:         552,
+					EnhancedCode: smtp.EnhancedCode{5, 2, 2},
+					Message:      "Daily send limit exceeded",
+				}
+			}
+		}
+		_, ierr := s.backend.outboxRepo.InsertMessage(s.context(), tx, owner, s.from, digest[:], size, recipients)
+		return ierr
+	})
 	if err != nil {
-		return fmt.Errorf("outbox insert: %w", err)
+		return err
 	}
 
 	s.backend.logger.Info("message queued",
@@ -320,7 +352,11 @@ func (s *session) Data(r io.Reader) error {
 
 // Reset resets the session state.
 func (s *session) Reset() {
-	s.from = ""
+	if s.identity != "" {
+		s.from = s.identity
+	} else {
+		s.from = ""
+	}
 	s.recipients = []string{}
 }
 
@@ -393,13 +429,24 @@ func New(cfg config.Config, backend *Backend, logger *slog.Logger, acmeManager *
 		return nil, fmt.Errorf("smtp submission: implicit TLS is enabled but no usable certificate is configured")
 	}
 
+	// The message size cap is whichever configured bound is tighter. The
+	// submission listener previously ignored mail.max_message_bytes entirely.
+	maxMessageBytes := cfg.Listener.SMTPInboundMaxBytes
+	if cfg.Mail.MaxMessageBytes > 0 && (maxMessageBytes <= 0 || cfg.Mail.MaxMessageBytes < maxMessageBytes) {
+		maxMessageBytes = cfg.Mail.MaxMessageBytes
+	}
+	maxRecipients := backend.maxRecipients
+	if maxRecipients <= 0 {
+		maxRecipients = 100
+	}
+
 	if cfg.Listener.SMTPSubmission.Enabled() {
 		httpServer = smtp.NewServer(backend)
 		httpServer.Addr = cfg.Listener.SMTPSubmission.Addr
 		httpServer.LMTP = false
 		httpServer.Domain = ""
-		httpServer.MaxRecipients = 100
-		httpServer.MaxMessageBytes = int64(cfg.Listener.SMTPInboundMaxBytes)
+		httpServer.MaxRecipients = maxRecipients
+		httpServer.MaxMessageBytes = maxMessageBytes
 		httpServer.MaxLineLength = 998
 		httpServer.AllowInsecureAuth = cfg.Mail.Submission.AllowInsecureAuth
 		httpServer.Debug = nil
@@ -417,8 +464,8 @@ func New(cfg config.Config, backend *Backend, logger *slog.Logger, acmeManager *
 		tlsServer.Addr = cfg.Listener.SMTPSubmissionTLS.Addr
 		tlsServer.LMTP = false
 		tlsServer.Domain = ""
-		tlsServer.MaxRecipients = 100
-		tlsServer.MaxMessageBytes = int64(cfg.Listener.SMTPInboundMaxBytes)
+		tlsServer.MaxRecipients = maxRecipients
+		tlsServer.MaxMessageBytes = maxMessageBytes
 		tlsServer.MaxLineLength = 998
 		tlsServer.AllowInsecureAuth = false
 		tlsServer.Debug = nil

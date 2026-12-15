@@ -54,6 +54,11 @@ var ErrDenied = errors.New("meetings: denied")
 // organiser chose. The record is still there; the capability is not.
 var ErrExpired = errors.New("This meeting link has expired.")
 
+// ErrCancelled means the organiser called the meeting off. Like an expired
+// link, the row remains for the organiser's history, but guests and clients
+// cannot use its links or room.
+var ErrCancelled = errors.New("This meeting has been cancelled.")
+
 // maxTitle bounds the title, which becomes the email subject: RFC 5322 caps a
 // header line at 998 octets and "Invitation: " is already spent.
 const maxTitle = 200
@@ -505,8 +510,8 @@ func (s *Service) GetByInvite(ctx context.Context, uid, address, token string) (
 	if err := s.verifyInvite(ctx, meeting, address, token); err != nil {
 		return nil, err
 	}
-	if meetingExpired(meeting) {
-		return nil, ErrExpired
+	if err := s.meetingLive(ctx, meeting); err != nil {
+		return nil, err
 	}
 	invitees, err := s.meetings.Invites(ctx, s.db, meeting.ID)
 	if err != nil {
@@ -613,8 +618,8 @@ func (s *Service) RSVP(ctx context.Context, who policy.Principal, uid, partstat 
 	if _, err := s.meetings.Invite(ctx, s.db, meeting.ID, address); err != nil {
 		return nil, fmt.Errorf("%w: this address is not invited", ErrDenied)
 	}
-	if meetingExpired(meeting) {
-		return nil, ErrExpired
+	if err := s.meetingLive(ctx, meeting); err != nil {
+		return nil, err
 	}
 	if _, err := s.events.SetPartStat(ctx, s.db, meeting.UID, address, partstat); err != nil {
 		return nil, err
@@ -636,8 +641,8 @@ func (s *Service) InviteRSVP(ctx context.Context, uid, address, token, partstat 
 	if err := s.verifyInvite(ctx, meeting, address, token); err != nil {
 		return "", err
 	}
-	if meetingExpired(meeting) {
-		return "", ErrExpired
+	if err := s.meetingLive(ctx, meeting); err != nil {
+		return "", err
 	}
 	if _, err := s.events.SetPartStat(ctx, s.db, meeting.UID,
 		strings.ToLower(strings.TrimSpace(address)), partstat); err != nil {
@@ -725,8 +730,8 @@ func (s *Service) GuestRoom(ctx context.Context, uid, address, token string) (ch
 	if err := s.verifyInvite(ctx, meeting, address, token); err != nil {
 		return chat.Conversation{}, err
 	}
-	if meetingExpired(meeting) {
-		return chat.Conversation{}, ErrExpired
+	if err := s.meetingLive(ctx, meeting); err != nil {
+		return chat.Conversation{}, err
 	}
 	if s.chat == nil || meeting.ChatConversation == "" {
 		return chat.Conversation{}, store.ErrNotFound
@@ -768,6 +773,23 @@ func (s *Service) GuestChatHistory(ctx context.Context, uid, address, token stri
 // organiser can still see and cancel it.
 func meetingExpired(meeting store.Meeting) bool {
 	return !meeting.ExpiresAt.After(time.Now())
+}
+
+// meetingLive returns the error a guest or participant should see when the
+// meeting itself is no longer usable. It covers both the organiser's chosen
+// lifetime and cancellation of the backing event.
+func (s *Service) meetingLive(ctx context.Context, meeting store.Meeting) error {
+	if meetingExpired(meeting) {
+		return ErrExpired
+	}
+	row, err := s.events.Get(ctx, s.db, meeting.EventID)
+	if err != nil {
+		return err
+	}
+	if row.Cancelled {
+		return ErrCancelled
+	}
+	return nil
 }
 
 func (s *Service) verifyInvite(ctx context.Context, meeting store.Meeting, address, token string) error {
@@ -914,7 +936,7 @@ func (s *Service) openChatRoomBestEffort(ctx context.Context, meeting *store.Mee
 	// Create is idempotent for a meeting room. Calling it even when the room
 	// already exists is what adds guests to rooms created before guest
 	// membership was supported.
-	conv, err := s.chat.Create(ctx, s.db, chat.CreateRequest{
+	conv, err := s.chat.CreateMeetingRoom(ctx, s.db, chat.CreateRequest{
 		Kind:       chat.KindMeeting,
 		Title:      title,
 		Members:    members,
