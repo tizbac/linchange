@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ImapFlow } from 'imapflow';
-import * as net from 'net';
+import { injectMail } from './smtp';
 
 // These tests drive the IMAP server directly, over its implicit-TLS port, and
 // prove the two things an IMAP client has to get right before anything else:
@@ -20,7 +20,6 @@ const RUN = Date.now().toString(36);
 
 const HOST = '127.0.0.1';
 const IMAPS_PORT = Number(process.env.E2E_IMAPS_PORT ?? 1993);
-const SMTP_PORT = Number(process.env.E2E_SMTP_PORT ?? 1025);
 
 // The stack uses a self-signed certificate; this is a test-only process, so the
 // certificate is not verified.
@@ -106,87 +105,6 @@ async function waitForSubject(user: string, subject: string): Promise<boolean> {
     await sleep(1000);
   }
   return false;
-}
-
-// injectMail delivers a plain message to a local recipient over the inbound
-// SMTP port, so it takes the same path real mail does.
-function injectMail(to: string, subject: string): Promise<void> {
-  const message = [
-    'From: e2e-sender@example.com',
-    `To: ${to}`,
-    `Subject: ${subject}`,
-    `Date: ${new Date().toUTCString()}`,
-    'Content-Type: text/plain; charset="utf-8"',
-    '',
-    `Body of ${subject}.`,
-    '',
-  ].join('\r\n');
-
-  // The dialogue is a sequence of writes, each prompted by the previous reply.
-  const steps = [
-    () => 'EHLO e2e\r\n',
-    () => 'MAIL FROM:<e2e-sender@example.com>\r\n',
-    () => `RCPT TO:<${to}>\r\n`,
-    () => 'DATA\r\n',
-    () => `${message}.\r\n`,
-    () => 'QUIT\r\n',
-  ];
-
-  return new Promise((resolve, reject) => {
-    const socket = net.connect(SMTP_PORT, HOST);
-    let buffer = '';
-    let step = 0;
-    let done = false;
-
-    const finish = (error?: Error) => {
-      if (done) {
-        return;
-      }
-      done = true;
-      socket.destroy();
-      if (error) {
-        reject(error);
-      } else {
-        resolve();
-      }
-    };
-
-    socket.on('connect', () => socket.setNoDelay(true));
-
-    socket.on('data', (chunk: Buffer) => {
-      buffer += chunk.toString('utf8');
-      for (;;) {
-        const end = buffer.indexOf('\r\n');
-        if (end < 0) {
-          return;
-        }
-        const line = buffer.slice(0, end);
-        buffer = buffer.slice(end + 2);
-
-        // Multi-line replies use "-" after the code; only the final line uses
-        // " " and marks the reply complete.
-        if (!/^\d{3} /.test(line)) {
-          continue;
-        }
-
-        const code = Number(line.slice(0, 3));
-        if (code >= 400) {
-          finish(new Error(`SMTP rejected: ${line}`));
-          return;
-        }
-
-        if (step >= steps.length) {
-          finish();
-          return;
-        }
-        socket.write(steps[step++]());
-      }
-    });
-
-    socket.on('error', (error) => finish(error));
-    socket.on('close', () => finish());
-    socket.setTimeout(10_000, () => finish(new Error('SMTP injection timed out')));
-  });
 }
 
 test.describe('IMAP personal mailbox', () => {

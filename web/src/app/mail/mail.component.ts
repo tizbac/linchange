@@ -441,7 +441,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
           </div>
         }
 
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div class="min-h-0 flex-1 overflow-y-auto" (scroll)="onListScroll($event)">
           @if (error()) {
             <p class="border-b border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
               {{ error() }}
@@ -1119,6 +1119,22 @@ export class MailComponent implements OnInit, OnDestroy {
 
   protected loadOlder(): void {
     void this.loadList(false);
+  }
+
+  // onListScroll is the infinite scroll of the message list: reaching the
+  // bottom loads the next page without a button press, a little before the
+  // very bottom so the next page is there when the reader arrives. The manual
+  // button stays for the case where the page does not overflow and cannot be
+  // scrolled to. Search answers in one page and the conversation view has no
+  // cursor pagination, so only the folder list scrolls into its next page.
+  protected onListScroll(event: Event): void {
+    const el = event.target as HTMLElement | null;
+    if (!el) return;
+    if (el.scrollTop + el.clientHeight < el.scrollHeight - 120) return;
+    if (this.listLoading() || this.moreLoading()) return;
+    if (this.searchQuery() || this.viewMode() !== 'messages') return;
+    if (!this.listData().hasMore) return;
+    void this.loadOlder();
   }
 
   private async loadList(reset: boolean, quiet = false): Promise<void> {

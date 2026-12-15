@@ -1,4 +1,5 @@
 import { Page, expect, test } from '@playwright/test';
+import { injectMail } from './smtp';
 
 // One shared server + database for the whole run; every test signs in fresh and
 // uses RUN-unique subjects so tests never collide with each other's messages.
@@ -519,5 +520,69 @@ test.describe('webmail grants', () => {
     await setSharedGrant(page, token, 'editor');
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByText('Team Mailbox')).toBeVisible();
+  });
+});
+
+// inboxTotal reads the INBOX message count through the API, which wants the
+// bearer token the page itself carries.
+async function inboxTotal(page: Page, token: string): Promise<number> {
+  const res = await page.request.get('/api/v1/mail/folders', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok()) return -1;
+  const body = (await res.json()) as { folders?: { name: string; total: number }[] };
+  const inbox = (body.folders ?? []).find((f) => f.name.toUpperCase() === 'INBOX');
+  return inbox ? inbox.total : -1;
+}
+
+// waitInboxAtLeast polls until INBOX holds at least `want` messages, because
+// SMTP delivery is asynchronous relative to the test. The count is a floor,
+// not an exact number: the shared stack already holds messages from the
+// earlier tests in the suite.
+async function waitInboxAtLeast(page: Page, token: string, want: number): Promise<void> {
+  const deadline = Date.now() + 45_000;
+  for (;;) {
+    const got = await inboxTotal(page, token);
+    if (got >= want) return;
+    if (Date.now() > deadline) {
+      throw new Error(`the inbox reached ${got} of ${want} messages in time`);
+    }
+    await page.waitForTimeout(500);
+  }
+}
+
+test.describe('webmail list pagination', () => {
+  test('reaching the bottom of the list loads the next page', async ({ page }) => {
+    // One page of fifty plus five more: the oldest five can only appear once
+    // the bottom of the list asks for the next page.
+    const total = 55;
+
+    await signIn(page);
+    const token = await adminToken(page);
+    const baseline = await inboxTotal(page, token);
+    for (let i = 1; i <= total; i++) {
+      await injectMail(USER, `E2E ${RUN} scroll ${i}`);
+    }
+    await waitInboxAtLeast(page, token, baseline + total);
+
+    await page.goto('/mail');
+    // The fifty injected messages are the newest, so the first page is scroll
+    // 6 through scroll 55; the oldest five are not there yet. The matches are
+    // exact: "scroll 5" is a prefix of "scroll 50" and its friends.
+    await expect(page.getByText(`E2E ${RUN} scroll 6`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`E2E ${RUN} scroll 5`, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Load older' })).toBeVisible();
+
+    // Scrolling to the bottom is what loads the next page.
+    await page
+      .locator('section .overflow-y-auto')
+      .first()
+      .evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+
+    // The oldest injected messages arrive with the next page.
+    await expect(page.getByText(`E2E ${RUN} scroll 1`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`E2E ${RUN} scroll 5`, { exact: true })).toBeVisible();
   });
 });
