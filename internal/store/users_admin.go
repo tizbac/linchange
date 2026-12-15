@@ -242,6 +242,28 @@ func (u *Users) List(ctx context.Context, q Querier) ([]User, error) {
 	return out, nil
 }
 
+// AdminRecipients returns the addresses of the installation's administrators
+// that can hold mail: the accounts carrying the administration grant, with a
+// live mailbox to receive a notice in.
+//
+// Organization-level (workgroup) administrators are not included. A warning
+// about this installation's outbound address is an installation-level
+// concern, and membership of an organization does not make somebody the
+// operator of it. Accounts that administer but cannot hold mail — the
+// domain_admin source — are left out as well: there is no mailbox to file the
+// notice in.
+func (u *Users) AdminRecipients(ctx context.Context, q Querier) ([]string, error) {
+	var out []string
+	err := q.SelectContext(ctx, &out, `
+		SELECT address FROM users
+		WHERE is_domain_admin AND mailbox_enabled AND enabled AND deleted_at IS NULL
+		ORDER BY address`)
+	if err != nil {
+		return nil, fmt.Errorf("store: listing administrator recipients: %w", err)
+	}
+	return out, nil
+}
+
 // Update replaces the mutable fields of a user.
 func (u *Users) Update(ctx context.Context, q Querier, address string, req UpdateUserRequest) error {
 	mailbox := req.MailboxEnabled

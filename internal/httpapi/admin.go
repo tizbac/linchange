@@ -311,6 +311,11 @@ func mountAdminRoutes(r chi.Router, s *Server) {
 
 	r.Get("/audit", s.listAudit)
 	r.Get("/audit.csv", s.exportAuditCSV)
+
+	// The health report is answered from the poller's latest completed round;
+	// see the adminHealth handler for what happens when no round has
+	// completed yet.
+	r.Get("/health", s.adminHealth)
 }
 
 // --- domains ---

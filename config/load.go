@@ -385,7 +385,10 @@ func New() *Config {
 				CredentialTTL: 2 * time.Hour,
 			},
 		},
-		Web: Web{Theme: "system"},
+		// The health poller re-asks the blocklists every thirty minutes by
+		// default; the Health page answers from the latest completed round.
+		Health: Health{DNSBLInterval: 30 * time.Minute},
+		Web:    Web{Theme: "system"},
 		Log: Log{
 			Level:       "info",
 			Format:      "json",

@@ -211,6 +211,11 @@ export const routes: Routes = [
         title: $localize`:@@title.adminQueue:Outbound queue`,
       },
       {
+        path: 'health',
+        loadComponent: () => import('./admin/admin-health.component').then((m) => m.AdminHealthComponent),
+        title: $localize`:@@title.adminHealth:Health`,
+      },
+      {
         path: 'audit',
         loadComponent: () => import('./admin/admin-audit.component').then((m) => m.AdminAuditComponent),
         title: $localize`:@@title.adminAudit:Audit log`,

@@ -16,6 +16,7 @@ const TABS: Tab[] = [
   { label: $localize`:@@adminNav.imports:Imports`, path: '/admin/imports' },
   { label: $localize`:@@adminNav.impersonation:Impersonation`, path: '/admin/impersonation' },
   { label: $localize`:@@adminNav.queue:Outbound queue`, path: '/admin/queue' },
+  { label: $localize`:@@adminNav.health:Health`, path: '/admin/health' },
   { label: $localize`:@@adminNav.audit:Audit log`, path: '/admin/audit' },
 ];
 

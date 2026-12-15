@@ -27,6 +27,7 @@ import (
 	"github.com/linchange/linchange/internal/contacts"
 	"github.com/linchange/linchange/internal/delivery"
 	"github.com/linchange/linchange/internal/dkim"
+	"github.com/linchange/linchange/internal/healthcheck"
 	"github.com/linchange/linchange/internal/httpapi"
 	imapd "github.com/linchange/linchange/internal/imapd"
 	"github.com/linchange/linchange/internal/imapimport"
@@ -60,8 +61,11 @@ type App struct {
 	// is inert unless the configuration enables it.
 	syncer *ldapsync.Syncer
 	// imports runs remote-IMAP import jobs claimed from the database.
-	imports   *imapimport.Service
-	StartedAt time.Time
+	imports *imapimport.Service
+	// healthPoller keeps the outbound health report current; it is nil where
+	// no HTTP listener serves the Health page.
+	healthPoller *healthcheck.Poller
+	StartedAt    time.Time
 
 	shutdownOnce sync.Once
 	closers      []func(context.Context) error
@@ -359,6 +363,18 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	}
 	a.OnShutdown(func(context.Context) error { return webRTCService.Close() })
 
+	// The health poller keeps the outbound health report current: a round at
+	// start and again on the configured interval, so the Health page answers
+	// from the latest completed round instead of asking the blocklists on
+	// every visit. It is only worth running where the Health page can be
+	// reached, so it is built with the HTTP API below.
+	var healthPoller *healthcheck.Poller
+	var healthChecker *healthcheck.Checker
+	if cfg.Listener.HTTP.Addr != "" || cfg.Listener.HTTPS.Addr != "" {
+		healthChecker = &healthcheck.Checker{RelayOutboundIP: cfg.Health.RelayOutboundIP}
+		healthPoller = healthcheck.NewPoller(healthChecker, cfg.Health.DNSBLInterval, cfg.Server.Hostname, nil)
+	}
+
 	// The HTTP and HTTPS listeners both serve the REST API and, when a web
 	// build is present, the Angular app. They are two independent servers:
 	// HTTPListen is always plain HTTP, HTTPSListen always speaks TLS. An
@@ -379,11 +395,19 @@ func New(ctx context.Context, opts Options) (*App, error) {
 			WebRTC: webRTCService,
 			// The address book service shared with the inbound hook.
 			Contacts: contactsService,
+			// The health poller the Health page answers from, and the checker
+			// behind it. The API server is the poller's notifier: the warning
+			// a listing transition triggers is filed in the administrators'
+			// own mailboxes, which is this server's mail.
+			Health:        healthPoller,
+			HealthChecker: healthChecker,
 		})
 		if err != nil {
 			a.Close(context.Background())
 			return nil, err
 		}
+		healthPoller.SetNotifier(api)
+		a.healthPoller = healthPoller
 		a.HTTPServer = api
 		apiHandler = api.Handler()
 	}
@@ -483,6 +507,13 @@ func (a *App) Serve(ctx context.Context) error {
 	// server is not delayed by a directory that is slow to answer.
 	if a.syncer != nil {
 		a.syncer.Start(ctx)
+	}
+
+	// The health poller's first round runs in the background as well: the
+	// Health page answers from the cache, and a server that has not completed
+	// a round yet says so instead of holding the request.
+	if a.healthPoller != nil {
+		a.healthPoller.Start(ctx)
 	}
 
 	if a.imports != nil {

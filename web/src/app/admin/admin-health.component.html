@@ -1,0 +1,194 @@
+<admin-page>
+  <admin-nav />
+  <div class="space-y-6">
+    <admin-page-header
+      title="Health"
+      hint="The address this installation presents to the internet, its reverse DNS entry,
+        and the DNS blocklists that judge it. A check runs at server start and again
+        on a schedule; this page shows the latest completed round."
+    >
+      <admin-button (pressed)="load()" [disabled]="loading()">Refresh</admin-button>
+    </admin-page-header>
+
+    <admin-notice [message]="error()" tone="error" />
+    @if (retrying()) {
+      <admin-notice
+        message="The health check has not completed its first round yet — looking again in a few seconds."
+        tone="ok"
+      />
+    }
+
+    @if (loading() && !status()) {
+      <admin-panel>
+        <admin-busy [busy]="true" label="Checking the outbound health…" />
+      </admin-panel>
+    } @else if (!status()) {
+      <admin-panel>
+        <admin-empty text="No health report is available." />
+      </admin-panel>
+    } @else if (status(); as s) {
+      @if (s.last_error) {
+        <admin-notice
+          [message]="'The latest check failed: ' + s.last_error + '. Showing the previous report.'"
+          tone="error"
+        />
+      }
+
+      @if (s.report; as r) {
+        <admin-panel title="Outbound address">
+          <div class="flex flex-wrap items-baseline gap-3">
+            <span class="text-2xl font-semibold text-slate-900">{{ r.ip }}</span>
+            <span class="text-xs text-slate-500">
+              {{ r.ip_source }} · checked {{ r.checked_at | date: 'medium' }}
+            </span>
+          </div>
+          <p class="mt-2 text-sm text-slate-600">
+            The address receiving servers see for this installation's mail. The blocklists and
+            the reverse entry below are checked {{ intervalLabel(s) }}; a question that times out
+            is reported as a timeout, never counted as a listing.
+          </p>
+        </admin-panel>
+
+        <admin-panel
+          title="Reverse DNS"
+          hint="Mail receivers commonly refuse mail from an address without a PTR record
+            that resolves back to it."
+        >
+          <div class="flex flex-wrap gap-2">
+            @if (r.reverse.ptrs.length === 0) {
+              <span
+                class="inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-rose-200"
+              >
+                no PTR record
+              </span>
+            } @else {
+              <span
+                class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1"
+                [class]="
+                  r.reverse.consistent
+                    ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                    : 'bg-rose-50 text-rose-700 ring-rose-200'
+                "
+              >
+                {{ r.reverse.consistent ? 'resolves back' : 'does not resolve back' }}
+              </span>
+              <span
+                class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1"
+                [class]="
+                  r.reverse.matches_hostname
+                    ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                    : 'bg-amber-50 text-amber-800 ring-amber-200'
+                "
+              >
+                {{ r.reverse.matches_hostname ? 'hostname matches' : 'hostname does not match' }}
+              </span>
+            }
+          </div>
+
+          @if (r.reverse.ptrs.length > 0) {
+            <ul class="mt-3 list-inside list-disc text-sm text-slate-700">
+              @for (ptr of r.reverse.ptrs; track ptr) {
+                <li>{{ ptr }}</li>
+              }
+            </ul>
+            <table class="mt-3 w-full text-sm">
+              <thead class="border-b border-slate-200 bg-slate-50">
+                <tr>
+                  <th class="{{ cell }}">Reverse name</th>
+                  <th class="{{ cell }}">Resolves to</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (f of r.reverse.forward; track f.host) {
+                  <tr>
+                    <td class="{{ cell }} text-slate-900">{{ f.host }}</td>
+                    <td class="{{ cell }} text-slate-600">
+                      {{ f.addresses.length > 0 ? f.addresses.join(', ') : 'nothing' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          @if (r.reverse.notes && r.reverse.notes.length > 0) {
+            <ul class="mt-3 list-inside list-disc text-sm text-slate-600">
+              @for (note of r.reverse.notes; track note) {
+                <li>{{ note }}</li>
+              }
+            </ul>
+          }
+        </admin-panel>
+
+        <admin-panel
+          title="DNS blocklists"
+          hint="The blocklists this installation's outbound address is judged by. A
+            listing can make receiving servers refuse or delay mail from it."
+        >
+          <p class="text-sm" [class]="r.dnsbl.listed > 0 ? 'text-rose-700' : 'text-slate-600'">
+            @if (r.dnsbl.listed > 0) {
+              {{ r.dnsbl.listed }} of {{ r.dnsbl.checked }} blocklists list
+              {{ r.ip }}.
+            } @else {
+              {{ r.dnsbl.checked }} blocklists checked: {{ r.ip }} is not listed on any of them.
+            }
+          </p>
+
+          @if (r.dnsbl.notes && r.dnsbl.notes.length > 0) {
+            <ul class="mt-2 list-inside list-disc text-sm text-slate-600">
+              @for (note of r.dnsbl.notes; track note) {
+                <li>{{ note }}</li>
+              }
+            </ul>
+          }
+
+          <table class="mt-3 w-full text-sm">
+            <thead class="border-b border-slate-200 bg-slate-50">
+              <tr>
+                <th class="{{ cell }}">Blocklist</th>
+                <th class="{{ cell }}">Status</th>
+                <th class="{{ cell }}">Details</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (res of r.dnsbl.results; track res.zone) {
+                <tr>
+                  <td class="{{ cell }} font-medium text-slate-900">{{ res.zone }}</td>
+                  <td class="{{ cell }}">
+                    @if (res.error) {
+                      <span
+                        class="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200"
+                      >
+                        {{ res.error }}
+                      </span>
+                    } @else if (res.listed) {
+                      <span
+                        class="inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-rose-200"
+                      >
+                        listed
+                      </span>
+                    } @else {
+                      <span
+                        class="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200"
+                      >
+                        not listed
+                      </span>
+                    }
+                  </td>
+                  <td class="{{ cell }} text-slate-600">
+                    @if (res.code) {
+                      <span class="block">listing code {{ res.code }}</span>
+                    }
+                    @if (res.reasons && res.reasons.length > 0) {
+                      <span class="block break-all text-xs">{{ res.reasons.join('; ') }}</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </admin-panel>
+      }
+    }
+  </div>
+</admin-page>

@@ -45,6 +45,7 @@ import (
 	"github.com/linchange/linchange/internal/dnscheck"
 	"github.com/linchange/linchange/internal/eas"
 	"github.com/linchange/linchange/internal/ews"
+	"github.com/linchange/linchange/internal/healthcheck"
 	"github.com/linchange/linchange/internal/imapd"
 	"github.com/linchange/linchange/internal/imapimport"
 	"github.com/linchange/linchange/internal/mapihttp"
@@ -160,9 +161,15 @@ type Server struct {
 	// appTokenIPLimits throttles unauthenticated starts of the application-
 	// password device flow, which any stranger may ask for.
 	appTokenIPLimits *rateLimiter
-	// dnsCheck answers the per-domain DNS check the administration page
-	// offers: the mail records a domain publishes, asked of its own servers.
-	dnsCheck *dnscheck.Checker
+	// dnsCheck answers the per-domain DNS check; health serves the outbound
+	// health report the Health page shows, from the poller's latest completed
+	// round when there is one and on demand when there is not.
+	dnsCheck      *dnscheck.Checker
+	healthPoller  *healthcheck.Poller
+	healthChecker *healthcheck.Checker
+	// hostname is the installation's own name, which the health check compares
+	// against the reverse DNS entries of the outbound address.
+	hostname string
 }
 
 // Options are the inputs to New.
@@ -209,6 +216,13 @@ type Options struct {
 	// offers. Left nil, the default checker walks the DNS hierarchy from the
 	// root servers; a test supplies one with its own queries.
 	DNSCheck *dnscheck.Checker
+	// Health is the outbound health poller the Health page answers from. It
+	// runs its rounds in the background; the endpoint serves the latest
+	// completed one. Left nil, the endpoint checks on demand instead.
+	Health *healthcheck.Poller
+	// HealthChecker is the checker behind the on-demand fallback and the
+	// default for the poller. Left nil, one is built from the configuration.
+	HealthChecker *healthcheck.Checker
 }
 
 // New builds a Server from an open database and a loaded config.
@@ -506,9 +520,17 @@ func New(opts Options) (*Server, error) {
 		pstImporter = pstimport.New(opts.DB, opts.Blobs)
 	}
 
+	// The DNS check and the health checker are built here unless the caller
+	// supplied them, so a server assembled by hand still answers both. The
+	// health checker carries the configured relay address: when mail leaves
+	// through a relay, the address receiving servers see is the relay's.
 	dnsCheck := opts.DNSCheck
 	if dnsCheck == nil {
 		dnsCheck = &dnscheck.Checker{}
+	}
+	healthChecker := opts.HealthChecker
+	if healthChecker == nil {
+		healthChecker = &healthcheck.Checker{RelayOutboundIP: cfg.Health.RelayOutboundIP}
 	}
 
 	return &Server{
@@ -551,6 +573,9 @@ func New(opts Options) (*Server, error) {
 		resetAddressLimits: newRateLimiter(5, 15*time.Minute),
 		appTokenIPLimits:   newRateLimiter(30, 15*time.Minute),
 		dnsCheck:           dnsCheck,
+		healthPoller:       opts.Health,
+		healthChecker:      healthChecker,
+		hostname:           cfg.Server.Hostname,
 	}, nil
 }
 

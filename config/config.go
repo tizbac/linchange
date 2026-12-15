@@ -22,8 +22,27 @@ type Config struct {
 	Calendar Calendar  `yaml:"calendar"`
 	Meetings Meetings  `yaml:"meetings"`
 	WebRTC   WebRTC    `yaml:"webrtc"`
+	Health   Health    `yaml:"health"`
 	Web      Web       `yaml:"web"`
 	Log      Log       `yaml:"logging"`
+}
+
+// Health configures the outbound health poller behind the administration
+// Health page: the address the internet sees for this installation, its
+// reverse DNS entry, and the blocklists that judge it.
+type Health struct {
+	// DNSBLInterval is how often a health round runs: the blocklists and the
+	// rest of the report are re-asked on that schedule, and the Health page
+	// answers from the latest completed round instead of asking on every
+	// visit. Zero or less keeps the default of thirty minutes.
+	DNSBLInterval time.Duration `yaml:"dnsbl_interval"`
+	// RelayOutboundIP is the address receiving servers see when this
+	// installation sends through an external relay or antispam service. The
+	// blocklist and reverse-DNS checks belong on that address, not on the
+	// egress this host presents: an address literal is checked as it stands,
+	// a hostname is resolved when the round runs. Empty checks the host's own
+	// egress address, which is what checkip.dyndns.org reports.
+	RelayOutboundIP string `yaml:"relay_outbound_ip"`
 }
 
 // Web holds presentation defaults for the browser UI.

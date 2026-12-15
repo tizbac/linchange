@@ -297,3 +297,54 @@ export interface DnsCheckResult {
   spf: DnsSPF;
   notes?: string[];
 }
+
+// HealthForwardEntry is one reverse name of the outbound address and the
+// addresses it resolves to.
+export interface HealthForwardEntry {
+  host: string;
+  addresses: string[];
+}
+
+// HealthReverse is the reverse-DNS situation of the outbound address.
+export interface HealthReverse {
+  ip: string;
+  ptrs: string[];
+  forward: HealthForwardEntry[];
+  consistent: boolean;
+  matches_hostname: boolean;
+  notes?: string[];
+}
+
+// HealthDNSBLResult is what one blocklist answered. A timeout or a server
+// failure is an error, and an error is never a listing.
+export interface HealthDNSBLResult {
+  zone: string;
+  listed: boolean;
+  code?: number;
+  reasons?: string[];
+  error?: string;
+}
+
+// HealthReport is one completed health round.
+export interface HealthReport {
+  ip: string;
+  ip_source: string;
+  checked_at: string;
+  reverse: HealthReverse;
+  dnsbl: {
+    checked: number;
+    listed: number;
+    notes?: string[];
+    results: HealthDNSBLResult[];
+  };
+}
+
+// HealthStatus is the Health page's answer: the latest completed round, when
+// the last one was attempted, and whether it failed.
+export interface HealthStatus {
+  ready: boolean;
+  report?: HealthReport;
+  last_attempt?: string;
+  last_error?: string;
+  interval_seconds: number;
+}

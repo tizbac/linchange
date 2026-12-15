@@ -53,6 +53,7 @@ func (c *Config) Validate() error {
 	v.validateCalendar()
 	v.validateMeetings()
 	v.validateWebRTC()
+	v.validateHealth()
 	v.validateLog()
 
 	if len(v.problems) > 0 {
@@ -655,6 +656,13 @@ func (v *validator) validateAdvertisedPorts(p Ports) {
 		if f.port < 0 || f.port > 65535 {
 			v.addf("exchange.advertised.%s port %d is out of range (0 means the standard port)", f.name, f.port)
 		}
+	}
+}
+
+func (v *validator) validateHealth() {
+	c := v.server()
+	if c.Health.DNSBLInterval < 0 {
+		v.addf("health.dnsbl_interval must not be negative, got %s", c.Health.DNSBLInterval)
 	}
 }
 

@@ -9,6 +9,7 @@ import {
   DnsCheckResult,
   Domain,
   DomainHeaderRule,
+  HealthStatus,
   ImpersonationGrant,
   OrgCalendar,
   OutboxMessageView,
@@ -640,6 +641,13 @@ export class AdminApi {
       `/workgroups/${id}/groups/${groupID}/members/${encodeURIComponent(address)}`,
       null,
     ) as Promise<void>;
+  }
+
+  // health answers the Health page from the poller's latest completed round.
+  // While the first round is still running the server answers 503 and the
+  // caller is expected to come back.
+  health(): Promise<HealthStatus> {
+    return this.get('/health');
   }
 
   private get<T>(path: string): Promise<T> {

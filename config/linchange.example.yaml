@@ -370,6 +370,21 @@ webrtc:
     secret: ""
     credential_ttl: 2h
 
+# The outbound health poller behind the administration Health page. A round
+# runs at start and again on this schedule; the page answers from the latest
+# completed round instead of asking the blocklists on every visit.
+health:
+  # How often a round re-asks the DNS blocklists and refreshes the rest of
+  # the report. Zero or less keeps thirty minutes.
+  dnsbl_interval: 30m
+  # The address receiving servers see when this installation sends through an
+  # external relay or antispam service. The blocklist and reverse-DNS checks
+  # belong on that address, not on the egress this host presents: set an
+  # address literal to check it as it stands, or a hostname to resolve it when
+  # the round runs. Empty checks the host's own egress address, which is what
+  # checkip.dyndns.org reports.
+  relay_outbound_ip: ""
+
 logging:
   level: info
   format: json
