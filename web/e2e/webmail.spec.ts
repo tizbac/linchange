@@ -403,3 +403,121 @@ test.describe('webmail drafts and signatures', () => {
     await expect.poll(() => editorContent(page)).not.toContain(marker);
   });
 });
+
+// The shared mailbox the seed grants the user editor access to.
+const SHARED = process.env.E2E_SHARED ?? 'team@example.com';
+
+// The seeded user is a domain administrator, so the suite can change the
+// shared mailbox grants through the real administration API and watch the mail
+// view follow. The token comes from the same login endpoint the UI uses.
+async function adminToken(page: Page): Promise<string> {
+  const res = await page.request.post('/api/v1/auth/login', {
+    data: { login: USER, password: PASS },
+  });
+  if (!res.ok()) throw new Error(`admin login failed: ${res.status()}`);
+  const body = (await res.json()) as { access_token?: string };
+  if (!body.access_token) throw new Error('login did not return an access token');
+  return body.access_token;
+}
+
+// setSharedGrant raises the user's grant to a level, or takes it away with
+// null. It is the administration API the admin page itself calls.
+async function setSharedGrant(page: Page, token: string, level: string | null): Promise<void> {
+  const url = `/api/v1/admin/shared-mailboxes/${SHARED}/members`;
+  const headers = { Authorization: `Bearer ${token}` };
+  const res =
+    level === null
+      ? await page.request.delete(url, { data: { member: USER }, headers })
+      : await page.request.post(url, { data: { member: USER, level }, headers });
+  if (!res.ok()) throw new Error(`the ${level ?? 'revocation'} failed: ${res.status()}`);
+}
+
+test.describe('webmail grants', () => {
+  test('the sender list and an open draft follow a changed grant', async ({ page }) => {
+    const subject = `E2E ${RUN} from the team`;
+    const body = `Draft body (${RUN}).`;
+
+    await signIn(page);
+
+    // The seeded grant is editor: the mailbox is in the folder tree, readable
+    // and fileable...
+    await page.goto('/mail');
+    await expect(page.getByText('Shared with you')).toBeVisible();
+
+    // ...but sending as it is the owner's act, so the team address is not
+    // offered as a sender.
+    await page.goto('/mail/compose');
+    await expect(page.locator('#mc-from option', { hasText: SHARED })).toHaveCount(0);
+
+    // The administration page raises the grant to owner, and the confirmation
+    // names the mailbox and the person it is granted to.
+    await page.goto('/admin/shared-mailboxes');
+    const levelSelect = page.locator('select[title*="send as the mailbox"]').first();
+    await expect(levelSelect).toBeVisible();
+    let confirmed = '';
+    page.once('dialog', (dialog) => {
+      confirmed = dialog.message();
+      void dialog.accept();
+    });
+    await levelSelect.selectOption('owner');
+    await expect(page.getByText(`now has owner access to ${SHARED}`)).toBeVisible();
+    expect(confirmed).toContain(SHARED);
+    expect(confirmed).toContain(USER);
+
+    // With the owner grant the team address is offered, and the message keeps
+    // its draft when the grant is taken away while it is open.
+    await page.goto('/mail/compose');
+    // An <option> is never "visible" to Playwright; its presence in the list is
+    // what the owner grant changes.
+    await expect(page.locator('#mc-from option', { hasText: SHARED })).toHaveCount(1);
+    await page.locator('#mc-from').selectOption(SHARED);
+    await page.locator('#mc-to').fill(EXTERNAL);
+    await page.locator('#mc-subject').fill(subject);
+    await fillPlainTextBody(page, body);
+
+    const token = await adminToken(page);
+    await setSharedGrant(page, token, null);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+    // The sender is no longer available, but the identity is not swapped
+    // silently: the draft is kept and the user confirms a sender.
+    await expect(page.getByText(`You were writing as ${SHARED}`)).toBeVisible();
+    await expect(page.locator('#mc-subject')).toHaveValue(subject);
+    await expect(page.locator('textarea[name="body"]')).toHaveValue(body);
+
+    // Confirming puts the message back on a footing it can be sent from.
+    await page.getByRole('button', { name: `Send as ${USER}` }).click();
+    await expect(page.locator('#mc-from')).toHaveValue(USER);
+    await expect(page.getByText(`You were writing as ${SHARED}`)).toHaveCount(0);
+
+    // Leave the account with the seeded editor grant for the suites after this one.
+    await setSharedGrant(page, token, 'editor');
+  });
+
+  test('a withdrawn read permission closes the open shared mailbox', async ({ page }) => {
+    const subject = `E2E ${RUN} open team inbox`;
+
+    await signIn(page);
+    await sendCompose(page, SHARED, subject, `Team copy (${RUN}).`);
+
+    await page.goto('/mail');
+    await page.getByText('Team Mailbox').first().click();
+    // Delivery is asynchronous; the open inbox looks again on its own.
+    await expect(page.getByText(subject).first()).toBeVisible({ timeout: 45_000 });
+
+    const token = await adminToken(page);
+    await setSharedGrant(page, token, null);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+    // The mailbox leaves the sidebar, and the selection, the list and the
+    // preview that belonged to it are cleared with it.
+    await expect(page.getByText('Team Mailbox')).toHaveCount(0);
+    await expect(page.getByText(subject)).toHaveCount(0);
+    await expect(page.getByText('Select a message to read it.')).toBeVisible();
+
+    // Restoring the grant brings the mailbox back.
+    await setSharedGrant(page, token, 'editor');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByText('Team Mailbox')).toBeVisible();
+  });
+});
