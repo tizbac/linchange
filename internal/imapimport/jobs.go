@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/linchange/linchange/internal/store"
@@ -70,33 +71,57 @@ const defaultPort = 143
 // operator's explicit statement that the source really is on the local
 // network (the common migration case).
 func validateRemoteHost(ctx context.Context, host string, allowPrivate bool) error {
-	check := func(ip net.IP) error {
-		if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-			ip.IsUnspecified() || ip.IsMulticast() {
-			return fmt.Errorf("%w: %q is not a routable import target", ErrInvalid, host)
-		}
-		if !allowPrivate && (ip.IsLoopback() || ip.IsPrivate()) {
-			return fmt.Errorf("%w: %q is a private address; enable mail.import.allow_private_hosts to migrate from it", ErrInvalid, host)
-		}
-		return nil
-	}
 	if ip := net.ParseIP(host); ip != nil {
-		return check(ip)
+		return checkRemoteIP(ip, host, allowPrivate)
 	}
 	addrs, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
 	if err != nil || len(addrs) == 0 {
 		// An unresolvable name is not evidence of an SSRF attempt; the dial
-		// will fail with its own error. Refusing here would also make the
-		// validation depend on the server's ability to resolve names at the
-		// moment a job is created.
+		// will fail with its own error. What protects against a name that
+		// resolves later (or changes between checks) is newImportDialer,
+		// which validates the address actually connected to.
 		return nil
 	}
 	for _, ip := range addrs {
-		if err := check(ip); err != nil {
+		if err := checkRemoteIP(ip, host, allowPrivate); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func checkRemoteIP(ip net.IP, host string, allowPrivate bool) error {
+	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsUnspecified() || ip.IsMulticast() {
+		return fmt.Errorf("%w: %q is not a routable import target", ErrInvalid, host)
+	}
+	if !allowPrivate && (ip.IsLoopback() || ip.IsPrivate()) {
+		return fmt.Errorf("%w: %q is a private address; enable mail.import.allow_private_hosts to migrate from it", ErrInvalid, host)
+	}
+	return nil
+}
+
+// newImportDialer returns a dialer that re-checks the address actually being
+// connected to. Validating only when the hostname was first resolved leaves a
+// DNS-rebinding window: the name can point at a public address during the
+// check and at loopback or the cloud metadata endpoint when the IMAP client
+// dials. net.Dialer.Control runs after name resolution with the concrete IP,
+// closing that window.
+func newImportDialer(host string, allowPrivate bool) *net.Dialer {
+	return &net.Dialer{
+		Timeout: 30 * time.Second,
+		Control: func(network, address string, _ syscall.RawConn) error {
+			dialHost, _, err := net.SplitHostPort(address)
+			if err != nil {
+				return fmt.Errorf("%w: invalid dial address for %q", ErrInvalid, host)
+			}
+			ip := net.ParseIP(dialHost)
+			if ip == nil {
+				return fmt.Errorf("%w: %q resolved to an invalid address", ErrInvalid, host)
+			}
+			return checkRemoteIP(ip, host, allowPrivate)
+		},
+	}
 }
 
 func (s *Service) CreateJob(ctx context.Context, params CreateJobParams) (Job, error) {

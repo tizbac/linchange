@@ -202,6 +202,9 @@ func isPermanentSyncError(err error) bool {
 	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return true
 	}
+	if errors.Is(err, ErrInvalid) {
+		return true
+	}
 	msg := err.Error()
 	return strings.Contains(msg, "quota exceeded") ||
 		strings.Contains(msg, "decrypting password")
@@ -262,6 +265,10 @@ func (s *Service) dial(ctx context.Context, params RemoteParams) (*imapclient.Cl
 		InsecureSkipVerify: params.AcceptSelfSigned,
 		ServerName:         params.Host,
 	}
+	opts := &imapclient.Options{
+		TLSConfig: tlsCfg,
+		Dialer:    newImportDialer(params.Host, s.allowPrivateHosts),
+	}
 
 	var (
 		client *imapclient.Client
@@ -269,11 +276,11 @@ func (s *Service) dial(ctx context.Context, params RemoteParams) (*imapclient.Cl
 	)
 	switch params.TLS {
 	case "plain":
-		client, err = imapclient.DialInsecure(addr, &imapclient.Options{TLSConfig: tlsCfg})
+		client, err = imapclient.DialInsecure(addr, opts)
 	case "starttls":
-		client, err = imapclient.DialStartTLS(addr, &imapclient.Options{TLSConfig: tlsCfg})
+		client, err = imapclient.DialStartTLS(addr, opts)
 	default:
-		client, err = imapclient.DialTLS(addr, &imapclient.Options{TLSConfig: tlsCfg})
+		client, err = imapclient.DialTLS(addr, opts)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("imapimport: dialing %s: %w", addr, err)
