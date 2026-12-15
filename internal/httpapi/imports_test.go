@@ -87,6 +87,19 @@ func TestUserImportCannotSeeAnotherUsersJob(t *testing.T) {
 	if code != http.StatusNotFound {
 		t.Fatalf("another user cancelling bob's job = %d %v, want 404", code, body)
 	}
+
+	// The refusal must happen before the update: carol's attempt must not
+	// have cancelled or otherwise changed bob's job.
+	code, body = do(t, srv, http.MethodGet, "/api/v1/mail/imports/"+itoa(jobID), nil, bob)
+	if code != http.StatusOK {
+		t.Fatalf("bob reading his job = %d %v, want 200", code, body)
+	}
+	if str(body, "status") != "queued" {
+		t.Errorf("bob's job status = %q after carol's cancel attempt, want queued", str(body, "status"))
+	}
+	if cancel, ok := body["cancel_requested"].(bool); ok && cancel {
+		t.Errorf("bob's job has cancel_requested=true after carol's cancel attempt")
+	}
 }
 
 // The admin import routes refuse a non-admin.

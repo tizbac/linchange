@@ -181,13 +181,13 @@ func (s *Server) handleCancelImport(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, "invalid job id")
 		return
 	}
-	job, err := s.imports.CancelJob(r.Context(), id)
+	job, err := s.imports.CancelJobForOwner(r.Context(), id, mailOwner(r))
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			s.writeError(w, http.StatusNotFound, "no such job")
+			return
+		}
 		importErrors(w, s, err)
-		return
-	}
-	if job.Owner != mailOwner(r) {
-		s.writeError(w, http.StatusNotFound, "no such job")
 		return
 	}
 	s.writeJSON(w, http.StatusOK, job)

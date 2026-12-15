@@ -230,19 +230,35 @@ func (s *Service) getJob(ctx context.Context, id int64) (Job, error) {
 	return job, nil
 }
 
+// CancelJob requests cancellation of a job by id, for administration.
 func (s *Service) CancelJob(ctx context.Context, id int64) (Job, error) {
+	return s.cancelJob(ctx, id, "")
+}
+
+// CancelJobForOwner requests cancellation of a job only when it belongs to
+// owner. The ownership check is part of the UPDATE so a caller cannot cancel
+// somebody else's job before discovering that it was not theirs.
+func (s *Service) CancelJobForOwner(ctx context.Context, id int64, owner string) (Job, error) {
+	owner = strings.TrimSpace(owner)
+	if owner == "" {
+		return Job{}, store.ErrNotFound
+	}
+	return s.cancelJob(ctx, id, owner)
+}
+
+func (s *Service) cancelJob(ctx context.Context, id int64, owner string) (Job, error) {
 	const update = `
 		UPDATE imap_import_jobs
 		SET cancel_requested = true,
 		    status = CASE WHEN status = 'queued' THEN 'cancelled' ELSE status END,
 		    finished_at = CASE WHEN status = 'queued' THEN now() ELSE finished_at END
-		WHERE id = $1
+		WHERE id = $1 AND ($2 = '' OR lower(owner) = lower($2))
 		RETURNING id, owner, started_by, remote_host, remote_port, remote_tls, remote_username,
 		          accept_self_signed, source_root, target_root, status, cancel_requested,
 		          last_error, folders_total, folders_done, messages_seen, messages_imported,
 		          messages_skipped, bytes_imported, created_at, started_at, finished_at`
 	var job Job
-	if err := s.db.GetContext(ctx, &job, update, id); err != nil {
+	if err := s.db.GetContext(ctx, &job, update, id, owner); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Job{}, store.ErrNotFound
 		}
