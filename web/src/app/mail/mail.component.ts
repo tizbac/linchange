@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MailApi } from '../core/mail/mail-api';
 import { ComposeTarget } from '../core/mail/compose-target';
+import { AuthService } from '../core/auth/auth.service';
 import { Cursor, Folder, MessageSummary, SharedMailbox, Thread } from '../core/mail/mail.models';
 import { errorMessage } from '../core/http-error';
 import {
@@ -174,13 +175,13 @@ function flattenFolders(folders: Folder[]): Folder[] {
           >
             <app-mail-icon name="plus" /> New folder
           </button>
-          @if (shared().length > 0) {
+          @if (readableShared().length > 0) {
             <div
               class="px-2 pb-1.5 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-400"
             >
               Shared with you
             </div>
-            @for (s of shared(); track s.address) {
+            @for (s of readableShared(); track s.address) {
               <div
                 class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition"
                 [class.bg-brand-50]="selectedShared() === s.address"
@@ -226,7 +227,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
                         <span class="text-xs text-slate-400">{{ f.total }}</span>
                       }
                     </button>
-                    @if (selectedFolderId() === f.id && s.writable) {
+                    @if (selectedFolderId() === f.id && s.can_manage_folders === true) {
                       <div
                         class="mb-1 flex flex-wrap gap-x-2 pb-1 pt-0.5"
                         [style.padding-left.px]="folderPadding(f, s.address)"
@@ -259,7 +260,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
                     }
                   </div>
                 }
-                @if (s.writable) {
+                @if (s.can_manage_folders === true) {
                   <button
                     class="ml-6 flex w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg px-2 py-1 text-[13px] text-slate-500 transition hover:bg-slate-100"
                     (click)="newFolder()"
@@ -686,6 +687,7 @@ export class MailComponent implements OnInit, OnDestroy {
   private readonly api = inject(MailApi);
   private readonly router = inject(Router);
   private readonly composeTarget = inject(ComposeTarget);
+  private readonly auth = inject(AuthService);
 
   readonly folders = signal<Folder[]>([]);
   readonly shared = signal<SharedMailbox[]>([]);
@@ -714,6 +716,14 @@ export class MailComponent implements OnInit, OnDestroy {
   protected readonly folderLabel = folderLabel;
 
   protected readonly sortedFolders = computed(() => flattenFolders(this.folders()));
+
+  // readableShared is the shared mailboxes the caller may read: the sidebar
+  // offers exactly those. An absent capability is unavailable, so a mailbox the
+  // server does not list with can_read is not offered — the server's decision
+  // is the one rendered, not a guess from the level label.
+  protected readonly readableShared = computed(() =>
+    this.shared().filter((s) => s.can_read === true),
+  );
 
   // sharedSortedFolders is one shared mailbox's tree, ordered the way the
   // user's own is: INBOX first, then the special folders, then the rest.
@@ -753,8 +763,17 @@ export class MailComponent implements OnInit, OnDestroy {
   private listSeq = 0;
   private refreshTimer?: ReturnType<typeof setInterval>;
   private refreshing = false;
+  // identityKey is the signed-in address the caches, the selection and the list
+  // belong to, and identityEpoch counts the sessions this component has seen.
+  // The cached folders are keyed by that identity as much as by the mailbox: a
+  // response started under an earlier identity is dropped when it lands, so the
+  // selected mailbox, the cached folders and the visible messages always refer
+  // to the current session and its remaining permissions.
+  private identityKey = '';
+  private identityEpoch = 0;
 
   ngOnInit(): void {
+    this.syncIdentity();
     void this.bootstrap();
     // Mail arrives on the server, not in this tab. Look again now and then,
     // quietly, so an Inbox left open keeps up without a manual refresh.
@@ -779,6 +798,12 @@ export class MailComponent implements OnInit, OnDestroy {
     if (this.refreshing || document.hidden) return;
     this.refreshing = true;
     try {
+      if (this.syncIdentity()) {
+        // The session changed under this view: rebuild it from scratch rather
+        // than refresh the previous identity's caches.
+        await this.bootstrap();
+        return;
+      }
       await Promise.all([this.refreshFolders(true), this.refreshSharedFolders(true)]);
       await this.loadList(true, true);
     } finally {
@@ -786,14 +811,46 @@ export class MailComponent implements OnInit, OnDestroy {
     }
   }
 
+  // syncIdentity moves the component onto the signed-in identity. It returns
+  // true when the identity changed, which means every cache and the selection
+  // belonged to somebody else: they are cleared here, and the caller rebuilds
+  // the view. The first call always "changes" identity, from nobody to somebody.
+  private syncIdentity(): boolean {
+    const user = (this.auth.user() ?? '').toLowerCase();
+    if (user === this.identityKey) return false;
+    this.identityKey = user;
+    this.identityEpoch++;
+    this.folders.set([]);
+    this.sharedFolders.set(new Map());
+    this.shared.set([]);
+    this.clearView();
+    return true;
+  }
+
+  // clearView drops the selection, the list and the preview. It is what a
+  // withdrawn read permission leaves behind: the affected selection, list and
+  // preview are cleared rather than left showing a mailbox that is no longer
+  // readable.
+  private clearView(): void {
+    this.selectedShared.set(null);
+    this.selectedFolderId.set(null);
+    this.selection.set({ kind: 'none' });
+    this.listData.set({ messages: [], total: 0, hasMore: false });
+    this.threads.set([]);
+    this.selectedIds.set([]);
+    this.searchQuery.set(null);
+    this.searchInput = '';
+    this.unreadOnly.set(false);
+    this.flaggedOnly.set(false);
+  }
+
   private async bootstrap(): Promise<void> {
+    const epoch = this.identityEpoch;
     await this.refreshFolders();
-    try {
-      const res = await this.api.shared();
-      this.shared.set(res.shared ?? []);
-    } catch {
-      // Shared mailboxes are a convenience, not a requirement for opening mail.
-    }
+    // The shared list is a convenience here: a failure is surfaced by the
+    // periodic refresh, not by the first paint of the view.
+    await this.refreshSharedFolders(true);
+    if (epoch !== this.identityEpoch) return;
     const inbox = this.folders().find((f) => f.name.toUpperCase() === 'INBOX') ?? this.folders()[0];
     if (inbox) this.selectFolder(inbox);
   }
@@ -814,26 +871,67 @@ export class MailComponent implements OnInit, OnDestroy {
   }
 
   protected async refreshFolders(quiet = false): Promise<void> {
+    const epoch = this.identityEpoch;
     try {
       const res = await this.api.listFolders();
+      if (epoch !== this.identityEpoch) return;
       this.folders.set(res.folders ?? []);
     } catch (err) {
-      if (!quiet) this.error.set(errorMessage(err));
+      if (!quiet && epoch === this.identityEpoch) this.error.set(errorMessage(err));
     }
   }
 
-  // refreshSharedFolders reloads the shared mailbox that is open. Only the one
-  // in view is re-read: the others stay cached until the user clicks them, and
-  // a folder count for a mailbox nobody is looking at is not worth a request.
+  // refreshSharedFolders reloads the shared mailbox list and the folders of the
+  // mailbox that is open, and reconciles both with the access the server reports
+  // now: a grant withdrawn under an open mailbox clears the selection, the list
+  // and the preview, and the cached folders of a mailbox that is no longer
+  // readable are forgotten with it. Only the mailbox in view is re-read: the
+  // others stay cached until the user clicks them, and a folder count for a
+  // mailbox nobody is looking at is not worth a request.
   private async refreshSharedFolders(quiet = false): Promise<void> {
+    const epoch = this.identityEpoch;
+    let list: SharedMailbox[];
+    try {
+      const res = await this.api.shared();
+      if (epoch !== this.identityEpoch) return;
+      list = res.shared ?? [];
+    } catch (err) {
+      if (!quiet && epoch === this.identityEpoch) this.error.set(errorMessage(err));
+      return;
+    }
+    this.shared.set(list);
+
+    // A mailbox the server no longer lists as readable — or lists without the
+    // capability, which an older server does not send — is not readable here.
+    const selected = this.selectedShared();
+    if (
+      selected &&
+      !list.some((s) => s.address.toLowerCase() === selected.toLowerCase() && s.can_read === true)
+    ) {
+      this.forgetShared(selected);
+      return;
+    }
+
     const address = this.selectedShared();
     if (!address || !this.sharedFolders().has(address)) return;
     try {
       const res = await this.api.listFolders(address);
+      if (epoch !== this.identityEpoch) return;
       this.sharedFolders.update((m) => new Map(m).set(address, res.folders ?? []));
     } catch (err) {
-      if (!quiet) this.error.set(errorMessage(err));
+      if (!quiet && epoch === this.identityEpoch) this.error.set(errorMessage(err));
     }
+  }
+
+  // forgetShared drops a shared mailbox from the caches and clears the
+  // selection, the list and the preview that belong to it.
+  private forgetShared(address: string): void {
+    this.sharedFolders.update((m) => {
+      const next = new Map(m);
+      next.delete(address);
+      return next;
+    });
+    this.clearView();
   }
 
   protected selectFolder(f: Folder, owner?: string): void {
@@ -878,12 +976,19 @@ export class MailComponent implements OnInit, OnDestroy {
 
     let folders = this.sharedFolders().get(s.address);
     if (!folders) {
+      const epoch = this.identityEpoch;
       try {
         const res = await this.api.listFolders(s.address);
+        if (epoch !== this.identityEpoch) return;
         folders = res.folders ?? [];
         this.sharedFolders.update((m) => new Map(m).set(s.address, folders!));
       } catch (err) {
+        if (epoch !== this.identityEpoch) return;
         this.error.set(errorMessage(err));
+        // The mailbox could not be opened — the grant may have gone between the
+        // listing and the click. Drop the half-open selection rather than leave
+        // the view sitting on a mailbox with no folders behind it.
+        this.forgetShared(s.address);
         return;
       }
     }

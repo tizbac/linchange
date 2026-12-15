@@ -36,7 +36,11 @@
             </admin-field>
             <label class="flex items-center gap-2 self-end pb-1.5 text-sm text-slate-700">
               <input type="checkbox" name="openAccess" [(ngModel)]="draft.openAccess" />
-              Anyone may read it without being a member
+              <span>
+                Mailbox users in
+                {{ mailboxDomain(draft.address) || 'the mailbox domain' }} can read it without
+                being a member
+              </span>
             </label>
             <div class="sm:col-span-2 flex items-center gap-3">
               <admin-button variant="primary" type="submit" [disabled]="busy()">
@@ -64,8 +68,9 @@
                 @if (box.open_access) {
                   <span
                     class="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200"
+                    [title]="'Mailbox users in ' + mailboxDomain(box.address) + ' can read this mailbox.'"
                   >
-                    open to everybody
+                    Mailbox users in {{ mailboxDomain(box.address) }} can read this mailbox
                   </span>
                 }
                 <span class="text-xs text-slate-500">
@@ -99,6 +104,7 @@
                             [ngModel]="m.level"
                             (ngModelChange)="setMemberLevel(box, m, $event)"
                             [disabled]="busy()"
+                            title="read: read mail · contribute: also file messages · editor: also manage folders · owner: also send as the mailbox"
                           >
                             <option value="read">read</option>
                             <option value="contribute">contribute</option>
@@ -136,7 +142,10 @@
                       (removeItem)="memberAddresses = memberAddresses.filter(a => a !== $event)"
                     />
                   </admin-field>
-                  <admin-field label="Access">
+                  <admin-field
+                    label="Access"
+                    hint="read: read mail · contribute: also file messages · editor: also manage folders · owner: also send as the mailbox"
+                  >
                     <select class="{{ inputClass }}" name="level" [(ngModel)]="memberLevel">
                       <option value="read">read</option>
                       <option value="contribute">contribute</option>

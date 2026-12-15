@@ -61,7 +61,10 @@ export class AdminSharedMailboxesComponent implements OnInit {
   protected readonly availableUsers = signal<string[]>([]);
 
   protected memberAddresses: string[] = [];
-  protected memberLevel: SharedMailboxGrant['level'] = 'editor';
+  // Every grant starts as a deliberate role choice: the form opens on read, so
+  // a higher level is chosen each time rather than inherited from the last
+  // grant somebody made on this page.
+  protected memberLevel: SharedMailboxGrant['level'] = 'read';
   protected draft = {
     address: '',
     displayName: '',
@@ -130,21 +133,68 @@ export class AdminSharedMailboxesComponent implements OnInit {
   protected openMembers(box: SharedMailbox): void {
     this.error.set('');
     this.memberAddresses = [];
+    this.memberLevel = 'read';
     this.memberFor.set(this.memberFor() === box.address ? '' : box.address);
+  }
+
+  // mailboxDomain is the domain part of a shared mailbox address. Open access
+  // is an audience of that domain, and "anyone" without the name is ambiguous
+  // in a multi-domain organization.
+  protected mailboxDomain(address: string): string {
+    const at = address.lastIndexOf('@');
+    return at < 0 ? address : address.slice(at + 1);
+  }
+
+  // confirmOwner is the confirmation an owner grant asks for: the mailbox and
+  // the recipients are named in it, because owner is the level that sends as
+  // the mailbox.
+  private confirmOwner(mailbox: string, recipients: string[]): boolean {
+    return confirm(
+      `Grant owner of ${mailbox} to:\n${recipients.join('\n')}\n\n` +
+        `An owner can read, manage folders and send mail as ${mailbox}. Continue?`,
+    );
   }
 
   protected async addMember(box: SharedMailbox): Promise<void> {
     if (this.memberAddresses.length === 0) return;
+    const level = this.memberLevel;
+    if (level === 'owner' && !this.confirmOwner(box.address, this.memberAddresses)) {
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
+    this.ok.set('');
     try {
-      await Promise.all(this.memberAddresses.map(addr =>
-        this.api.addSharedMailboxMember(box.address, addr, this.memberLevel)
-      ));
-      this.ok.set(`${this.memberAddresses.join(', ')} can now reach ${box.address}.`);
+      // One refusal must not lose the grants that were accepted, so each
+      // address is settled on its own and the page reports both halves.
+      const results = await Promise.allSettled(
+        this.memberAddresses.map(addr =>
+          this.api.addSharedMailboxMember(box.address, addr, level)
+        )
+      );
+      const accepted: string[] = [];
+      const refused: string[] = [];
+      results.forEach((r, i) => {
+        if (r.status === 'fulfilled') accepted.push(this.memberAddresses[i]);
+        else refused.push(this.memberAddresses[i]);
+      });
+      // The roster is reloaded either way: what the server holds, not what the
+      // browser attempted, is what the page shows.
+      await this.reload();
       this.memberFor.set('');
       this.memberAddresses = [];
-      await this.reload();
+      this.memberLevel = 'read';
+      if (accepted.length > 0) {
+        this.ok.set(
+          `${accepted.join(', ')} can now reach ${box.address} as ${level}.` +
+            (refused.length > 0 ? ` Refused: ${refused.join(', ')}.` : ''),
+        );
+      }
+      if (refused.length > 0) {
+        this.error.set(
+          `The server refused the grant for ${refused.join(', ')}; the roster shows what was accepted.`,
+        );
+      }
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -161,6 +211,14 @@ export class AdminSharedMailboxesComponent implements OnInit {
     level: SharedMailboxGrant['level'],
   ): Promise<void> {
     if (level === m.level) return;
+    // Raising somebody to owner is the same act as granting it: the level that
+    // sends as the mailbox is confirmed with the mailbox and the person named.
+    // A cancelled confirmation leaves the selector showing the level the server
+    // still holds, so the roster is re-read rather than left half-applied.
+    if (level === 'owner' && !this.confirmOwner(box.address, [m.member_address])) {
+      await this.reload();
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.ok.set('');
