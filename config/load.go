@@ -173,10 +173,12 @@ func dedupe(in []string) []string {
 func New() *Config {
 	return &Config{
 		Server: Server{
-			Hostname:       "localhost",
-			PublicIP:       "127.0.0.1",
-			DataDir:        "./data",
-			TrustedProxies: []string{},
+			Hostname:           "localhost",
+			PublicIP:           "127.0.0.1",
+			DataDir:            "./data",
+			TrustedProxies:     []string{},
+			Production:         false,
+			HTTPBehindTLSProxy: false,
 		},
 		Database: Database{
 			URL:            "",
@@ -342,6 +344,7 @@ func New() *Config {
 				SMTPHost:       "",
 				SMTPPort:       587,
 				SMTPStartTLS:   true,
+				SMTPRequireTLS: false,
 				SMTPUsername:   "",
 				SMTPPassword:   "",
 			},

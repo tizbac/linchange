@@ -84,6 +84,9 @@ func (v *validator) validateServer() {
 			v.addf("server.trusted_proxies: %q is not a CIDR block", cidr)
 		}
 	}
+	if c.Server.HTTPBehindTLSProxy && len(c.Server.TrustedProxies) == 0 {
+		v.addf("server.http_behind_tls_proxy requires at least one range in server.trusted_proxies")
+	}
 
 	// A bare hostname with the default loopback address will advertise
 	// "localhost" to the outside world, which no remote MTA will accept.
@@ -176,6 +179,76 @@ func (v *validator) validateListeners() {
 			}
 		}
 	}
+
+	if c.Server.Production {
+		v.validateProductionListeners()
+	}
+}
+
+// validateProductionListeners refuses the plaintext alternatives a production
+// deployment must not publish to the network. TLS-only listeners keep their
+// own certificate checks; this is about the listeners that stay plaintext.
+func (v *validator) validateProductionListeners() {
+	c := v.server()
+	for name, addr := range map[string]string{
+		"listeners.imap": c.Listener.IMAP.Addr,
+		"listeners.pop3": c.Listener.POP3.Addr,
+	} {
+		if addr == "" {
+			continue
+		}
+		if !isLoopbackAddr(addr) {
+			v.addf("%s %q is a plaintext client protocol bound outside loopback; "+
+				"in production bind it to loopback or disable it and use the TLS listener",
+				name, addr)
+		}
+	}
+
+	httpAddr := c.Listener.HTTP.Addr
+	if httpAddr == "" || isLoopbackAddr(httpAddr) {
+		return
+	}
+	proxyMode := c.Server.HTTPBehindTLSProxy && hasValidTrustedProxy(c.Server.TrustedProxies)
+	redirectOnly := c.TLS.ACME.Enabled && c.TLS.RedirectHTTP && c.Listener.HTTPS.Addr != ""
+	if !proxyMode && !redirectOnly {
+		v.addf("listeners.http %q is exposed on a non-loopback address in production "+
+			"without a trusted TLS proxy or ACME HTTP redirect; bind it to loopback, "+
+			"enable server.http_behind_tls_proxy with server.trusted_proxies, "+
+			"or use ACME with tls.redirect_http and listeners.https", httpAddr)
+	}
+}
+
+// hasValidTrustedProxy reports whether at least one configured proxy range is
+// a parseable CIDR. Invalid entries are already reported separately, but they
+// must not be allowed to satisfy the production proxy requirement.
+func hasValidTrustedProxy(cidrs []string) bool {
+	for _, cidr := range cidrs {
+		if _, _, err := net.ParseCIDR(cidr); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// isLoopbackAddr reports whether a host:port listener address is bound only
+// to a loopback interface. An empty host or an unspecified/wildcard address
+// listens on every interface and is not loopback.
+func isLoopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	if ip.Is4In6() {
+		ip = ip.Unmap()
+	}
+	return ip.IsLoopback()
 }
 
 func (v *validator) validateTLS() {
@@ -349,9 +422,13 @@ func (v *validator) validateMail() {
 	if c.Mail.Submission.DailySendLimit < 0 {
 		v.addf("mail.submission.daily_send_limit must not be negative, got %d", c.Mail.Submission.DailySendLimit)
 	}
-	if c.Mail.Submission.AllowInsecureAuth && c.Mail.Submission.RequireTLS {
-		v.addf("mail.submission.allow_insecure_auth and require_tls are both set; " +
-			"require_tls wins, so allow_insecure_auth has no effect")
+	if !c.Mail.Submission.RequireTLS {
+		v.addf("mail.submission.require_tls must be true: authenticated submission " +
+			"must not accept credentials on a plaintext connection")
+	}
+	if c.Mail.Submission.AllowInsecureAuth {
+		v.addf("mail.submission.allow_insecure_auth must be false: authenticated " +
+			"submission must not accept credentials before STARTTLS")
 	}
 
 	if c.Mail.DefaultQuotaBytes < 0 {
@@ -408,6 +485,14 @@ func (v *validator) validateMail() {
 	}
 
 	o := c.Mail.Outbound
+	if o.SMTPHost == "" && (o.SMTPUsername != "" || o.SMTPPassword != "" || o.SMTPRequireTLS) {
+		v.addf("mail.outbound.smtp_username, mail.outbound.smtp_password and " +
+			"mail.outbound.smtp_require_tls require mail.outbound.smtp_host; " +
+			"for direct MX delivery leave relay credentials and strict TLS unset")
+	}
+	if o.RelayRequiresTLS() && !o.SMTPStartTLS {
+		v.addf("mail.outbound.smtp_starttls must be true when outbound relay TLS is required")
+	}
 	if o.Concurrency < 1 {
 		v.addf("mail.outbound.concurrency must be at least 1, got %d", o.Concurrency)
 	}

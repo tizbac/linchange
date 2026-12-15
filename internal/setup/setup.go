@@ -274,8 +274,8 @@ func BuildConfig(base *config.Config, a Answers) (*config.Config, []string, erro
 
 	// Submission over 587 starts in plaintext so that a client can upgrade
 	// with STARTTLS; require_tls then refuses to accept a password on a
-	// connection that did not.
-	cfg.Mail.Submission.RequireTLS = a.TLSEnabled()
+	// connection that did not. Submission never permits plaintext AUTH.
+	cfg.Mail.Submission.RequireTLS = true
 	cfg.Mail.Submission.AllowInsecureAuth = false
 
 	cfg.TLS.CertFile = ""

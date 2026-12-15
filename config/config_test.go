@@ -350,6 +350,7 @@ func validConfig() *Config {
 	cfg.Server.PublicIP = "203.0.113.10"
 	cfg.Database.URL = "postgres://localhost/linchange"
 	cfg.Auth.JWT.Secret = strings.Repeat("x", 40)
+	cfg.Auth.EncryptionKey = strings.Repeat("e", 32)
 	cfg.TLS.CertFile = "/tmp/cert.pem"
 	cfg.TLS.KeyFile = "/tmp/key.pem"
 	cfg.Exchange.Organization = "Example Ltd"
@@ -599,4 +600,308 @@ func TestSanityLimitDefaults(t *testing.T) {
 	if cfg.Meetings.MaxActivePerUser != 32 {
 		t.Errorf("meetings.max_active_per_user = %d, want 32", cfg.Meetings.MaxActivePerUser)
 	}
+}
+
+// The new production and relay-hardening settings must stay opt-in for a
+// legacy development file, while STARTTLS remains requested by default.
+func TestLegacyDevelopmentConfigUsesOptInSecurityDefaults(t *testing.T) {
+	cfg, err := Load(writeConfig(t, minimalConfig))
+	if err != nil {
+		t.Fatalf("load legacy config: %v", err)
+	}
+	if cfg.Server.Production {
+		t.Error("server.production defaulted to true")
+	}
+	if cfg.Server.HTTPBehindTLSProxy {
+		t.Error("server.http_behind_tls_proxy defaulted to true")
+	}
+	if cfg.Mail.Outbound.SMTPRequireTLS {
+		t.Error("mail.outbound.smtp_require_tls defaulted to true")
+	}
+	if cfg.Mail.Outbound.RelayRequiresTLS() {
+		t.Error("direct MX delivery defaulted to requiring relay TLS")
+	}
+	if !cfg.Mail.Outbound.SMTPStartTLS {
+		t.Error("mail.outbound.smtp_starttls defaulted to false")
+	}
+	if !cfg.Mail.Submission.RequireTLS {
+		t.Error("mail.submission.require_tls defaulted to false")
+	}
+	if cfg.Mail.Submission.AllowInsecureAuth {
+		t.Error("mail.submission.allow_insecure_auth defaulted to true")
+	}
+}
+
+func withOutbound(base, block string) string {
+	return base + block
+}
+
+func TestLoadAuthenticatedRelayRequiresStrictTLS(t *testing.T) {
+	doc := minimalConfig + `
+    smtp_host: relay.example.com
+    smtp_port: 587
+    smtp_starttls: true
+    smtp_username: relay-user
+    smtp_password: relay-password-value
+`
+	cfg, err := Load(writeConfig(t, doc))
+	if err != nil {
+		t.Fatalf("load authenticated relay: %v", err)
+	}
+	if !cfg.Mail.Outbound.RelayRequiresTLS() {
+		t.Error("relay credentials did not imply RelayRequiresTLS")
+	}
+	if cfg.Mail.Outbound.SMTPRequireTLS {
+		t.Error("absent smtp_require_tls should remain false; credentials imply the policy")
+	}
+
+	strictOnly := minimalConfig + `
+    smtp_host: relay.example.com
+    smtp_starttls: true
+    smtp_require_tls: true
+`
+	cfg, err = Load(writeConfig(t, strictOnly))
+	if err != nil {
+		t.Fatalf("load strict unauthenticated relay: %v", err)
+	}
+	if !cfg.Mail.Outbound.RelayRequiresTLS() {
+		t.Error("smtp_require_tls did not make RelayRequiresTLS true")
+	}
+}
+
+func TestLoadRejectsConflictingRelaySettingsWithoutLeakingSecrets(t *testing.T) {
+	cases := []struct {
+		name      string
+		block     string
+		wantError string
+		secrets   []string
+	}{
+		{
+			name: "credentials without relay host",
+			block: `
+    smtp_username: relay-user-SECRET-1
+    smtp_password: relay-password-SECRET-2
+`,
+			wantError: "require mail.outbound.smtp_host",
+			secrets:   []string{"relay-user-SECRET-1", "relay-password-SECRET-2"},
+		},
+		{
+			name: "strict TLS without relay host",
+			block: `
+    smtp_starttls: true
+    smtp_require_tls: true
+`,
+			wantError: "require mail.outbound.smtp_host",
+		},
+		{
+			name: "password without relay host",
+			block: `
+    smtp_password: relay-password-SECRET-3
+`,
+			wantError: "require mail.outbound.smtp_host",
+			secrets:   []string{"relay-password-SECRET-3"},
+		},
+		{
+			name: "relay TLS required with STARTTLS disabled",
+			block: `
+    smtp_host: relay.example.com
+    smtp_starttls: false
+    smtp_username: relay-user-SECRET-4
+    smtp_password: relay-password-SECRET-5
+`,
+			wantError: "smtp_starttls must be true",
+			secrets:   []string{"relay-user-SECRET-4", "relay-password-SECRET-5"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Load(writeConfig(t, minimalConfig+tc.block))
+			if err == nil {
+				t.Fatalf("expected conflicting relay settings to fail")
+			}
+			msg := err.Error()
+			if !strings.Contains(msg, tc.wantError) {
+				t.Errorf("error = %q, want mention of %q", msg, tc.wantError)
+			}
+			for _, secret := range tc.secrets {
+				if strings.Contains(msg, secret) {
+					t.Errorf("error leaked secret %q: %v", secret, err)
+				}
+			}
+		})
+	}
+}
+
+func TestSubmissionRequiresTLSAndRefusesInsecureAuth(t *testing.T) {
+	cases := []struct {
+		name      string
+		section   string
+		wantError string
+	}{
+		{
+			name:      "require_tls disabled",
+			section:   "  submission:\n    require_tls: false\n",
+			wantError: "mail.submission.require_tls must be true",
+		},
+		{
+			name:      "allow_insecure_auth enabled",
+			section:   "  submission:\n    allow_insecure_auth: true\n",
+			wantError: "mail.submission.allow_insecure_auth must be false",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := strings.Replace(minimalConfig, "  outbound:\n", tc.section+"  outbound:\n", 1)
+			_, err := Load(writeConfig(t, doc))
+			if err == nil {
+				t.Fatalf("expected submission policy violation to fail")
+			}
+			if !strings.Contains(err.Error(), tc.wantError) {
+				t.Errorf("error = %v, want %q", err, tc.wantError)
+			}
+		})
+	}
+}
+
+func productionConfig() *Config {
+	cfg := validConfig()
+	cfg.Server.Production = true
+	cfg.Listener.IMAP.Addr = "127.0.0.1:143"
+	cfg.Listener.POP3.Addr = "[::1]:110"
+	cfg.Listener.HTTP.Addr = "127.0.0.1:8080"
+	return cfg
+}
+
+func TestProductionListenersRestrictPlaintextMailAndHTTP(t *testing.T) {
+	t.Run("loopback and disabled listeners are accepted", func(t *testing.T) {
+		cfg := productionConfig()
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("valid production loopback config was rejected: %v", err)
+		}
+
+		cfg = productionConfig()
+		cfg.Listener.IMAP.Addr = ""
+		cfg.Listener.POP3.Addr = ""
+		cfg.Listener.HTTP.Addr = "localhost:8080"
+		// IPv4-mapped IPv6 loopback is still loopback.
+		cfg.Listener.IMAP.Addr = "[::ffff:127.0.0.1]:143"
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("loopback/disabled production listeners were rejected: %v", err)
+		}
+	})
+
+	for _, tc := range []struct {
+		name string
+		addr string
+	}{
+		{"wildcard IPv4", "0.0.0.0:143"},
+		{"wildcard IPv6", "[::]:143"},
+		{"empty host wildcard", ":143"},
+		{"external IPv4", "192.0.2.10:143"},
+		{"external IPv6", "[2001:db8::10]:143"},
+	} {
+		t.Run("imap rejects "+tc.name, func(t *testing.T) {
+			cfg := productionConfig()
+			cfg.Listener.IMAP.Addr = tc.addr
+			assertProblem(t, cfg, "listeners.imap")
+		})
+		t.Run("pop3 rejects "+tc.name, func(t *testing.T) {
+			cfg := productionConfig()
+			cfg.Listener.POP3.Addr = strings.Replace(tc.addr, ":143", ":110", 1)
+			assertProblem(t, cfg, "listeners.pop3")
+		})
+	}
+
+	t.Run("external HTTP needs a trusted proxy", func(t *testing.T) {
+		cfg := productionConfig()
+		cfg.Listener.HTTP.Addr = ":8080"
+		assertProblem(t, cfg, "listeners.http")
+
+		cfg = productionConfig()
+		cfg.Listener.HTTP.Addr = "[::]:8080"
+		cfg.Server.HTTPBehindTLSProxy = true
+		cfg.Server.TrustedProxies = []string{"10.0.0.0/8"}
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("proxy-terminated production HTTP was rejected: %v", err)
+		}
+	})
+
+	t.Run("proxy mode requires at least one valid trusted range", func(t *testing.T) {
+		cfg := productionConfig()
+		cfg.Listener.HTTP.Addr = ":8080"
+		cfg.Server.HTTPBehindTLSProxy = true
+		assertProblem(t, cfg, "requires at least one range")
+
+		cfg = productionConfig()
+		cfg.Listener.HTTP.Addr = ":8080"
+		cfg.Server.HTTPBehindTLSProxy = true
+		cfg.Server.TrustedProxies = []string{"not-a-cidr"}
+		err := cfg.Validate()
+		if err == nil {
+			t.Fatal("a malformed trusted proxy range was accepted")
+		}
+		for _, want := range []string{"is not a CIDR block", "listeners.http"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %v, want mention of %q", err, want)
+			}
+		}
+	})
+
+	t.Run("ACME HTTP redirect-only is accepted", func(t *testing.T) {
+		cfg := productionConfig()
+		cfg.Listener.HTTP.Addr = ":8080"
+		cfg.TLS.CertFile, cfg.TLS.KeyFile = "", ""
+		cfg.TLS.ACME = ACME{
+			Enabled: true,
+			Email:   "ops@example.com",
+			Domains: []string{"mail.example.com"},
+		}
+		cfg.TLS.RedirectHTTP = true
+		cfg.Listener.HTTPS.Addr = ":443"
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("ACME redirect-only production HTTP was rejected: %v", err)
+		}
+
+		cfg.TLS.RedirectHTTP = false
+		assertProblem(t, cfg, "listeners.http")
+
+		cfg.TLS.RedirectHTTP = true
+		cfg.Listener.HTTPS.Addr = ""
+		assertProblem(t, cfg, "listeners.http")
+	})
+
+	t.Run("direct HTTPS production setup loads", func(t *testing.T) {
+		doc := strings.Replace(minimalConfig, `tls:
+  cert_file: /tmp/cert.pem
+  key_file: /tmp/key.pem`, `server:
+  production: true
+listeners:
+  imap:
+    addr: ""
+  pop3:
+    addr: ""
+  http:
+    addr: ""
+  https:
+    addr: ":8443"
+tls:
+  cert_file: /tmp/cert.pem
+  key_file: /tmp/key.pem`, 1)
+		cfg, err := Load(writeConfig(t, doc))
+		if err != nil {
+			t.Fatalf("direct HTTPS production config failed to load: %v", err)
+		}
+		if !cfg.Server.Production || cfg.Listener.HTTPS.Addr != ":8443" {
+			t.Errorf("direct HTTPS settings did not load as written")
+		}
+
+		bad := strings.Replace(doc, "  cert_file: /tmp/cert.pem\n  key_file: /tmp/key.pem\n", "", 1)
+		_, err = Load(writeConfig(t, bad))
+		if err == nil {
+			t.Fatal("production HTTPS listener without a certificate was accepted")
+		}
+		if !strings.Contains(err.Error(), "no TLS certificate is available") {
+			t.Errorf("certificate check should still run in production, got: %v", err)
+		}
+	})
 }

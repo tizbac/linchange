@@ -50,6 +50,13 @@ type Server struct {
 	// TrustedProxies are CIDR ranges of reverse proxies in front of the HTTP
 	// listener. X-Forwarded-For is honoured only from these ranges.
 	TrustedProxies []string `yaml:"trusted_proxies"`
+	// Production turns on deployment-hardening checks, such as refusing
+	// plaintext mail protocols on non-loopback interfaces.
+	Production bool `yaml:"production"`
+	// HTTPBehindTLSProxy says a private TLS-terminating reverse proxy sits in
+	// front of the plain HTTP listener. It is only valid together with
+	// trusted_proxies.
+	HTTPBehindTLSProxy bool `yaml:"http_behind_tls_proxy"`
 }
 
 // Database describes the PostgreSQL connection and pool.
@@ -422,9 +429,21 @@ type Outbound struct {
 	// the handshake is reported as a failure. When false, the session is in
 	// the clear from the first byte.
 	SMTPStartTLS bool `yaml:"smtp_starttls"`
+	// SMTPRequireTLS refuses to deliver to the smart host unless the session
+	// is upgraded with verified TLS. Authenticating to a relay implies the
+	// same requirement via RelayRequiresTLS.
+	SMTPRequireTLS bool `yaml:"smtp_require_tls"`
 	// SMTPUsername and SMTPPassword are used for authentication.
 	SMTPUsername string `yaml:"smtp_username"`
 	SMTPPassword string `yaml:"smtp_password"`
+}
+
+// RelayRequiresTLS reports whether outbound delivery through the configured
+// relay must refuse plaintext. Supplying either credential implies strict TLS,
+// because sending a relay password over an unencrypted connection exposes it,
+// and an explicit smtp_require_tls asks for the same policy without auth.
+func (o Outbound) RelayRequiresTLS() bool {
+	return o.SMTPRequireTLS || o.SMTPUsername != "" || o.SMTPPassword != ""
 }
 
 // Retry controls queue backoff.
