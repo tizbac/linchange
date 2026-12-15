@@ -272,14 +272,7 @@ export class AuthService {
   private restore(rt: string): Promise<void> {
     return this.post<LoginResponse>('/auth/refresh', { refresh_token: rt }).then(async (res) => {
       const user = this.storage.getItem(K_USER) ?? '';
-      this.storage.setItem(K_REFRESH, res.refresh_token ?? '');
-      this._state.set({
-        user,
-        mustChangePassword: !!res.must_change_password,
-        accessToken: res.access_token ?? '',
-        refreshToken: res.refresh_token ?? '',
-      });
-      await this.loadMe();
+      await this.adopt(res, user);
     });
   }
 
