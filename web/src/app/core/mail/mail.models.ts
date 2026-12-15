@@ -157,8 +157,18 @@ export interface OwnAlias {
 export interface SharedMailbox {
   address: string;
   display_name: string;
+  // level is the role label for display; the server decides permissions.
   level: string;
+  // writable is kept for existing clients; the capability fields below are the
+  // server's own decisions and are what the UI acts on.
   writable: boolean;
+  // Capabilities decided by the server's shared-mailbox policy. An older API
+  // may return only level and writable; an absent capability is treated as
+  // unavailable rather than guessed from the label, so a new server's answers
+  // are the only ones a control is shown for.
+  can_read?: boolean;
+  can_manage_folders?: boolean;
+  can_send_as?: boolean;
 }
 
 export interface ImportJob {

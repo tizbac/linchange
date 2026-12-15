@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
@@ -102,12 +110,31 @@ function inviteFileName(summary: string): string {
               id="mc-from"
               name="from"
               class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
-              [(ngModel)]="from"
+              [ngModel]="from"
+              (ngModelChange)="onFromChange($event)"
             >
               @for (a of sendableAddresses(); track a) {
                 <option [value]="a">{{ a }}</option>
               }
             </select>
+            @if (senderNotice()) {
+              <div
+                class="flex flex-1 flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900"
+                role="status"
+              >
+                <span>
+                  You were writing as {{ senderNotice() }} — that sender is no longer available.
+                  Your draft is kept.
+                </span>
+                <button
+                  type="button"
+                  class="rounded border border-amber-400 px-2 py-0.5 font-medium transition hover:bg-amber-100"
+                  (click)="confirmSender()"
+                >
+                  Send as {{ myAddress() }}
+                </button>
+              </div>
+            }
           </div>
 
           <div class="flex flex-wrap items-start gap-3 text-sm">
@@ -553,6 +580,16 @@ export class MailComposeComponent implements OnInit {
 
   readonly aliases = signal<string[]>([]);
   readonly sharedMailboxes = signal<SharedMailbox[]>([]);
+  // senderNotice names a From address that stopped being sendable while the
+  // message was being composed — a grant changed under it, in this tab or
+  // another. The draft is kept: the From address is the identity recipients
+  // see, so it is not silently replaced. The user confirms a sender before the
+  // message can go out, and the server enforces the same decision when the
+  // message is submitted.
+  readonly senderNotice = signal('');
+  // listsLoaded says the sender lists have been fetched at least once, so a
+  // missing address means the permission is gone rather than not yet known.
+  private listsLoaded = false;
   // mailbox is the shared mailbox this message is being written from. It is the
   // mailbox the sent copy is filed in, which is not the signed-in user's own.
   mailbox = '';
@@ -577,6 +614,9 @@ export class MailComposeComponent implements OnInit {
 
   protected readonly formatBytes = formatBytes;
   protected readonly addressLabel = addressLabel;
+  // myAddress is the signed-in address, shown on the sender confirmation so the
+  // user can see which identity they are switching back to.
+  protected readonly myAddress = computed(() => this.auth.user() ?? '');
 
   ngOnInit(): void {
     this.from = this.auth.user() ?? '';
@@ -620,13 +660,59 @@ export class MailComposeComponent implements OnInit {
     try {
       const res = await this.api.shared();
       this.sharedMailboxes.set(res.shared ?? []);
+      this.listsLoaded = true;
+      this.checkSender();
     } catch {
       // Shared mailboxes are optional; the own address and aliases still work.
+      // A failed load must not mark a sender stale either: unknown is not gone.
     }
   }
 
-  // Addresses this user may write from: their own address, the aliases pointed
-  // at it, and every shared mailbox they hold a grant on that allows writing.
+  // checkSender compares the current From against the sendable addresses. It
+  // runs after the lists load and after every refocus, so a grant withdrawn
+  // while the message is open surfaces here rather than as a refusal at send
+  // time. The draft itself is never touched by it.
+  private checkSender(): void {
+    if (!this.listsLoaded) return;
+    const sendable = new Set(this.sendableAddresses().map((a) => a.toLowerCase()));
+    const from = this.from.toLowerCase();
+    if (from && !sendable.has(from)) {
+      this.senderNotice.set(this.from);
+    } else {
+      this.senderNotice.set('');
+    }
+  }
+
+  // confirmSender is the confirmation the notice asks for: the user picks the
+  // new sender explicitly instead of the identity being swapped under them.
+  protected confirmSender(): void {
+    this.from = this.auth.user() ?? '';
+    this.senderNotice.set('');
+    this.error.set('');
+  }
+
+  // onFromChange keeps the notice in step with the selector: choosing a sender
+  // from the list is the confirmation, so the notice steps out of the way.
+  protected onFromChange(value: string): void {
+    this.from = value;
+    this.senderNotice.set('');
+  }
+
+  @HostListener('window:focus')
+  protected onWindowFocus(): void {
+    // A grant can change while the message is open — in another tab, by another
+    // administrator. Reloading the shared list is what lets the changed
+    // permission surface here rather than as a refusal at send time.
+    void this.loadSharedMailboxes();
+  }
+
+  // Addresses this user may write from. The personal identities — the signed-in
+  // address and the aliases pointed at it — are kept separate from the shared
+  // mailboxes, which are offered only with the server's send-as decision: a
+  // user who can file messages into a team mailbox may have a different set of
+  // permitted From addresses than its members, and the From address is the
+  // identity recipients see. An absent capability is unavailable, not inferred
+  // from the level or the writable flag.
   protected sendableAddresses(): string[] {
     const seen = new Set<string>();
     const out: string[] = [];
@@ -636,10 +722,10 @@ export class MailComposeComponent implements OnInit {
       seen.add(key);
       out.push(address);
     };
-    add(this.from);
+    add(this.auth.user() ?? '');
     for (const a of this.aliases()) add(a);
     for (const s of this.sharedMailboxes()) {
-      if (s.writable) add(s.address);
+      if (s.can_send_as === true) add(s.address);
     }
     return out;
   }
@@ -682,8 +768,10 @@ export class MailComposeComponent implements OnInit {
   private async loadAliases(): Promise<void> {
     try {
       const res = await this.api.ownAliases();
-      const list = (res.aliases ?? []).filter((a) => a.enabled).map((a) => a.address);
-      this.aliases.set([this.from, ...list.filter((a) => a.toLowerCase() !== this.from.toLowerCase())]);
+      // Only the real aliases belong here: the signed-in address is added by
+      // sendableAddresses itself, and folding the current From into the list
+      // would make a stale shared sender look like an alias.
+      this.aliases.set((res.aliases ?? []).filter((a) => a.enabled).map((a) => a.address));
     } catch {
       // Aliases are a convenience; the own address is always sendable.
     }
@@ -1061,6 +1149,14 @@ export class MailComposeComponent implements OnInit {
 
   protected async send(): Promise<void> {
     if (!this.commitAllRecipients()) return;
+    if (this.senderNotice()) {
+      // The sender changed under the message. Sending would put an identity the
+      // user no longer holds in the From header, so the confirmation comes first.
+      this.error.set(
+        'Choose a sender before sending: the address this message started with is no longer available.',
+      );
+      return;
+    }
     const req = this.buildRequest(true);
     if (!req) return;
     this.busy.set(true);
@@ -1077,6 +1173,14 @@ export class MailComposeComponent implements OnInit {
 
   protected async saveDraft(): Promise<void> {
     if (!this.commitAllRecipients()) return;
+    if (this.senderNotice()) {
+      // A draft saved with the stale sender would carry an identity the user no
+      // longer holds; the confirmation comes before anything is stored.
+      this.error.set(
+        'Choose a sender before saving: the address this message started with is no longer available.',
+      );
+      return;
+    }
     if (
       this.to().length === 0 &&
       this.cc().length === 0 &&
