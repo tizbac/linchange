@@ -87,31 +87,37 @@ func TestRefreshRotatesAndBurnsTheOldToken(t *testing.T) {
 	code, body := do(t, srv, http.MethodPost, "/api/v1/auth/login",
 		map[string]string{"login": "alice@example.com", "password": "correct horse battery staple"}, nil)
 	if code != http.StatusOK {
-		t.Fatalf("login = %d %v", code, body)
+		t.Fatalf("login failed: status %d", code)
 	}
 	old := str(body, "refresh_token")
+	if old == "" {
+		t.Fatal("login response did not issue a refresh token")
+	}
 
 	code, body = do(t, srv, http.MethodPost, "/api/v1/auth/refresh",
 		map[string]string{"refresh_token": old}, nil)
 	if code != http.StatusOK {
-		t.Fatalf("first refresh = %d %v", code, body)
+		t.Fatalf("first refresh failed: status %d", code)
 	}
 	rotated := str(body, "refresh_token")
-	if rotated == "" || rotated == old {
-		t.Fatalf("refresh did not rotate the token: %q -> %q", old, rotated)
+	if rotated == "" {
+		t.Fatal("first refresh response did not issue a refresh token")
+	}
+	if rotated == old {
+		t.Fatal("first refresh did not rotate the refresh token")
 	}
 
 	// The rotated token works once more and rotates again.
 	code, body = do(t, srv, http.MethodPost, "/api/v1/auth/refresh",
 		map[string]string{"refresh_token": rotated}, nil)
 	if code != http.StatusOK {
-		t.Fatalf("rotated refresh = %d %v", code, body)
+		t.Fatalf("second refresh failed: status %d", code)
 	}
 	// Reusing the burned token is treated as theft and revokes the session.
-	code, body = do(t, srv, http.MethodPost, "/api/v1/auth/refresh",
+	code, _ = do(t, srv, http.MethodPost, "/api/v1/auth/refresh",
 		map[string]string{"refresh_token": old}, nil)
 	if code != http.StatusUnauthorized {
-		t.Fatalf("reused refresh = %d %v, want 401", code, body)
+		t.Fatalf("reused refresh failed: status %d, want %d", code, http.StatusUnauthorized)
 	}
 }
 

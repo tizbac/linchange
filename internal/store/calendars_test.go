@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -1396,5 +1397,50 @@ func TestSanityLimitsStopWrites(t *testing.T) {
 	update.MaxPerMonth = 2
 	if _, err := events.Upsert(ctx, database, update); err != nil {
 		t.Fatalf("changing an event already in the month: %v", err)
+	}
+
+	// Two simultaneous creates must not both take the one free slot. The
+	// advisory lock inside the transaction serialises them, so one succeeds
+	// and the other sees the limit; without it both could observe count 1 and
+	// insert, ending with three events under a limit of two.
+	if err := makeEvent("may-base", utc(2026, 5, 1, 9, 0), 2); err != nil {
+		t.Fatalf("the first May event: %v", err)
+	}
+	start := make(chan struct{})
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	for i, uid := range []string{"may-race-a", "may-race-b"} {
+		wg.Add(1)
+		go func(i int, uid string) {
+			defer wg.Done()
+			<-start
+			errs[i] = makeEvent(uid, utc(2026, 5, 2+i, 9, 0), 2)
+		}(i, uid)
+	}
+	close(start)
+	wg.Wait()
+
+	successes, limited := 0, 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			successes++
+		case errors.Is(err, store.ErrLimit):
+			limited++
+		default:
+			t.Fatalf("simultaneous May insert returned unexpected error: %v", err)
+		}
+	}
+	if successes != 1 || limited != 1 {
+		t.Fatalf("simultaneous May inserts: %d succeeded, %d hit ErrLimit; want 1 and 1", successes, limited)
+	}
+	var mayCount int
+	if err := database.GetContext(ctx, &mayCount,
+		`SELECT count(*) FROM events WHERE calendar_id = $1 AND dtstart >= $2 AND dtstart < $3`,
+		f.aliceCal, utc(2026, 5, 1, 0, 0), utc(2026, 6, 1, 0, 0)); err != nil {
+		t.Fatalf("counting May events: %v", err)
+	}
+	if mayCount != 2 {
+		t.Fatalf("May event count = %d, want 2", mayCount)
 	}
 }

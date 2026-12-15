@@ -29,7 +29,8 @@ func TestChallengeVerifiesOnlyItsOwnAnswerBeforeExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	now := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
+	base := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
+	now := base
 	m.now = func() time.Time { return now }
 
 	challenge, err := m.Issue()
@@ -52,24 +53,62 @@ func TestChallengeVerifiesOnlyItsOwnAnswerBeforeExpiry(t *testing.T) {
 	if m.Verify(challenge.Token, strings.ToLower(code)) {
 		t.Error("a replayed challenge was accepted")
 	}
-	// Case insensitivity is checked on a fresh challenge, since the first one
-	// is spent above.
+
+	// Case insensitivity and wrong/truncated answers are checked on fresh
+	// challenges rather than a token already spent above.
 	second, err := m.Issue()
 	if err != nil {
 		t.Fatalf("Issue: %v", err)
 	}
-	if !m.Verify(second.Token, strings.ToLower(codeFromToken(t, m, second.Token))) {
+	secondCode := codeFromToken(t, m, second.Token)
+	if !m.Verify(second.Token, strings.ToLower(secondCode)) {
 		t.Error("case should not matter")
 	}
-	if m.Verify(challenge.Token, code+"X") {
+	third, err := m.Issue()
+	if err != nil {
+		t.Fatalf("Issue: %v", err)
+	}
+	thirdCode := codeFromToken(t, m, third.Token)
+	if m.Verify(third.Token, thirdCode+"X") {
 		t.Error("a wrong answer was accepted")
 	}
-	if m.Verify(challenge.Token[:len(challenge.Token)-1], code) {
+	if m.Verify(third.Token[:len(third.Token)-1], thirdCode) {
 		t.Error("a truncated token was accepted")
 	}
 
-	now = now.Add(11 * time.Minute)
-	if m.Verify(challenge.Token, code) {
+	// Expiry is checked independently of reuse, with a fresh unused challenge
+	// for each clock case: accepted before the deadline, rejected at it and
+	// after it.
+	now = base
+	beforeChallenge, err := m.Issue()
+	if err != nil {
+		t.Fatalf("Issue: %v", err)
+	}
+	beforeCode := codeFromToken(t, m, beforeChallenge.Token)
+	now = base.Add(10*time.Minute - time.Second)
+	if !m.Verify(beforeChallenge.Token, beforeCode) {
+		t.Error("a challenge just before its expiry was refused")
+	}
+
+	now = base
+	deadlineChallenge, err := m.Issue()
+	if err != nil {
+		t.Fatalf("Issue: %v", err)
+	}
+	deadlineCode := codeFromToken(t, m, deadlineChallenge.Token)
+	now = base.Add(10 * time.Minute)
+	if m.Verify(deadlineChallenge.Token, deadlineCode) {
+		t.Error("a challenge at its expiry deadline was accepted")
+	}
+
+	now = base
+	afterChallenge, err := m.Issue()
+	if err != nil {
+		t.Fatalf("Issue: %v", err)
+	}
+	afterCode := codeFromToken(t, m, afterChallenge.Token)
+	now = base.Add(10*time.Minute + time.Second)
+	if m.Verify(afterChallenge.Token, afterCode) {
 		t.Error("an expired challenge was accepted")
 	}
 }
