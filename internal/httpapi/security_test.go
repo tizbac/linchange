@@ -222,3 +222,43 @@ func TestWorkgroupAddressBookRoutesRefusePersonalBooks(t *testing.T) {
 		t.Fatalf("listing a personal book through the organization = %d %v, want 400", code, body)
 	}
 }
+
+// An address-book offer can only be answered by the person it names. Another
+// user guessing the share id must not be able to record an answer or read the
+// offer back through the response.
+func TestAddressBookOfferCannotBeAnsweredByAStranger(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	alice := mailUser(t, srv, db, "alice@example.com")
+	bob := mailUser(t, srv, db, "bob@example.com")
+	seedUser(t, db, "carol@example.com", "local", true, true)
+	setPassword(t, db, "carol@example.com", "correct horse battery staple")
+
+	code, book := do(t, srv, http.MethodPost, "/api/v1/address-books", map[string]any{"name": "Team"}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("alice creating a book = %d %v", code, book)
+	}
+	bookID := int64(book["id"].(float64))
+	shares := "/api/v1/address-books/" + itoa(bookID) + "/shares"
+	code, shared := do(t, srv, http.MethodPost, shares, map[string]any{
+		"subject_kind": "user", "subject_address": "carol@example.com", "level": "read",
+	}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("alice sharing her book = %d %v", code, shared)
+	}
+	shareID := int64(shared["id"].(float64))
+
+	path := "/api/v1/address-books/offers/" + itoa(shareID) + "/accept"
+	if code, body := do(t, srv, http.MethodPost, path, nil, bob); code != http.StatusNotFound {
+		t.Fatalf("a stranger accepting an offer = %d %v, want 404", code, body)
+	}
+	// The offer is still waiting for carol.
+	carol := adminToken(t, srv, "carol@example.com")
+	code, offers := do(t, srv, http.MethodGet, "/api/v1/address-books/offers", nil, carol)
+	if code != http.StatusOK {
+		t.Fatalf("carol reading offers = %d %v", code, offers)
+	}
+	if rows, _ := offers["offers"].([]any); len(rows) != 1 {
+		t.Fatalf("carol's offer disappeared after bob's attempt: %v", offers)
+	}
+}

@@ -1190,7 +1190,8 @@ func (s *Service) Offers(ctx context.Context, owner string) ([]store.AddressBook
 
 // Decide answers an offer.
 func (s *Service) Decide(ctx context.Context, owner string, shareID int64, decision string) (store.AddressBookShare, error) {
-	return s.books.Decide(ctx, s.db, shareID, owner, decision)
+	share, err := s.books.Decide(ctx, s.db, shareID, owner, decision)
+	return share, translate(err)
 }
 
 // require resolves the caller's access and whether it meets the wanted level.

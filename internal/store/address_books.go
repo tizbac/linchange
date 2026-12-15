@@ -591,18 +591,33 @@ func (b *AddressBooks) Offers(ctx context.Context, q Querier, address string) ([
 }
 
 // Decide records one person's answer to an offer. A group offer is answered by
-// each member separately; this is that answer.
+// each member separately; this is that answer. Only the subject the offer
+// names may answer it: the INSERT selects the share through that condition so
+// another address cannot record a decision or read the share back.
 func (b *AddressBooks) Decide(ctx context.Context, q Querier, shareID int64, address, decision string) (AddressBookShare, error) {
 	if decision != "accepted" && decision != "declined" {
 		return AddressBookShare{}, fmt.Errorf("store: a share decision is accepted or declined")
 	}
-	if _, err := q.ExecContext(ctx, `
+	address = strings.ToLower(strings.TrimSpace(address))
+	res, err := q.ExecContext(ctx, `
 		INSERT INTO address_book_share_decisions (share_id, address, decision)
-		VALUES ($1, $2, $3)
+		SELECT s.id, $2::citext, $3
+		FROM address_book_shares s
+		WHERE s.id = $1
+		  AND s.status = 'pending'
+		  AND (
+		    (s.subject_kind = 'user' AND s.subject_address = $2::citext)
+		    OR (s.subject_kind = 'group'
+		        AND workgroup_group_has_address(s.subject_group_id, $2::citext))
+		  )
 		ON CONFLICT (share_id, address)
 		DO UPDATE SET decision = EXCLUDED.decision, decided_at = now()`,
-		shareID, strings.ToLower(strings.TrimSpace(address)), decision); err != nil {
+		shareID, address, decision)
+	if err != nil {
 		return AddressBookShare{}, fmt.Errorf("store: recording a share decision: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return AddressBookShare{}, ErrNotFound
 	}
 	var out AddressBookShare
 	if err := q.GetContext(ctx, &out, `
