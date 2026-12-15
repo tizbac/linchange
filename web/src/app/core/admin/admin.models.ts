@@ -267,3 +267,33 @@ export interface ThemeRow {
   created_by: string;
   created_at: string;
 }
+
+// DnsMXRecord is one mail exchanger a domain publishes.
+export interface DnsMXRecord {
+  priority: number;
+  host: string;
+}
+
+// DnsSPF is the domain's sender policy situation as the check found it.
+export interface DnsSPF {
+  present: boolean;
+  record?: string;
+  valid: boolean;
+  lookups: number;
+  issues?: string[];
+}
+
+// DnsCheckResult is the per-domain DNS check: the mail records the domain
+// publishes, asked of the domain's authoritative servers. `via` is
+// "authoritative" when the domain's own servers answered, and
+// "system-resolver" when the deployment's network could not reach them and
+// the host resolver answered instead.
+export interface DnsCheckResult {
+  domain: string;
+  checked_at: string;
+  via: string;
+  nameservers: string[];
+  mx: DnsMXRecord[];
+  spf: DnsSPF;
+  notes?: string[];
+}

@@ -6,6 +6,7 @@ import {
   AliasTarget,
   AuditEntry,
   ContactGroup,
+  DnsCheckResult,
   Domain,
   DomainHeaderRule,
   ImpersonationGrant,
@@ -118,6 +119,14 @@ export class AdminApi {
 
   setDomainStatus(name: string, status: Domain['status']): Promise<unknown> {
     return this.request('put', `/domains/${encodeURIComponent(name)}/status`, { status });
+  }
+
+  // dnsCheck asks the server to check one domain's mail DNS: the records are
+  // queried from the domain's authoritative servers, so the answer is not a
+  // caching resolver's. The check is a live DNS query and can take a few
+  // seconds.
+  dnsCheck(name: string): Promise<DnsCheckResult> {
+    return this.get(`/domains/${encodeURIComponent(name)}/dns-check`);
   }
 
   // A domain's header rules are the verdict of an external anti-spam service

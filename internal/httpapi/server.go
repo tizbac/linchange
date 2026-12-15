@@ -42,6 +42,7 @@ import (
 	"github.com/linchange/linchange/internal/chat"
 	"github.com/linchange/linchange/internal/contacts"
 	"github.com/linchange/linchange/internal/delivery"
+	"github.com/linchange/linchange/internal/dnscheck"
 	"github.com/linchange/linchange/internal/eas"
 	"github.com/linchange/linchange/internal/ews"
 	"github.com/linchange/linchange/internal/imapd"
@@ -159,6 +160,9 @@ type Server struct {
 	// appTokenIPLimits throttles unauthenticated starts of the application-
 	// password device flow, which any stranger may ask for.
 	appTokenIPLimits *rateLimiter
+	// dnsCheck answers the per-domain DNS check the administration page
+	// offers: the mail records a domain publishes, asked of its own servers.
+	dnsCheck *dnscheck.Checker
 }
 
 // Options are the inputs to New.
@@ -201,6 +205,10 @@ type Options struct {
 	// manager with a fresh random key is built here. Supplying one lets several
 	// front ends share challenges, and lets a test answer its own.
 	Captcha *captcha.Manager
+	// DNSCheck answers the per-domain DNS check the administration page
+	// offers. Left nil, the default checker walks the DNS hierarchy from the
+	// root servers; a test supplies one with its own queries.
+	DNSCheck *dnscheck.Checker
 }
 
 // New builds a Server from an open database and a loaded config.
@@ -498,6 +506,11 @@ func New(opts Options) (*Server, error) {
 		pstImporter = pstimport.New(opts.DB, opts.Blobs)
 	}
 
+	dnsCheck := opts.DNSCheck
+	if dnsCheck == nil {
+		dnsCheck = &dnscheck.Checker{}
+	}
+
 	return &Server{
 		db:                 opts.DB,
 		log:                log,
@@ -537,6 +550,7 @@ func New(opts Options) (*Server, error) {
 		resetIPLimits:      newRateLimiter(10, 15*time.Minute),
 		resetAddressLimits: newRateLimiter(5, 15*time.Minute),
 		appTokenIPLimits:   newRateLimiter(30, 15*time.Minute),
+		dnsCheck:           dnsCheck,
 	}, nil
 }
 

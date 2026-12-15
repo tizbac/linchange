@@ -121,6 +121,9 @@
                       : d.daily_send_limit + ' / day' }}
                   </td>
                   <td class="{{ cell }} text-right">
+                    <admin-button (pressed)="checkDns(d)" variant="secondary" [disabled]="dnsBusy()">
+                      DNS Check
+                    </admin-button>
                     <admin-button (pressed)="openEdit(d)" variant="secondary">
                       Edit
                     </admin-button>
@@ -287,5 +290,117 @@
         <admin-list-footer [page]="page" [total]="total()" [pageSize]="pageSize" (pageChange)="goPage($event)" />
       </admin-panel>
     </div>
+
+    @if (dnsFor()) {
+      <div
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+        (click)="closeDns()"
+      >
+        <div
+          role="dialog"
+          aria-label="DNS check"
+          class="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl ring-1 ring-slate-200"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-lg font-semibold text-slate-900">DNS check — {{ dnsFor() }}</h2>
+            <admin-button (pressed)="closeDns()">Close</admin-button>
+          </div>
+
+          @if (dnsBusy()) {
+            <div class="mt-6">
+              <admin-busy [busy]="true" label="Querying the domain's servers…" />
+            </div>
+          } @else if (dnsError()) {
+            <div class="mt-4">
+              <admin-notice [message]="dnsError()" tone="error" />
+            </div>
+          } @else if (dnsResult(); as r) {
+            <p class="mt-2 text-xs text-slate-500">
+              Checked {{ r.checked_at | date: 'medium' }} —
+              @if (r.via === 'authoritative') {
+                answered by the domain's authoritative servers.
+              } @else {
+                answered by this host's resolver: the authoritative servers could not be reached.
+              }
+            </p>
+
+            <section class="mt-4">
+              <h3 class="text-sm font-semibold text-slate-900">Name servers</h3>
+              @if (r.nameservers.length === 0) {
+                <p class="mt-1 text-sm text-slate-500">None published.</p>
+              } @else {
+                <ul class="mt-1 list-inside list-disc text-sm text-slate-700">
+                  @for (ns of r.nameservers; track ns) {
+                    <li>{{ ns }}</li>
+                  }
+                </ul>
+              }
+            </section>
+
+            <section class="mt-4">
+              <h3 class="text-sm font-semibold text-slate-900">Mail exchangers (MX)</h3>
+              @if (r.mx.length === 0) {
+                <p class="mt-1 text-sm text-amber-700">
+                  No MX record: senders will fall back to the domain's address record.
+                </p>
+              } @else {
+                <table class="mt-1 w-full text-sm">
+                  @for (m of r.mx; track m.priority + '-' + m.host) {
+                    <tr class="border-b border-slate-100 last:border-0">
+                      <td class="py-1 pr-3 text-slate-500">{{ m.priority }}</td>
+                      <td class="py-1 text-slate-900">{{ m.host }}</td>
+                    </tr>
+                  }
+                </table>
+              }
+            </section>
+
+            <section class="mt-4">
+              <h3 class="text-sm font-semibold text-slate-900">Sender policy (SPF)</h3>
+              @if (!r.spf.present) {
+                <p class="mt-1 text-sm text-amber-700">No SPF record published.</p>
+              } @else {
+                <p class="mt-1 text-sm">
+                  <span
+                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1"
+                    [class]="
+                      r.spf.valid
+                        ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                        : 'bg-rose-50 text-rose-700 ring-rose-200'
+                    "
+                  >
+                    {{ r.spf.valid ? 'valid' : 'invalid' }}
+                  </span>
+                  <span class="ml-2 text-slate-500">{{ r.spf.lookups }} DNS lookup{{ r.spf.lookups === 1 ? '' : 's' }}</span>
+                </p>
+                <pre
+                  class="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-2 text-xs text-slate-700"
+                  >{{ r.spf.record }}</pre
+                >
+              }
+              @if (r.spf.issues && r.spf.issues.length > 0) {
+                <ul class="mt-2 list-inside list-disc text-sm text-rose-700">
+                  @for (issue of r.spf.issues; track issue) {
+                    <li>{{ issue }}</li>
+                  }
+                </ul>
+              }
+            </section>
+
+            @if (r.notes && r.notes.length > 0) {
+              <section class="mt-4">
+                <h3 class="text-sm font-semibold text-slate-900">Notes</h3>
+                <ul class="mt-1 list-inside list-disc text-sm text-slate-600">
+                  @for (note of r.notes; track note) {
+                    <li>{{ note }}</li>
+                  }
+                </ul>
+              </section>
+            }
+          }
+        </div>
+      </div>
+    }
   </admin-page>
   

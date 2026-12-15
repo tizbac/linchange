@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminApi } from '../core/admin/admin-api';
 import {
+  DnsCheckResult,
   Domain,
   HeaderAction,
   HeaderMatch,
@@ -29,6 +31,7 @@ import { AdminListFooter, AdminSearch } from '../core/admin/admin-list';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
+    DatePipe,
     AdminButton,
     Busy,
     Field,
@@ -90,6 +93,34 @@ export class AdminDomainsComponent implements OnInit {
 
   protected readonly matches: HeaderMatch[] = ['contains', 'is', 'starts_with', 'ends_with', 'exists'];
   protected readonly actions: HeaderAction[] = ['junk', 'reject', 'discard'];
+
+  // The DNS check dialog: which domain it is showing, and the round it holds.
+  // The check is a live DNS query, so the dialog shows a spinner while the
+  // server walks the hierarchy.
+  protected readonly dnsFor = signal<string | null>(null);
+  protected readonly dnsBusy = signal(false);
+  protected readonly dnsResult = signal<DnsCheckResult | null>(null);
+  protected readonly dnsError = signal('');
+
+  protected async checkDns(d: Domain): Promise<void> {
+    this.dnsFor.set(d.name);
+    this.dnsBusy.set(true);
+    this.dnsResult.set(null);
+    this.dnsError.set('');
+    try {
+      this.dnsResult.set(await this.api.dnsCheck(d.name));
+    } catch (err) {
+      this.dnsError.set(errorMessage(err));
+    } finally {
+      this.dnsBusy.set(false);
+    }
+  }
+
+  protected closeDns(): void {
+    this.dnsFor.set(null);
+    this.dnsResult.set(null);
+    this.dnsError.set('');
+  }
 
   ngOnInit(): void {
     this.reload();

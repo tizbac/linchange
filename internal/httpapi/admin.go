@@ -153,6 +153,11 @@ func mountAdminRoutes(r chi.Router, s *Server) {
 			r.Get("/", s.getDomain)
 			r.Patch("/", s.updateDomain)
 			r.Put("/status", s.setDomainStatus)
+			// The DNS check asks the domain's own servers about its mail
+			// records. It is a read of the live DNS, not of the database, so
+			// it sits beside the domain rather than in a collection of its
+			// own.
+			r.Get("/dns-check", s.dnsCheckDomain)
 			// The header rules of a domain are its own collection rather than
 			// part of the domain PATCH: they are added, edited and removed one
 			// at a time from the settings page, and each one is audited on its
@@ -3015,4 +3020,28 @@ func viewImpersonations(gs []admin.ImpersonationView) []impersonationView {
 		out = append(out, viewImpersonation(g))
 	}
 	return out
+}
+
+// --- DNS checks ---
+
+// dnsCheckDomain answers the per-domain DNS check: the mail records the domain
+// publishes, asked of the domain's authoritative servers so no caching resolver
+// decides the answer. The check is a live DNS query and can take a few seconds;
+// the handler gives it room, and a check that could not be completed is a
+// failure rather than an empty result.
+func (s *Server) dnsCheckDomain(w http.ResponseWriter, r *http.Request) {
+	if err := s.admin.CanAdmin(Principal(r.Context())); err != nil {
+		adminErrors(w, s, err)
+		return
+	}
+	name := pathParam(r, "name")
+	ctx, cancel := context.WithTimeout(r.Context(), 100*time.Second)
+	defer cancel()
+	result, err := s.dnsCheck.Check(ctx, name)
+	if err != nil {
+		s.log.Error("the domain DNS check failed", "domain", name, "error", err)
+		s.writeError(w, http.StatusBadGateway, "the DNS check could not be completed")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, result)
 }
