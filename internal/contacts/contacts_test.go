@@ -275,7 +275,7 @@ func TestWorkgroupSharedBookReachesEveryone(t *testing.T) {
 	if everyone.ID == 0 {
 		t.Fatal("no Everyone group")
 	}
-	if _, err := svc.ShareWorkgroupBook(ctx, book.ID, store.ShareSubjectGroup, "", everyone.ID, store.AddressBookShareRead); err != nil {
+	if _, err := svc.ShareWorkgroupBook(ctx, wg.ID, book.ID, store.ShareSubjectGroup, "", everyone.ID, store.AddressBookShareRead); err != nil {
 		t.Fatalf("ShareWorkgroupBook: %v", err)
 	}
 	books, err := svc.Books(ctx, "bob@example.com")

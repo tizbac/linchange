@@ -877,7 +877,7 @@ func (s *Server) handleUnshareCalendar(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, "invalid share id")
 		return
 	}
-	if err := store.NewCalendarShares().Delete(r.Context(), s.db, shareID); err != nil {
+	if err := store.NewCalendarShares().Delete(r.Context(), s.db, cal.ID, shareID); err != nil {
 		s.writeError(w, mapErrorCode(err), err.Error())
 		return
 	}

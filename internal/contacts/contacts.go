@@ -339,15 +339,40 @@ func (s *Service) CreateWorkgroupBook(ctx context.Context, actor string, workgro
 	return store.AddressBook{}, fmt.Errorf("%w: too many books with that name", ErrInvalid)
 }
 
+// workgroupBook loads a book and refuses anything that is not one belonging to
+// the named organization. A personal book is administered by its owner, and
+// letting an administrator reach it through an organization path would turn
+// "share the organization's book" into a way to grant access to somebody's
+// private contacts.
+func (s *Service) workgroupBook(ctx context.Context, workgroupID, bookID int64) (store.AddressBook, error) {
+	book, err := s.books.Get(ctx, s.db, bookID)
+	if err != nil {
+		return store.AddressBook{}, translate(err)
+	}
+	if book.WorkgroupID == nil {
+		return store.AddressBook{}, fmt.Errorf("%w: that address book belongs to a person, not to an organization", ErrInvalid)
+	}
+	if *book.WorkgroupID != workgroupID {
+		return store.AddressBook{}, ErrNotFound
+	}
+	return book, nil
+}
+
 // WorkgroupBookShares lists the shares on an organization book.
-func (s *Service) WorkgroupBookShares(ctx context.Context, bookID int64) ([]store.AddressBookShare, error) {
+func (s *Service) WorkgroupBookShares(ctx context.Context, workgroupID, bookID int64) ([]store.AddressBookShare, error) {
+	if _, err := s.workgroupBook(ctx, workgroupID, bookID); err != nil {
+		return nil, err
+	}
 	return s.books.ListShares(ctx, s.db, bookID)
 }
 
 // ShareWorkgroupBook grants an organization book to a person or group. Unlike
 // a personal share this is active immediately: the organization is sharing a
 // book it owns, not offering an administrator's own address book.
-func (s *Service) ShareWorkgroupBook(ctx context.Context, bookID int64, kind, address string, groupID int64, level string) (store.AddressBookShare, error) {
+func (s *Service) ShareWorkgroupBook(ctx context.Context, workgroupID, bookID int64, kind, address string, groupID int64, level string) (store.AddressBookShare, error) {
+	if _, err := s.workgroupBook(ctx, workgroupID, bookID); err != nil {
+		return store.AddressBookShare{}, err
+	}
 	share := store.AddressBookShare{
 		BookID:      bookID,
 		SubjectKind: kind,
@@ -373,8 +398,11 @@ func (s *Service) ShareWorkgroupBook(ctx context.Context, bookID int64, kind, ad
 }
 
 // UnshareWorkgroupBook removes a share from an organization book.
-func (s *Service) UnshareWorkgroupBook(ctx context.Context, bookID, shareID int64) error {
-	return s.books.DeleteShare(ctx, s.db, shareID)
+func (s *Service) UnshareWorkgroupBook(ctx context.Context, workgroupID, bookID, shareID int64) error {
+	if _, err := s.workgroupBook(ctx, workgroupID, bookID); err != nil {
+		return err
+	}
+	return translate(s.books.DeleteShare(ctx, s.db, bookID, shareID))
 }
 
 // CreateBook creates a named book owned by the caller.
@@ -1152,7 +1180,7 @@ func (s *Service) Unshare(ctx context.Context, owner string, bookID, shareID int
 	if !ok || !access.IsOwner {
 		return ErrDenied
 	}
-	return translate(s.books.DeleteShare(ctx, s.db, shareID))
+	return translate(s.books.DeleteShare(ctx, s.db, bookID, shareID))
 }
 
 // Offers returns books waiting for the caller to answer.

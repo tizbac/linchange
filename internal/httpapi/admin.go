@@ -18,6 +18,7 @@ import (
 	"github.com/linchange/linchange/internal/admin"
 	"github.com/linchange/linchange/internal/auth/policy"
 	"github.com/linchange/linchange/internal/auth/reset"
+	"github.com/linchange/linchange/internal/contacts"
 	"github.com/linchange/linchange/internal/delivery"
 	"github.com/linchange/linchange/internal/store"
 )
@@ -109,8 +110,12 @@ func adminErrors(w http.ResponseWriter, s *Server, err error) {
 		// The caller can fix this, and the message says what is wrong: an
 		// administrator mistyping an address should be told, not left guessing.
 		s.writeError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, store.ErrNotFound):
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, contacts.ErrNotFound):
 		s.writeError(w, http.StatusNotFound, "no such thing")
+	case errors.Is(err, contacts.ErrInvalid):
+		s.writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, contacts.ErrDenied):
+		s.writeError(w, http.StatusForbidden, "you are not permitted to do that")
 	case errors.Is(err, store.ErrConflict):
 		// A conflict is a rule refusing the write rather than a fault: the
 		// address is taken, or the change would contradict something.
@@ -2758,6 +2763,11 @@ func (s *Server) createWorkgroupAddressBook(w http.ResponseWriter, r *http.Reque
 }
 
 func (s *Server) listWorkgroupAddressBookShares(w http.ResponseWriter, r *http.Request) {
+	workgroupID, ok := pathID(r, "id")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid workgroup id")
+		return
+	}
 	bookID, ok := pathID(r, "bookID")
 	if !ok {
 		s.writeError(w, http.StatusBadRequest, "invalid address book id")
@@ -2767,7 +2777,7 @@ func (s *Server) listWorkgroupAddressBookShares(w http.ResponseWriter, r *http.R
 		adminErrors(w, s, err)
 		return
 	}
-	shares, err := s.contacts.WorkgroupBookShares(r.Context(), bookID)
+	shares, err := s.contacts.WorkgroupBookShares(r.Context(), workgroupID, bookID)
 	if err != nil {
 		adminErrors(w, s, err)
 		return
@@ -2776,6 +2786,11 @@ func (s *Server) listWorkgroupAddressBookShares(w http.ResponseWriter, r *http.R
 }
 
 func (s *Server) shareWorkgroupAddressBook(w http.ResponseWriter, r *http.Request) {
+	workgroupID, ok := pathID(r, "id")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid workgroup id")
+		return
+	}
 	bookID, ok := pathID(r, "bookID")
 	if !ok {
 		s.writeError(w, http.StatusBadRequest, "invalid address book id")
@@ -2802,7 +2817,7 @@ func (s *Server) shareWorkgroupAddressBook(w http.ResponseWriter, r *http.Reques
 		s.writeError(w, http.StatusBadRequest, "level must be read or write")
 		return
 	}
-	share, err := s.contacts.ShareWorkgroupBook(r.Context(), bookID, in.SubjectKind, in.SubjectAddress, in.SubjectGroupID, in.Level)
+	share, err := s.contacts.ShareWorkgroupBook(r.Context(), workgroupID, bookID, in.SubjectKind, in.SubjectAddress, in.SubjectGroupID, in.Level)
 	if err != nil {
 		adminErrors(w, s, err)
 		return
@@ -2811,6 +2826,11 @@ func (s *Server) shareWorkgroupAddressBook(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) unshareWorkgroupAddressBook(w http.ResponseWriter, r *http.Request) {
+	workgroupID, ok := pathID(r, "id")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid workgroup id")
+		return
+	}
 	bookID, ok := pathID(r, "bookID")
 	if !ok {
 		s.writeError(w, http.StatusBadRequest, "invalid address book id")
@@ -2825,7 +2845,7 @@ func (s *Server) unshareWorkgroupAddressBook(w http.ResponseWriter, r *http.Requ
 		adminErrors(w, s, err)
 		return
 	}
-	if err := s.contacts.UnshareWorkgroupBook(r.Context(), bookID, shareID); err != nil {
+	if err := s.contacts.UnshareWorkgroupBook(r.Context(), workgroupID, bookID, shareID); err != nil {
 		adminErrors(w, s, err)
 		return
 	}

@@ -549,9 +549,12 @@ func (b *AddressBooks) PutShare(ctx context.Context, q Querier, share AddressBoo
 	return out, nil
 }
 
-// DeleteShare removes a share by id.
-func (b *AddressBooks) DeleteShare(ctx context.Context, q Querier, id int64) error {
-	res, err := q.ExecContext(ctx, `DELETE FROM address_book_shares WHERE id = $1`, id)
+// DeleteShare removes a share from one book by id. The book id is part of the
+// WHERE clause so a share belonging to another book cannot be removed through
+// a path that was only authorised for this one.
+func (b *AddressBooks) DeleteShare(ctx context.Context, q Querier, bookID, id int64) error {
+	res, err := q.ExecContext(ctx,
+		`DELETE FROM address_book_shares WHERE id = $1 AND book_id = $2`, id, bookID)
 	if err != nil {
 		return fmt.Errorf("store: deleting an address book share: %w", err)
 	}

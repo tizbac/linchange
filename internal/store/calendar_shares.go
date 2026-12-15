@@ -225,9 +225,12 @@ func (c *CalendarShares) Put(ctx context.Context, q Querier, share CalendarShare
 	return out, nil
 }
 
-// Delete removes a share by id.
-func (c *CalendarShares) Delete(ctx context.Context, q Querier, id int64) error {
-	res, err := q.ExecContext(ctx, `DELETE FROM calendar_shares WHERE id = $1`, id)
+// Delete removes a share from one calendar by id. The calendar id is part of
+// the WHERE clause so a share id belonging to another calendar cannot be
+// removed through a path that was only authorised for this one.
+func (c *CalendarShares) Delete(ctx context.Context, q Querier, calendarID, id int64) error {
+	res, err := q.ExecContext(ctx,
+		`DELETE FROM calendar_shares WHERE id = $1 AND calendar_id = $2`, id, calendarID)
 	if err != nil {
 		return fmt.Errorf("store: deleting calendar share: %w", err)
 	}

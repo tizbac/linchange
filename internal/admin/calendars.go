@@ -173,7 +173,7 @@ func (s *Service) UnshareWorkgroupCalendar(ctx context.Context, actor policy.Pri
 	if err != nil {
 		return err
 	}
-	if err := store.NewCalendarShares().Delete(ctx, s.db, shareID); err != nil {
+	if err := store.NewCalendarShares().Delete(ctx, s.db, calendarID, shareID); err != nil {
 		return mapStore(err)
 	}
 	return s.record(ctx, s.db, actor, change{
