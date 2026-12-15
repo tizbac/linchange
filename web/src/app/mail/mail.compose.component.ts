@@ -562,7 +562,8 @@ export class MailComposeComponent implements OnInit {
   readonly error = signal('');
   readonly replyLabel = signal('');
 
-  // Signature loaded from the server and shown in the editor.
+  // Signature loaded from the server and shown above the message body as a
+  // preview. It is appended to the HTML body by the server on send, not here.
   readonly signatureHtml = signal('');
   readonly signatureLoading = signal(true);
 

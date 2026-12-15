@@ -200,3 +200,206 @@ test.describe('webmail', () => {
     await expect(page.getByRole('button', { name: 'Trash 1' })).toBeVisible();
   });
 });
+
+
+type RichTextWindow = Window & {
+  tinymce?: {
+    activeEditor?: {
+      initialized: boolean;
+      getContent(): string;
+      setContent(html: string): void;
+      fire(event: string): void;
+    };
+  };
+};
+
+async function waitForEditor(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const w = window as RichTextWindow;
+        return !!w.tinymce?.activeEditor?.initialized;
+      }),
+    )
+    .toBe(true);
+  await expect(page.locator('iframe.tox-edit-area__iframe')).toBeVisible();
+}
+
+async function editorContent(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const w = window as RichTextWindow;
+    return w.tinymce?.activeEditor?.getContent() ?? '';
+  });
+}
+
+async function setEditorContent(page: Page, html: string): Promise<void> {
+  await waitForEditor(page);
+  await page.evaluate((content) => {
+    const editor = (window as RichTextWindow).tinymce!.activeEditor!;
+    editor.setContent(content);
+    editor.fire('change');
+  }, html);
+}
+
+const SIGNATURE_PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+function occurrences(haystack: string, needle: string): number {
+  return haystack.split(needle).length - 1;
+}
+
+test.describe('webmail drafts and signatures', () => {
+  test('saves and reopens a draft with its body intact', async ({ page }) => {
+    const subject = `E2E ${RUN} saved draft`;
+    const body = `Draft body (${RUN}).`;
+
+    await signIn(page);
+    await page.goto('/mail/compose');
+    await page.locator('#mc-to').fill(EXTERNAL);
+    await page.locator('#mc-subject').fill(subject);
+    await fillPlainTextBody(page, body);
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await page.waitForURL(/\/mail$/);
+
+    await folderButton(page, 'Drafts').click();
+    await expect(page.getByText(subject).first()).toBeVisible();
+    await page.getByText(subject).first().click();
+    await expect(page.getByRole('heading', { name: subject })).toBeVisible();
+    await expect(page.locator('app-mail-reader pre')).toContainText(body);
+  });
+
+  test('edit during a pending save survives, failed saves keep edits and clear resets', async ({
+    page,
+  }) => {
+    const marker = `E2E signature ${RUN}`;
+    const first = `<p>${marker} submitted</p>`;
+    const newest = `<p>${marker} newest</p>`;
+
+    await signIn(page);
+    await page.goto('/mail/signature');
+    await waitForEditor(page);
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let requestHeld!: () => void;
+    const held = new Promise<void>((resolve) => {
+      requestHeld = resolve;
+    });
+    let submittedBody = '';
+    const signatureUrl = '**/api/v1/mail/signature';
+    await page.route(signatureUrl, async (route) => {
+      if (route.request().method() === 'PUT') {
+        submittedBody = route.request().postData() ?? '';
+        requestHeld();
+        await gate;
+      }
+      await route.continue();
+    });
+
+    await setEditorContent(page, first);
+    await expect(page.locator('pre')).toContainText(`${marker} submitted`);
+    await page.getByRole('button', { name: 'Save signature' }).click();
+    await held;
+    await expect(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+
+    // The user types newer text while the first save is still in flight.
+    await setEditorContent(page, newest);
+    await expect(page.locator('pre')).toContainText(`${marker} newest`);
+    release();
+
+    await expect(page.getByRole('button', { name: 'Save signature' })).toBeEnabled();
+    expect(submittedBody).toContain(`${marker} submitted`);
+    expect(await editorContent(page)).toContain(`${marker} newest`);
+    await expect(page.getByText('Signature saved.')).toHaveCount(0);
+
+    // A failed save also leaves the newest edit in place.
+    await page.unroute(signatureUrl);
+    await page.route(signatureUrl, async (route) => {
+      if (route.request().method() === 'PUT') {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'simulated signature failure' }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+    await page.getByRole('button', { name: 'Save signature' }).click();
+    await expect(page.getByText('simulated signature failure')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save signature' })).toBeEnabled();
+    expect(await editorContent(page)).toContain(`${marker} newest`);
+    await expect(page.getByText('Signature saved.')).toHaveCount(0);
+
+    await page.unroute(signatureUrl);
+    await page.getByRole('button', { name: 'Save signature' }).click();
+    await expect(page.getByText('Signature saved.')).toBeVisible();
+    await page.reload();
+    await waitForEditor(page);
+    await expect.poll(() => editorContent(page)).toContain(`${marker} newest`);
+
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save signature' })).toBeEnabled();
+    await expect.poll(() => editorContent(page)).not.toContain(marker);
+    await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
+    await page.reload();
+    await waitForEditor(page);
+    await expect.poll(() => editorContent(page)).not.toContain(marker);
+  });
+
+  test('a saved signature image appears once in the editor, composer and sent mail', async ({
+    page,
+  }) => {
+    const marker = `E2E image signature ${RUN}`;
+    const alt = `e2e-signature-image-${RUN}`;
+    const subject = `E2E ${RUN} signed with image`;
+    const signature = `<p>${marker}</p><p><img src="${SIGNATURE_PNG}" alt="${alt}"></p>`;
+
+    await signIn(page);
+    await page.goto('/mail/signature');
+    await waitForEditor(page);
+    await setEditorContent(page, signature);
+    await expect(page.locator('pre')).toContainText(marker);
+    await page.getByRole('button', { name: 'Save signature' }).click();
+    await expect(page.getByText('Signature saved.')).toBeVisible();
+
+    await page.reload();
+    await waitForEditor(page);
+    await expect.poll(() => editorContent(page)).toContain(marker);
+    const savedEditor = await editorContent(page);
+    expect(occurrences(savedEditor, alt)).toBe(1);
+    expect(occurrences(savedEditor, 'data:image/png;base64,')).toBe(1);
+
+    // The composer preview is separate from the body and shows the stored image
+    // once; it is not sent as part of the body.
+    await page.goto('/mail/compose');
+    const preview = page.getByText('Your signature (appended on send)').locator('..');
+    await expect(preview).toContainText(marker);
+    await expect(preview.locator('img')).toHaveCount(1);
+    expect(occurrences(await preview.innerText(), marker)).toBe(1);
+
+    await page.locator('#mc-to').fill(EXTERNAL);
+    await page.locator('#mc-subject').fill(subject);
+    await setEditorContent(page, `<p>Body for the signed message (${RUN}).</p>`);
+    await page.getByRole('button', { name: 'Send' }).click();
+    await page.waitForURL(/\/mail$/);
+
+    await openSent(page);
+    await page.getByText(subject).first().click();
+    await expect(page.getByRole('heading', { name: subject })).toBeVisible();
+    const frame = page.frameLocator('iframe[title="message body"]');
+    await expect(frame.locator('body')).toContainText(marker);
+    await expect(frame.locator('img')).toHaveCount(1);
+    const bodyText = (await frame.locator('body').innerText()) ?? '';
+    expect(occurrences(bodyText, marker)).toBe(1);
+
+    // Leave the account without a signature for the other tests in the file.
+    await page.goto('/mail/signature');
+    await waitForEditor(page);
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save signature' })).toBeEnabled();
+    await expect.poll(() => editorContent(page)).not.toContain(marker);
+  });
+});

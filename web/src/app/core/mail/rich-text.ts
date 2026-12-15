@@ -11,9 +11,11 @@ import { AuthService } from '../auth/auth.service';
 // is not what anybody means to write.
 //
 // Everything a user can do here is a formatting command and none of them change
-// what the message says, so the editor is deliberately small: no tables, no
-// images, no arbitrary HTML pasted in. The HTML it produces is a fixed set of
-// elements, which is also what makes it safe to hand to a recipient's client.
+// what the message says, so the editor is deliberately small: no tables and no
+// arbitrary HTML pasted in. Pasted raster images are supported and kept as
+// editable data: URIs while composing; the server converts them to MIME parts
+// when the message is sent. The HTML it produces is a fixed set of elements,
+// which is also what makes it safe to hand to a recipient's client.
 //
 // The editor writes out through htmlChange rather than a bound model, because
 // the parent needs to know when the body changed, not to re-drive the editor:
@@ -108,6 +110,100 @@ export function htmlHasContent(html: string): boolean {
   return (doc.body.textContent ?? '').trim() !== '';
 }
 
+// The editable-body markup policy mirrors internal/mail/signature.go. The
+// server remains authoritative; these settings keep the editor from producing
+// markup the server would silently strip on save.
+const ALLOWED_STYLE_PROPERTIES = [
+  'color',
+  'background-color',
+  'font-family',
+  'font-size',
+  'font-style',
+  'font-weight',
+  'text-decoration',
+  'text-align',
+  'text-indent',
+  'line-height',
+  'letter-spacing',
+  'vertical-align',
+  'white-space',
+  'direction',
+  'list-style-type',
+  'margin',
+  'margin-top',
+  'margin-right',
+  'margin-bottom',
+  'margin-left',
+  'padding',
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'padding-left',
+  'border',
+  'border-top',
+  'border-right',
+  'border-bottom',
+  'border-left',
+  'border-color',
+  'border-style',
+  'border-width',
+  'border-radius',
+  'width',
+  'height',
+  'max-width',
+  'min-width',
+];
+
+const ALLOWED_LINK_SCHEMES = ['http:', 'https:', 'mailto:'];
+
+// Extensions accepted by the server's raster-only inline-image list.
+const ALLOWED_IMAGE_FILE_TYPES = ['png', 'jpeg', 'jpg', 'gif', 'bmp', 'webp'];
+
+const VALID_ELEMENTS = [
+  '@[style|title]',
+  'p[style|title|align]',
+  'div[style|title|align]',
+  'br',
+  'span[style|title]',
+  'b[style|title]',
+  'strong[style|title]',
+  'i[style|title]',
+  'em[style|title]',
+  'u[style|title]',
+  's[style|title]',
+  'strike[style|title]',
+  'del[style|title]',
+  'ins[style|title]',
+  'sub[style|title]',
+  'sup[style|title]',
+  'mark[style|title]',
+  'small[style|title]',
+  'h1[style|title|align]',
+  'h2[style|title|align]',
+  'h3[style|title|align]',
+  'h4[style|title|align]',
+  'h5[style|title|align]',
+  'h6[style|title|align]',
+  'blockquote[style|title|align]',
+  'pre[style|title]',
+  'code[style|title]',
+  'ul[style|title]',
+  'ol[style|title|start]',
+  'li[style|title]',
+  'hr[style|title]',
+  'figure[style|title]',
+  'figcaption[style|title]',
+  'a[href|title|target|rel|style]',
+  'img[src|alt|title|width|height|style]',
+].join(',');
+
+function approvedLinkHref(value: string): boolean {
+  const flat = value.toLowerCase().replace(/[\u0000-\u0020\u007f]+/g, '');
+  if (!flat) return false;
+  if (flat.startsWith('#')) return true;
+  return ALLOWED_LINK_SCHEMES.some((scheme) => flat.startsWith(scheme));
+}
+
 // Provide TinyMCE script source for self-hosted deployment
 export const provideTinyMCE = () => ({
   provide: TINYMCE_SCRIPT_SRC,
@@ -162,6 +258,7 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
   private dirty = false;
   private lastEmitted = '';
   private initialized = false;
+  private suppressChange = false;
 
   private readonly auth = inject(AuthService);
 
@@ -241,14 +338,27 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
       a { color: #2563eb; text-decoration: underline; }
     `,
       placeholder: this.placeholder(),
+      verify_html: true,
+      valid_elements: VALID_ELEMENTS,
+      valid_styles: ALLOWED_STYLE_PROPERTIES.join(','),
+      allow_script_urls: false,
+      allow_html_data_urls: false,
+      allow_svg_data_urls: false,
       link_assume_external_targets: 'https',
       link_default_protocol: 'https',
+      link_attributes_postprocess: (attrs: Record<string, string | null>) => {
+        if (typeof attrs['href'] === 'string' && attrs['href'] && !approvedLinkHref(attrs['href'])) {
+          attrs['href'] = null;
+        }
+      },
+      // Raster images may be pasted or chosen directly. They stay as data URIs
+      // in the editable HTML and are converted to MIME parts on send.
+      images_file_types: ALLOWED_IMAGE_FILE_TYPES.join(','),
+      paste_data_images: true,
       // Use GPL license for self-hosted deployment
       license_key: 'gpl',
       // Block formats for the 'blocks' toolbar button
       block_formats: 'Paragraph=p; Heading 1=h1; Heading 2=h2; Heading 3=h3; Blockquote=blockquote; Preformatted=pre',
-      // Allow images to be pasted directly (base64, converted by server on send)
-      paste_data_images: true,
     };
   }
 
@@ -270,11 +380,33 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     this.lastEmitted = this.editorInstance.getContent();
   }
 
+  // applySavedHtml writes a value returned by the server into the live editor
+  // without emitting a change for the write itself. The comparison avoids
+  // resetting the caret or selection when the editor already matches, and
+  // lastEmitted keeps the same value from being reported as a user edit.
+  applySavedHtml(value: string): void {
+    const editor = this.editorInstance;
+    if (!editor || !this.initialized) return;
+    if (editor.getContent() === value) {
+      this.lastEmitted = value;
+      return;
+    }
+    this.lastEmitted = value;
+    this.suppressChange = true;
+    try {
+      editor.setContent(value);
+    } finally {
+      this.suppressChange = false;
+    }
+    this.lastEmitted = editor.getContent();
+  }
+
   onChange(event: { editor: TinyMCEEditor }): void {
     if (!this.initialized) return;
 
     const editor = event.editor;
     this.editorInstance = editor;
+    if (this.suppressChange) return;
 
     const content = editor.getContent();
     if (content !== this.lastEmitted) {

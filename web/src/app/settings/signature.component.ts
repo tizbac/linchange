@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { MailApi } from '../core/mail/mail-api';
 import { errorMessage } from '../core/http-error';
@@ -113,6 +113,8 @@ export class SignatureComponent implements OnInit {
   private readonly api = inject(MailApi);
   private readonly router = inject(Router);
 
+  @ViewChild(RichTextEditorComponent) private readonly editor?: RichTextEditorComponent;
+
   protected readonly htmlHasContent = htmlHasContent;
 
   // html is the signature being edited. It is not written to the server on every
@@ -123,6 +125,7 @@ export class SignatureComponent implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly saved = signal(false);
+  private editVersion = 0;
 
   ngOnInit(): void {
     void this.load();
@@ -140,6 +143,7 @@ export class SignatureComponent implements OnInit {
   }
 
   protected onHtml(value: string): void {
+    this.editVersion++;
     this.html.set(value);
     // Any edit means the last save no longer describes what is on screen, so the
     // confirmation is withdrawn rather than left sitting there next to a body
@@ -152,13 +156,25 @@ export class SignatureComponent implements OnInit {
   }
 
   protected async save(): Promise<void> {
+    const submitted = this.html();
+    const version = this.editVersion;
     this.busy.set(true);
     this.error.set('');
     this.saved.set(false);
     try {
-      const res = await this.api.saveSignature(this.html());
-      this.html.set(res.html ?? '');
-      this.saved.set(true);
+      const res = await this.api.saveSignature(submitted);
+      const stored = res.html ?? '';
+      if (this.editVersion === version) {
+        // No newer edit arrived while the request was in flight, so adopt the
+        // server's cleaned value in both the signal and the live editor.
+        this.html.set(stored);
+        this.editor?.applySavedHtml(stored);
+        this.saved.set(true);
+      } else {
+        // The user kept editing; never overwrite newer work with an older
+        // response, and do not claim the current text is saved.
+        this.saved.set(false);
+      }
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -172,7 +188,9 @@ export class SignatureComponent implements OnInit {
     this.saved.set(false);
     try {
       await this.api.clearSignature();
+      this.editVersion++;
       this.html.set('');
+      this.editor?.applySavedHtml('');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
