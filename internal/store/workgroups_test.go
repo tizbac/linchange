@@ -158,3 +158,118 @@ func TestOrganizationPeopleAreEveryoneInTheDomains(t *testing.T) {
 		t.Errorf("ForAddress for an explicit member = %+v, %v", wg, err)
 	}
 }
+
+// The two-customer directory: customer A has a home domain, a second domain and
+// a contractor; customer B has a separate domain. Both of A's domains resolve to
+// A, B resolves separately, and the contractor follows the explicit membership
+// rule — which is what distinguishes directory scope from mailbox access.
+func TestDirectoryMembershipSeparatesCustomersAndContractors(t *testing.T) {
+	db := testMigratedDB(t)
+	ctx := context.Background()
+	domains := store.NewDomains()
+	groups := store.NewWorkgroups()
+
+	for _, name := range []string{"acme.test", "acme2.test", "beta.test", "contractor.test"} {
+		if err := domains.Create(ctx, db, store.CreateDomainRequest{Name: name}); err != nil {
+			t.Fatalf("creating domain %s: %v", name, err)
+		}
+	}
+	a, err := groups.Create(ctx, db, store.CreateWorkgroupRequest{
+		Name: "acme", Domain: "acme.test", DisplayName: "Acme",
+	})
+	if err != nil {
+		t.Fatalf("creating customer A: %v", err)
+	}
+	b, err := groups.Create(ctx, db, store.CreateWorkgroupRequest{
+		Name: "beta", Domain: "beta.test", DisplayName: "Beta",
+	})
+	if err != nil {
+		t.Fatalf("creating customer B: %v", err)
+	}
+	// A's second domain is attached to A, not to B and not loose.
+	if err := domains.Update(ctx, db, "acme2.test", store.UpdateDomainRequest{
+		Status:      store.DomainStatusActive,
+		WorkgroupID: &a.ID,
+	}); err != nil {
+		t.Fatalf("attaching the second domain: %v", err)
+	}
+	// The contractor belongs to A's directory by an explicit row; contractor.test
+	// belongs to no organization. Membership rows reference the users table, so
+	// the addresses exist as accounts first.
+	users := store.NewUsers()
+	for _, address := range []string{"contractor@contractor.test", "ops@acme.test"} {
+		if err := users.Create(ctx, db, store.CreateUserRequest{
+			Address: address, Source: policy.SourceLocal,
+		}); err != nil {
+			t.Fatalf("creating %s: %v", address, err)
+		}
+	}
+	if err := groups.AddMember(ctx, db, a.ID, "contractor@contractor.test", store.WorkgroupRoleMember); err != nil {
+		t.Fatalf("adding the contractor: %v", err)
+	}
+
+	tests := []struct {
+		address    string
+		wantOrg    int64
+		wantDomain string
+		byDomain   bool
+	}{
+		{"home@acme.test", a.ID, "acme.test", true},
+		{"second@acme2.test", a.ID, "acme2.test", true},
+		{"user@beta.test", b.ID, "beta.test", true},
+		{"contractor@contractor.test", a.ID, "contractor.test", false},
+	}
+	for _, tc := range tests {
+		m, err := groups.MembershipForAddress(ctx, db, tc.address)
+		if err != nil {
+			t.Fatalf("MembershipForAddress(%s) = %v", tc.address, err)
+		}
+		if m.Workgroup.ID != tc.wantOrg {
+			t.Errorf("%s resolved to organization %d, want %d", tc.address, m.Workgroup.ID, tc.wantOrg)
+		}
+		if m.Domain != tc.wantDomain {
+			t.Errorf("%s domain = %q, want %q", tc.address, m.Domain, tc.wantDomain)
+		}
+		if m.ByDomain != tc.byDomain {
+			t.Errorf("%s ByDomain = %v, want %v: the directory must record whether membership came from a domain or an invitation",
+				tc.address, m.ByDomain, tc.byDomain)
+		}
+		// ForAddress still answers the same organization; the new method only
+		// adds how it was reached.
+		if wg, err := groups.ForAddress(ctx, db, tc.address); err != nil || wg.ID != tc.wantOrg {
+			t.Errorf("ForAddress(%s) = %+v, %v", tc.address, wg, err)
+		}
+	}
+
+	// An address in no domain and with no membership row belongs to nobody.
+	if _, err := groups.MembershipForAddress(ctx, db, "stranger@nowhere.test"); !store.IsNotFound(err) {
+		t.Errorf("MembershipForAddress for an unaffiliated address = %v, want not found", err)
+	}
+
+	// The administered domains are the tenant scope: an admin member of A covers
+	// both of A's domains and nothing of B's; a plain member of A administers
+	// nothing.
+	if err := groups.AddMember(ctx, db, a.ID, "ops@acme.test", store.WorkgroupRoleAdmin); err != nil {
+		t.Fatalf("adding the A admin: %v", err)
+	}
+	owned, err := groups.AdministeredDomains(ctx, db, "ops@acme.test")
+	if err != nil {
+		t.Fatalf("AdministeredDomains: %v", err)
+	}
+	// Both of A's domains, in whatever order the database sorts them: the scope
+	// is a set, and the order it comes back in is not part of the contract.
+	if len(owned) != 2 {
+		t.Fatalf("AdministeredDomains(ops@acme.test) = %v, want the two acme domains", owned)
+	}
+	seen := map[string]bool{owned[0]: true, owned[1]: true}
+	if !seen["acme.test"] || !seen["acme2.test"] {
+		t.Errorf("AdministeredDomains(ops@acme.test) = %v, want [acme.test acme2.test]", owned)
+	}
+	owned, err = groups.AdministeredDomains(ctx, db, "contractor@contractor.test")
+	if err != nil {
+		t.Fatalf("AdministeredDomains for a plain member: %v", err)
+	}
+	if len(owned) != 0 {
+		t.Errorf("a plain member administers %v, want nothing", owned)
+	}
+}

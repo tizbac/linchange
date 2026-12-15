@@ -213,19 +213,57 @@ func (w *Workgroups) ForDomain(ctx context.Context, q Querier, domain string) (W
 // owns belongs to it; an address outside those domains belongs to it only when
 // somebody added it as a member, which is how a contractor or a second domain
 // joins the organization without moving the account.
+//
+// The organization alone cannot tell those two cases apart, so callers that
+// need the difference read MembershipForAddress instead.
 func (w *Workgroups) ForAddress(ctx context.Context, q Querier, address string) (Workgroup, error) {
+	m, err := w.MembershipForAddress(ctx, q, address)
+	if err != nil {
+		return Workgroup{}, err
+	}
+	return m.Workgroup, nil
+}
+
+// AddressMembership is the directory's answer about one address: the domain the
+// account lives in, the organization it resolves to, and how it resolved.
+//
+// ForAddress collapses this into a single Workgroup, which cannot express the
+// difference a shared deployment cares about. A contractor may belong to a
+// directory without holding a mailbox in its domains, and the organization ID
+// alone does not record that: directory membership and mailbox ownership are
+// not the same fact.
+type AddressMembership struct {
+	// Domain is the account's own domain, lowercased, empty when the address
+	// carries none.
+	Domain string
+	// Workgroup is the organization the address resolves to.
+	Workgroup Workgroup
+	// ByDomain reports whether the organization was resolved from the account's
+	// domain. When false the address belongs through an explicit membership row
+	// — a contractor or a second address somebody added by hand — and directory
+	// membership is not mailbox ownership in that domain.
+	ByDomain bool
+}
+
+// MembershipForAddress resolves an address the way ForAddress does, and reports
+// the account's domain and how the organization was reached alongside it.
+func (w *Workgroups) MembershipForAddress(ctx context.Context, q Querier, address string) (AddressMembership, error) {
 	address = strings.ToLower(strings.TrimSpace(address))
 	_, domain, found := strings.Cut(address, "@")
 	if found {
 		wg, err := w.ForDomain(ctx, q, domain)
 		if err == nil {
-			return wg, nil
+			return AddressMembership{Domain: domain, Workgroup: wg, ByDomain: true}, nil
 		}
 		if !errors.Is(err, ErrNotFound) {
-			return Workgroup{}, err
+			return AddressMembership{}, err
 		}
 	}
-	return w.ForMember(ctx, q, address)
+	wg, err := w.ForMember(ctx, q, address)
+	if err != nil {
+		return AddressMembership{}, err
+	}
+	return AddressMembership{Domain: domain, Workgroup: wg}, nil
 }
 
 // LegacyMailAuthForAddress reports whether the account password may sign in
@@ -526,6 +564,53 @@ func (w *Workgroups) IsAdmin(ctx context.Context, q Querier, workgroupID int64, 
 		return false, fmt.Errorf("store: checking workgroup administration: %w", err)
 	}
 	return exists, nil
+}
+
+// AdministeredDomains returns every domain of every organization the address
+// administers as a member, home domains and attached ones alike.
+//
+// This is the tenant scope for an administrator who is not a domain admin: the
+// membership row with the admin role is the assignment that says which customer
+// the administrator represents, and the domains it establishes are the ones the
+// administrator's scope covers. A domain admin is not in this list by
+// membership — administering the installation is a separate role, and its scope
+// is a deployment decision the caller records, not a row to look up.
+func (w *Workgroups) AdministeredDomains(ctx context.Context, q Querier, address string) ([]string, error) {
+	address = strings.ToLower(strings.TrimSpace(address))
+	if address == "" {
+		return nil, nil
+	}
+	rows, err := q.QueryxContext(ctx, `
+		SELECT DISTINCT name FROM (
+			SELECT w.domain AS name
+			FROM workgroups w
+			JOIN workgroup_members m ON m.workgroup_id = w.id
+			WHERE m.address = $1 AND m.role = $2
+			UNION
+			SELECT d.name
+			FROM domains d
+			JOIN workgroups w ON w.id = d.workgroup_id
+			JOIN workgroup_members m ON m.workgroup_id = w.id
+			WHERE m.address = $1 AND m.role = $2
+		) owned
+		ORDER BY name`, address, WorkgroupRoleAdmin)
+	if err != nil {
+		return nil, fmt.Errorf("store: listing administered domains: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]string, 0, 4)
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("store: scanning administered domain: %w", err)
+		}
+		out = append(out, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterating administered domains: %w", err)
+	}
+	return out, nil
 }
 
 // AddMember adds or re-roles an address. Adding somebody twice updates their

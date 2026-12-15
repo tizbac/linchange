@@ -418,3 +418,149 @@ func TestRetiringASharedMailboxPrincipalKeepsTheMail(t *testing.T) {
 		t.Errorf("got %d grants for a member, want 1: %+v", len(mine), mine)
 	}
 }
+
+// seedSharedPrincipal creates the shared principal a declaration hangs on, so
+// the scope tests below can declare mailboxes without repeating the boilerplate.
+func seedSharedPrincipal(t *testing.T, db *sqlx.DB, address string) {
+	t.Helper()
+	if err := store.NewUsers().Create(context.Background(), db, store.CreateUserRequest{
+		Address: address, Source: policy.SourceShared, DisplayName: address,
+	}); err != nil {
+		t.Fatalf("creating shared principal %s: %v", address, err)
+	}
+}
+
+// The mailbox scope of the two-customer setup: A's open mailbox is opened to
+// A's home domain only. The second domain, the contractor and customer B receive
+// nothing by default, and a revoked grant leaves the member's list.
+func TestSharedMailboxOpenAccessIsScopedToItsOwnDomain(t *testing.T) {
+	db := testMigratedDB(t)
+	ctx := context.Background()
+	domains := store.NewDomains()
+	groups := store.NewWorkgroups()
+
+	for _, name := range []string{"acme.test", "acme2.test", "beta.test", "contractor.test"} {
+		if err := domains.Create(ctx, db, store.CreateDomainRequest{Name: name}); err != nil {
+			t.Fatalf("creating domain %s: %v", name, err)
+		}
+	}
+	a, err := groups.Create(ctx, db, store.CreateWorkgroupRequest{Name: "acme", Domain: "acme.test"})
+	if err != nil {
+		t.Fatalf("creating customer A: %v", err)
+	}
+	if _, err := groups.Create(ctx, db, store.CreateWorkgroupRequest{Name: "beta", Domain: "beta.test"}); err != nil {
+		t.Fatalf("creating customer B: %v", err)
+	}
+	if err := domains.Update(ctx, db, "acme2.test", store.UpdateDomainRequest{
+		Status: store.DomainStatusActive, WorkgroupID: &a.ID,
+	}); err != nil {
+		t.Fatalf("attaching the second domain: %v", err)
+	}
+	// Membership rows reference the users table, so the contractor exists as an
+	// account before the explicit membership row points at it.
+	if err := store.NewUsers().Create(ctx, db, store.CreateUserRequest{
+		Address: "contractor@contractor.test", Source: policy.SourceLocal,
+	}); err != nil {
+		t.Fatalf("creating the contractor: %v", err)
+	}
+	if err := groups.AddMember(ctx, db, a.ID, "contractor@contractor.test", store.WorkgroupRoleMember); err != nil {
+		t.Fatalf("adding the contractor: %v", err)
+	}
+
+	// A's open mailbox lives in A's home domain; a private one stays in the same
+	// domain so the difference below is the open flag and the grant, not the
+	// address.
+	seedSharedPrincipal(t, db, "open@acme.test")
+	seedSharedPrincipal(t, db, "private@acme.test")
+	declareSharedMailbox(t, db, "open@acme.test", "Open to the home domain")
+	if err := store.NewSharedMailboxes().Update(ctx, db, "open@acme.test", store.UpdateSharedMailboxRequest{
+		DisplayName: "Open to the home domain", OpenAccess: true,
+	}); err != nil {
+		t.Fatalf("opening the mailbox: %v", err)
+	}
+	declareSharedMailbox(t, db, "private@acme.test", "Private")
+
+	shared := store.NewSharedMailboxes()
+	grants := store.NewSharedMailboxGrants()
+
+	// The enumeration is scoped to the mailbox's own domain.
+	for _, tc := range []struct {
+		domain string
+		want   int
+	}{
+		{"acme.test", 1},
+		{"acme2.test", 0}, // the second domain does not inherit the open flag
+		{"beta.test", 0},  // another customer's domain
+		{"", 0},
+	} {
+		got, err := shared.OpenAccessFor(ctx, db, tc.domain)
+		if err != nil {
+			t.Fatalf("OpenAccessFor(%q): %v", tc.domain, err)
+		}
+		if len(got) != tc.want {
+			t.Errorf("OpenAccessFor(%q) = %v, want %d mailbox(es)", tc.domain, got, tc.want)
+		}
+	}
+
+	// The access decision carries the same domain rule: only an eligible account
+	// in the mailbox's domain receives domain-wide read permission. The members
+	// are real accounts, because the grant guard below checks the users table.
+	for _, address := range []string{"home@acme.test", "second@acme2.test", "user@beta.test"} {
+		if err := store.NewUsers().Create(ctx, db, store.CreateUserRequest{
+			Address: address, Source: policy.SourceLocal,
+		}); err != nil {
+			t.Fatalf("creating %s: %v", address, err)
+		}
+	}
+	for _, tc := range []struct {
+		member string
+		open   bool
+	}{
+		{"home@acme.test", true},
+		{"second@acme2.test", false},
+		{"contractor@contractor.test", false},
+		{"user@beta.test", false},
+	} {
+		access, err := grants.Access(ctx, db, "open@acme.test", tc.member)
+		if err != nil {
+			t.Fatalf("Access(open, %s): %v", tc.member, err)
+		}
+		if access.Open != tc.open {
+			t.Errorf("Access(open@acme.test, %s).Open = %v, want %v", tc.member, access.Open, tc.open)
+		}
+		if access.Level != "" {
+			t.Errorf("Access(open@acme.test, %s).Level = %q, want empty", tc.member, access.Level)
+		}
+	}
+
+	// Explicit grants are resolved separately by member and mailbox, and a
+	// revocation removes the mailbox from the member's list: the private mailbox
+	// was there only through its grant row.
+	if err := grants.Grant(ctx, db, "private@acme.test", "home@acme.test", policy.GrantRead, nil); err != nil {
+		t.Fatalf("granting: %v", err)
+	}
+	mine, err := grants.ListForMember(ctx, db, "home@acme.test")
+	if err != nil {
+		t.Fatalf("ListForMember: %v", err)
+	}
+	if len(mine) != 1 || mine[0].SharedAddress != "private@acme.test" {
+		t.Fatalf("ListForMember = %+v, want the private grant", mine)
+	}
+	if err := grants.Revoke(ctx, db, "private@acme.test", "home@acme.test"); err != nil {
+		t.Fatalf("revoking: %v", err)
+	}
+	mine, err = grants.ListForMember(ctx, db, "home@acme.test")
+	if err != nil {
+		t.Fatalf("ListForMember after revoke: %v", err)
+	}
+	if len(mine) != 0 {
+		t.Errorf("the revoked mailbox is still on the member's list: %+v", mine)
+	}
+	access, err := grants.Access(ctx, db, "private@acme.test", "home@acme.test")
+	if err != nil {
+		t.Fatalf("Access after revoke: %v", err)
+	}
+	if access.Level != "" || access.Open {
+		t.Errorf("Access after revoke = %+v, want no level and no open access", access)
+	}
+}

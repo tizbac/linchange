@@ -96,19 +96,20 @@ func (s *SharedMailboxes) Get(ctx context.Context, q Querier, address string) (S
 	return row, nil
 }
 
-// OpenAccessFor returns the declared shared mailboxes whose open-access flag
-// covers the given domain.
+// OpenAccessFor returns the declared shared mailboxes that are open to the
+// given domain.
 //
 // Open access means anyone with a mailbox in the domain may read the shared
 // mailbox without a grant, so the enumeration is scoped to that domain rather
 // than returning every open mailbox in the installation: a mailbox opened to
-// one domain is not opened to another.
+// one domain is not opened to another. The domain compared is the shared
+// mailbox's own — an organization's second domain does not inherit the open
+// access of a mailbox in its first domain, and a mailbox opened to one customer
+// is not opened to the next.
 func (s *SharedMailboxes) OpenAccessFor(ctx context.Context, q Querier, domain string) ([]SharedMailbox, error) {
 	rows, err := q.QueryxContext(ctx, sharedSelect+`
 		WHERE open_access
-		  AND EXISTS (SELECT 1 FROM users u
-		              WHERE u.address = shared_mailboxes.address
-                AND lower(u.address_local) = lower($1))
+		  AND lower(split_part(address, '@', 2)) = lower($1)
 		ORDER BY address`, domain)
 	if err != nil {
 		return nil, fmt.Errorf("store: listing open-access shared mailboxes: %w", err)
@@ -298,12 +299,21 @@ func scanGrants(rows *sqlx.Rows) ([]SharedMailboxGrant, error) {
 
 // Access is the authorization lookup every mail protocol uses: it returns the
 // level a member holds on a shared mailbox, together with whether the mailbox
-// is open to the whole domain. A missing grant is not an error; it is an empty
-// level, and the policy package decides what that allows.
+// is open to the member's domain. A missing grant is not an error; it is an
+// empty level, and the policy package decides what that allows.
+//
+// Open access is a domain rule, not a global one: it reports true only when the
+// member's address sits in the shared mailbox's own domain, so a mailbox opened
+// to one domain is not opened to another — two domains can share a directory
+// without sharing their mailboxes. Explicit grants are resolved separately by
+// member and mailbox, and a revoked grant is simply absent: the row is gone,
+// and neither the open flag nor a cached listing brings it back.
 func (g *SharedMailboxGrants) Access(ctx context.Context, q Querier, shared, member string) (policy.SharedAccess, error) {
 	var open bool
 	if err := q.GetContext(ctx, &open,
-		`SELECT open_access FROM shared_mailboxes WHERE address = $1`, shared); err != nil {
+		`SELECT open_access
+		   AND lower(split_part(address, '@', 2)) = lower(split_part($2, '@', 2))
+		  FROM shared_mailboxes WHERE address = $1`, shared, member); err != nil {
 		if IsNotFound(err) {
 			return policy.SharedAccess{}, ErrNotFound
 		}

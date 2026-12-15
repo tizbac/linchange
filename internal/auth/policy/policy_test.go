@@ -316,6 +316,67 @@ func TestOpenSharedMailboxIsReadOnly(t *testing.T) {
 	}
 }
 
+// The role matrix the review publishes: every access shape and the three
+// actions it allows. It is written out cell by cell because the combined cases
+// — open access plus an explicit role — are where a second implementation of
+// the rule would drift.
+func TestSharedMailboxRoleMatrix(t *testing.T) {
+	open := policy.SharedAccess{Open: true}
+	tests := []struct {
+		name   string
+		access policy.SharedAccess
+		perms  policy.SharedPermissions
+	}{
+		{"private mailbox, no grant", policy.SharedAccess{}, policy.SharedPermissions{}},
+		{"open to the same domain only", open, policy.SharedPermissions{CanRead: true}},
+		{"read grant", policy.SharedAccess{Level: policy.GrantRead}, policy.SharedPermissions{CanRead: true}},
+		{"contribute grant", policy.SharedAccess{Level: policy.GrantContribute}, policy.SharedPermissions{CanRead: true}},
+		{"editor grant", policy.SharedAccess{Level: policy.GrantEditor},
+			policy.SharedPermissions{CanRead: true, CanManageFolders: true}},
+		{"owner grant", policy.SharedAccess{Level: policy.GrantOwner},
+			policy.SharedPermissions{CanRead: true, CanManageFolders: true, CanSendAs: true}},
+		// Open access is a floor, not a mask: an explicit grant on top of it is
+		// judged by the grant, so open plus owner still sends as the mailbox.
+		{"open plus read grant", policy.SharedAccess{Open: true, Level: policy.GrantRead},
+			policy.SharedPermissions{CanRead: true}},
+		{"open plus owner grant", policy.SharedAccess{Open: true, Level: policy.GrantOwner},
+			policy.SharedPermissions{CanRead: true, CanManageFolders: true, CanSendAs: true}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := policy.SharedPermissionsFor(tc.access)
+			if got != tc.perms {
+				t.Errorf("SharedPermissionsFor(%+v) = %+v, want %+v", tc.access, got, tc.perms)
+			}
+			// The same decisions the listing reports are the decisions the
+			// server enforces: each allowed action passes and each refused one
+			// is denied with the stable code.
+			for action, want := range map[policy.Action]bool{
+				policy.ActionReadMailbox:   tc.perms.CanRead,
+				policy.ActionManageMailbox: tc.perms.CanManageFolders,
+				policy.ActionSendMail:      tc.perms.CanSendAs,
+			} {
+				err := policy.CanSharedMailbox(action, tc.access)
+				if want && err != nil {
+					t.Errorf("%s was denied: %v", action, err)
+				}
+				if !want && !policy.IsDenied(err, policy.CodeNoGrant) {
+					t.Errorf("%s was allowed or failed differently: %v", action, err)
+				}
+			}
+		})
+	}
+}
+
+// An unknown action is denied rather than defaulting to allowed, so a new
+// action has to be decided before it can be performed.
+func TestCanSharedMailboxDeniesUnknownActions(t *testing.T) {
+	err := policy.CanSharedMailbox(policy.Action("folder_delete_everything"), policy.SharedAccess{Level: policy.GrantOwner})
+	if !policy.IsDenied(err, policy.CodeUnknownPrincipal) {
+		t.Errorf("an unknown action = %v, want an unknown-principal denial", err)
+	}
+}
+
 func TestCanSharedMailbox(t *testing.T) {
 	read := policy.SharedAccess{Level: policy.GrantRead}
 	editor := policy.SharedAccess{Level: policy.GrantEditor}

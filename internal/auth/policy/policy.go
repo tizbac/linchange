@@ -364,13 +364,18 @@ func (l GrantLevel) Valid() bool {
 }
 
 // AtLeast reports whether the access satisfies want.
+//
+// An explicit grant is compared by level first. Open access is a floor, not a
+// ceiling and not a mask: it lets anyone in the mailbox's domain read without a
+// grant, but it never grants a write, and a member who also holds an explicit
+// grant is judged by that grant. So open access plus an owner grant still sends
+// as the mailbox, while open access alone stays read-only and cannot be used to
+// sidestep the grant list.
 func (s SharedAccess) AtLeast(want GrantLevel) bool {
-	if s.Open {
-		// An open shared mailbox is readable by anyone in the domain, but
-		// never writable, so it cannot be used to sidestep the grant list.
-		return want == GrantRead
+	if rank[s.Level] >= rank[want] {
+		return true
 	}
-	return rank[s.Level] >= rank[want]
+	return s.Open && want == GrantRead
 }
 
 // CanSharedMailbox reports whether the member may perform a on the shared
@@ -379,6 +384,11 @@ func (s SharedAccess) AtLeast(want GrantLevel) bool {
 // A grant of read cannot create folders; only editor and above can. A shared
 // mailbox member who could manage folders could effectively escalate, since
 // folder visibility is how a shared mailbox is often administered.
+//
+// The three actions are the whole policy: reading the mailbox, managing its
+// folders and sending as it. Unknown actions are denied here rather than
+// defaulting to allowed, so a new action has to be decided before it can be
+// performed.
 func CanSharedMailbox(a Action, access SharedAccess) error {
 	switch a {
 	case ActionReadMailbox:
@@ -402,6 +412,29 @@ func CanSharedMailbox(a Action, access SharedAccess) error {
 		}
 	}
 	return nil
+}
+
+// SharedPermissions is what a member may do with a shared mailbox, expressed as
+// the three actions the policy answers. It is what an API listing reports so a
+// client can render controls the server would actually accept.
+type SharedPermissions struct {
+	CanRead          bool `json:"can_read"`
+	CanManageFolders bool `json:"can_manage_folders"`
+	CanSendAs        bool `json:"can_send_as"`
+}
+
+// SharedPermissionsFor reports the three shared-mailbox actions for an access.
+//
+// It calls CanSharedMailbox rather than re-deriving the levels, so the listing
+// an API returns and the check a server performs at execution time are the same
+// decision and cannot drift apart as grant levels change. It only ever asks the
+// three actions it knows; anything else stays denied inside CanSharedMailbox.
+func SharedPermissionsFor(access SharedAccess) SharedPermissions {
+	return SharedPermissions{
+		CanRead:          CanSharedMailbox(ActionReadMailbox, access) == nil,
+		CanManageFolders: CanSharedMailbox(ActionManageMailbox, access) == nil,
+		CanSendAs:        CanSharedMailbox(ActionSendMail, access) == nil,
+	}
 }
 
 // Impersonation decides whether a domain admin may act as another user.
