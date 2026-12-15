@@ -3,6 +3,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -33,29 +34,53 @@ func (s *Server) mountOrganization(r chi.Router) {
 	})
 }
 
+// orgLookup is the outcome of resolving the caller's organization.
+//
+// The three outcomes are kept apart because they mean different things to a
+// caller: a known organization has a directory to list, no organization is the
+// documented case where the caller's own domain is the group, and a failed
+// lookup leaves the organization unknown — which must not be silently reported
+// as "none".
+type orgLookup int
+
+const (
+	orgFound  orgLookup = iota // the address resolves to an organization
+	orgNone                    // the address's domain belongs to no organization
+	orgFailed                  // the lookup itself failed
+)
+
 // organizationFor resolves the organization a principal belongs to.
 //
 // Membership is by domain, not by a membership row: whoever has an address in
 // one of the domains an organization owns is part of it. The second lookup
 // covers the impersonating admin, whose session principal is the address they
-// are acting as.
-func (s *Server) organizationFor(ctx context.Context, address string) (store.Workgroup, bool) {
-	wg, err := s.workgroups.ForAddress(ctx, s.db, address)
+// are acting as, and the contractor whose address sits outside every domain but
+// was added by hand.
+func (s *Server) organizationFor(ctx context.Context, address string) (store.Workgroup, orgLookup) {
+	m, err := s.workgroups.MembershipForAddress(ctx, s.db, address)
 	if err != nil {
-		return store.Workgroup{}, false
+		if errors.Is(err, store.ErrNotFound) {
+			return store.Workgroup{}, orgNone
+		}
+		s.log.Error("resolving the caller's organization", "error", err, "address", address)
+		return store.Workgroup{}, orgFailed
 	}
-	return wg, true
+	return m.Workgroup, orgFound
 }
 
 // handleMyOrganization returns the caller's organization, or an empty object
-// when their domain belongs to none.
+// when their domain belongs to none. A lookup that failed is not "none": it is
+// an error the client can retry.
 func (s *Server) handleMyOrganization(w http.ResponseWriter, r *http.Request) {
-	wg, found := s.organizationFor(r.Context(), Principal(r.Context()).Address)
-	if !found {
+	wg, outcome := s.organizationFor(r.Context(), Principal(r.Context()).Address)
+	switch outcome {
+	case orgFailed:
+		s.writeError(w, http.StatusInternalServerError, "could not load your organization")
+	case orgNone:
 		s.writeJSON(w, http.StatusOK, map[string]any{"organization": nil})
-		return
+	default:
+		s.writeJSON(w, http.StatusOK, map[string]any{"organization": viewWorkgroup(wg)})
 	}
-	s.writeJSON(w, http.StatusOK, map[string]any{"organization": viewWorkgroup(wg)})
 }
 
 // handleOrganizationPeople lists every enabled mailbox in the domains the
@@ -63,7 +88,9 @@ func (s *Server) handleMyOrganization(w http.ResponseWriter, r *http.Request) {
 //
 // When the caller's domain belongs to no organization, the domain is the group:
 // the list is then everyone on that domain, which is still the set of people one
-// would expect to be able to write to.
+// would expect to be able to write to. That fallback is for the no-organization
+// case only; a failed lookup leaves the directory unknown and is reported as an
+// error rather than quietly answered with a single domain.
 func (s *Server) handleOrganizationPeople(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	address := strings.ToLower(Principal(ctx).Address)
@@ -73,21 +100,17 @@ func (s *Server) handleOrganizationPeople(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	domains := []string{domain}
-	orgID := int64(0)
-	if wg, ok := s.organizationFor(ctx, address); ok {
-		orgID = wg.ID
-		if owned, err := s.workgroups.Domains(ctx, s.db, wg.ID); err == nil && len(owned) > 0 {
-			domains = owned
-		}
-	}
-
+	wg, outcome := s.organizationFor(ctx, address)
 	var people []store.Contact
 	var err error
-	if orgID != 0 {
-		people, err = s.workgroups.People(ctx, s.db, orgID)
-	} else {
-		people, err = s.workgroups.PeopleInDomains(ctx, s.db, domains)
+	switch outcome {
+	case orgFailed:
+		s.writeError(w, http.StatusInternalServerError, "could not load contacts")
+		return
+	case orgFound:
+		people, err = s.workgroups.People(ctx, s.db, wg.ID)
+	default:
+		people, err = s.workgroups.PeopleInDomains(ctx, s.db, []string{domain})
 	}
 	if err != nil {
 		s.log.Error("listing organization contacts", "error", err, "address", address)
@@ -108,11 +131,15 @@ func (s *Server) handleOrganizationPeople(w http.ResponseWriter, r *http.Request
 // mean; the server expands it when the invitation goes out, so the addresses
 // are neither something the client has to carry nor something it can get subtly
 // wrong. Somebody whose domain belongs to no organization gets an empty list,
-// which is also the truth.
+// which is also the truth; a failed lookup is an error, not an empty list.
 func (s *Server) handleOrganizationGroups(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	wg, found := s.organizationFor(ctx, Principal(ctx).Address)
-	if !found {
+	wg, outcome := s.organizationFor(ctx, Principal(ctx).Address)
+	switch outcome {
+	case orgFailed:
+		s.writeError(w, http.StatusInternalServerError, "could not load groups")
+		return
+	case orgNone:
 		s.writeJSON(w, http.StatusOK, map[string]any{"groups": []workgroupGroupView{}})
 		return
 	}

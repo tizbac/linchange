@@ -190,7 +190,7 @@ func (s *Server) handleListCalendars(w http.ResponseWriter, r *http.Request) {
 	// see cannot be booked, so it is listed for everyone in the organization;
 	// whether a booking is accepted is decided when the event is written, not
 	// here.
-	if wg, ok := s.organizationFor(ctx, who.Address); ok {
+	if wg, outcome := s.organizationFor(ctx, who.Address); outcome == orgFound {
 		if group, err := store.NewCalendars().ByWorkgroup(ctx, s.db, wg.ID); err == nil {
 			add(group)
 		}
@@ -774,7 +774,7 @@ func (s *Server) handleShareCalendar(w http.ResponseWriter, r *http.Request) {
 		// that does not confirm the group exists. The check comes before the
 		// one below because it is about a group the caller has no way to name
 		// at all, and that is the whole of what is true about it here.
-		if wg, ok := s.organizationFor(r.Context(), Principal(r.Context()).Address); !ok || wg.ID != group.WorkgroupID {
+		if wg, outcome := s.organizationFor(r.Context(), Principal(r.Context()).Address); outcome != orgFound || wg.ID != group.WorkgroupID {
 			s.writeError(w, http.StatusNotFound, "no such thing")
 			return
 		}

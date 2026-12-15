@@ -273,13 +273,18 @@ func mailOwner(r *http.Request) string {
 //
 // Without it every mail request acts on the caller's own mailbox. With it the
 // request acts on a shared mailbox, and the caller's grant decides whether that
-// is allowed at all: reading needs read access, anything that changes mail needs
-// editor, since a member who could move or delete messages in somebody else's
-// mailbox is effectively administering it.
+// is allowed at all. The decision is the shared-mailbox policy itself, asked as
+// the action the request performs: reading needs read access, changing mail in
+// the mailbox needs editor since a member who could move or delete messages in
+// somebody else's mailbox is effectively administering it, and sending as the
+// mailbox is the owner action it is, because the From header is the identity a
+// third party sees.
 //
 // Doing this once, in middleware, is what keeps a new route from forgetting the
 // check. Handlers below pass mailOwner(r) straight to services that are scoped
-// by owner, and they are correct only because this ran first.
+// by owner, and they are correct only because this ran first. The access is
+// re-evaluated on every request, so a grant withdrawn after the shared listing
+// was fetched is enforced on the next action, not on the next page load.
 func (s *Server) sharedMailbox(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		caller := Principal(r.Context()).Address
@@ -289,21 +294,8 @@ func (s *Server) sharedMailbox(next http.Handler) http.Handler {
 			return
 		}
 
-		// Reading a shared mailbox needs a read grant. Changing mail in it needs
-		// editor, since a member who can move or delete messages in somebody
-		// else's mailbox is effectively administering it. Sending from it is the
-		// exception: that is what a team address is for, so contribute is enough.
-		want := policy.GrantRead
-		switch {
-		case r.Method == http.MethodGet:
-		case strings.HasPrefix(r.URL.Path, "/api/v1/mail/compose/") ||
-			strings.HasPrefix(r.URL.Path, "/api/v1/mail/images/"):
-			want = policy.GrantContribute
-		default:
-			want = policy.GrantEditor
-		}
 		access, err := s.grants.Access(r.Context(), s.db, requested, caller)
-		if err != nil || !access.AtLeast(want) {
+		if err != nil || !sharedMailboxActionAllowed(r, access) {
 			s.writeError(w, http.StatusForbidden, "you do not have access to that mailbox")
 			return
 		}
@@ -311,6 +303,31 @@ func (s *Server) sharedMailbox(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), mailOwnerKey, requested)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// sharedMailboxActionAllowed reports whether the access covers the action the
+// request performs. The decision is the shared-mailbox policy itself — the same
+// one the /mail/shared listing reports through SharedPermissionsFor — asked as
+// the action the route carries out, so the listing and the enforcement cannot
+// drift apart.
+func sharedMailboxActionAllowed(r *http.Request, access policy.SharedAccess) bool {
+	var action policy.Action
+	switch {
+	case r.Method == http.MethodGet:
+		action = policy.ActionReadMailbox
+	case strings.HasPrefix(r.URL.Path, "/api/v1/mail/compose/send"):
+		// Sending from the mailbox puts its address in the From header a third
+		// party sees, which is the owner action.
+		action = policy.ActionSendMail
+	case strings.HasPrefix(r.URL.Path, "/api/v1/mail/compose/") ||
+		strings.HasPrefix(r.URL.Path, "/api/v1/mail/images/"):
+		// Drafts and staged images contribute a message to the mailbox: the
+		// operation the policy table leaves out, kept at the level it had.
+		return access.AtLeast(policy.GrantContribute)
+	default:
+		action = policy.ActionManageMailbox
+	}
+	return policy.CanSharedMailbox(action, access) == nil
 }
 
 // readOwner resolves the mailbox a read request acts on.
@@ -1048,8 +1065,13 @@ func (s *Server) handleOwnAliases(w http.ResponseWriter, r *http.Request) {
 // handleAccessibleShared lists the shared mailboxes the caller may see.
 //
 // It is a read-only listing for the folder picker: which team mailboxes exist
-// and whether this member may write to them. Granting and revoking are
-// administrative and live under /admin, so this endpoint cannot change access.
+// and what this member may do with each one. The capabilities are the policy's
+// own decisions — the same CanSharedMailbox answers the server enforces at
+// execution time — so a client renders controls the server would accept. They
+// describe one point in time: a later action is re-evaluated when the server
+// performs it, and a grant withdrawn in between is enforced on the next request
+// rather than remembered here. Granting and revoking are administrative and
+// live under /admin, so this endpoint cannot change access.
 func (s *Server) handleAccessibleShared(w http.ResponseWriter, r *http.Request) {
 	owner := mailOwner(r)
 
@@ -1060,11 +1082,34 @@ func (s *Server) handleAccessibleShared(w http.ResponseWriter, r *http.Request) 
 	}
 
 	type shared struct {
-		Address  string `json:"address"`
-		Name     string `json:"display_name"`
-		Level    string `json:"level"`
-		Writable bool   `json:"writable"`
+		Address          string `json:"address"`
+		Name             string `json:"display_name"`
+		Level            string `json:"level"`
+		Writable         bool   `json:"writable"`
+		CanRead          bool   `json:"can_read"`
+		CanManageFolders bool   `json:"can_manage_folders"`
+		CanSendAs        bool   `json:"can_send_as"`
 	}
+	// entry is one listed mailbox with the policy's decisions attached.
+	entry := func(box store.SharedMailbox, access policy.SharedAccess) shared {
+		perms := policy.SharedPermissionsFor(access)
+		level := access.Level
+		if level == "" && access.Open {
+			// Domain-wide read is a role the listing names even though no grant
+			// row carries it.
+			level = policy.GrantRead
+		}
+		return shared{
+			Address:          box.Address,
+			Name:             box.DisplayName,
+			Level:            string(level),
+			Writable:         access.AtLeast(policy.GrantContribute),
+			CanRead:          perms.CanRead,
+			CanManageFolders: perms.CanManageFolders,
+			CanSendAs:        perms.CanSendAs,
+		}
+	}
+
 	out := make([]shared, 0, len(grants))
 	seen := make(map[string]bool, len(grants))
 	for _, g := range grants {
@@ -1085,33 +1130,29 @@ func (s *Server) handleAccessibleShared(w http.ResponseWriter, r *http.Request) 
 		if err != nil {
 			continue
 		}
-		out = append(out, shared{
-			Address:  box.Address,
-			Name:     box.DisplayName,
-			Level:    string(access.Level),
-			Writable: access.AtLeast(policy.GrantContribute),
-		})
+		out = append(out, entry(box, access))
 	}
 	// An open mailbox has no grant row, so nothing above would ever name it even
-	// though reading it is allowed. It is listed here for the same reason the
-	// policy allows reading it: a mailbox open to everybody that never appears in
-	// anybody's picker is not open in any way a member can use. It is never
-	// writable without a grant, which is what stops "open" from being a way
+	// though reading it is allowed. The enumeration is scoped to the caller's own
+	// domain, because a mailbox opened to one domain is not opened to another:
+	// two domains can share a directory without sharing their mailboxes. It is
+	// never writable without a grant, which is what stops "open" from being a way
 	// around the grant list.
-	if boxes, err := s.shared.List(r.Context(), s.db); err != nil {
-		s.log.Warn("could not list shared mailboxes", "error", err)
-	} else {
-		for _, box := range boxes {
-			if !box.OpenAccess || seen[box.Address] {
-				continue
+	if _, domain, found := strings.Cut(owner, "@"); found && domain != "" {
+		if boxes, err := s.shared.OpenAccessFor(r.Context(), s.db, domain); err != nil {
+			s.log.Warn("could not list open shared mailboxes", "error", err)
+		} else {
+			for _, box := range boxes {
+				if seen[box.Address] {
+					continue
+				}
+				seen[box.Address] = true
+				access, err := s.grants.Access(r.Context(), s.db, box.Address, owner)
+				if err != nil {
+					continue
+				}
+				out = append(out, entry(box, access))
 			}
-			seen[box.Address] = true
-			out = append(out, shared{
-				Address:  box.Address,
-				Name:     box.DisplayName,
-				Level:    string(policy.GrantRead),
-				Writable: false,
-			})
 		}
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{"shared": out})

@@ -348,7 +348,7 @@ func (s *Server) handleShareAddressBook(w http.ResponseWriter, r *http.Request) 
 			s.writeError(w, mapErrorCode(err), err.Error())
 			return
 		}
-		if wg, ok := s.organizationFor(r.Context(), Principal(r.Context()).Address); !ok || wg.ID != group.WorkgroupID {
+		if wg, outcome := s.organizationFor(r.Context(), Principal(r.Context()).Address); outcome != orgFound || wg.ID != group.WorkgroupID {
 			s.writeError(w, http.StatusNotFound, "no such thing")
 			return
 		}

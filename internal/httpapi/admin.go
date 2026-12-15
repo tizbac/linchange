@@ -622,7 +622,7 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 	// best effort and never fails the creation: the user exists, and a
 	// directory that could not be written is a card the administrator can add
 	// again, not a reason to refuse an account that was created.
-	if wg, ok := s.organizationFor(r.Context(), user.Address); ok {
+	if wg, outcome := s.organizationFor(r.Context(), user.Address); outcome == orgFound {
 		if err := s.contacts.UpsertOrganizationPerson(r.Context(),
 			Principal(r.Context()).Address, wg.ID, user.Address, in.DisplayName, in.Phone); err != nil {
 			s.log.Warn("could not add the new user to the organization directory",

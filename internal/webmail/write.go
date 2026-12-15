@@ -828,13 +828,16 @@ func messageIDOf(raw []byte) string {
 
 // sendsAs reports whether an owner may send as from.
 //
-// The only case is a shared mailbox the owner may contribute to: a team address
-// is not the sender's own, and refusing that would make shared mailboxes
-// unusable for the reason they exist.
+// The only case is a shared mailbox the owner holds an owner grant on: sending
+// as a team address puts it in the From header a third party sees, which is the
+// owner action the shared-mailbox policy reserves for exactly that. The same
+// decision the /mail/shared listing reports is the decision made here, so a
+// client that hid the sender because the grant changed is enforced the same way
+// when the message is submitted.
 func (s *Service) sendsAs(ctx context.Context, owner, from string) bool {
 	access, err := s.grants.Access(ctx, s.db, from, owner)
 	if err != nil {
 		return false
 	}
-	return access.AtLeast(policy.GrantContribute)
+	return policy.CanSharedMailbox(policy.ActionSendMail, access) == nil
 }
