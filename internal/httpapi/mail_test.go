@@ -1,9 +1,11 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 
 	"github.com/linchange/linchange/internal/httpapi"
 	"github.com/linchange/linchange/internal/imapd"
+	"github.com/linchange/linchange/internal/mail"
 )
 
 // mailUser provisions a local user with a password and returns an authorization
@@ -362,5 +365,176 @@ func TestSendingStillNeedsARecipientAndABody(t *testing.T) {
 	}, headers)
 	if code != http.StatusBadRequest {
 		t.Errorf("sending with no body = %d %v, want 400", code, body)
+	}
+}
+
+// downloadMessagePart fetches a binary response from the mail API with the
+// caller's authorization header, for checks that the bytes really survived.
+func downloadMessagePart(t *testing.T, srv *httpapi.Server, headers map[string]string, path string) []byte {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET %s = %d, want 200", path, rec.Code)
+	}
+	return rec.Body.Bytes()
+}
+
+// A draft can be saved while incomplete, replaced with the full message,
+// reopened with its cleaned HTML/plain text/attachment intact, and then sent.
+// Sending the reopened content uses the same HTML policy as sending the
+// original request directly.
+func TestDraftReplacementReopenAndSendShareTheEditablePolicy(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	headers := mailUser(t, srv, db, "alice@example.com")
+
+	code, body := do(t, srv, http.MethodPost, "/api/v1/mail/compose/draft", map[string]any{
+		"subject": "partial",
+	}, headers)
+	if code != http.StatusCreated {
+		t.Fatalf("saving partial draft = %d %v, want 201", code, body)
+	}
+	partialID := num(body, "message_id")
+
+	plainText := "plain body\nsecond line"
+	rawHTML := `<p style="color:#b00" onclick="steal()">Hello <b>bold</b></p>` +
+		`<script>alert(1)</script><a href="javascript:alert(1)">bad link</a>` +
+		`<img src="` + logoDataURI() + `" alt="logo">`
+	attachment := map[string]any{
+		"filename":  "note.txt",
+		"mime_type": "text/plain",
+		"content":   "data:text/plain;base64,aGVsbG8=", // "hello"
+	}
+	payload := map[string]any{
+		"draft_id":    partialID,
+		"to":          []map[string]any{{"address": "bob@example.com"}},
+		"subject":     "replaced draft",
+		"text_body":   plainText,
+		"html_body":   rawHTML,
+		"attachments": []map[string]any{attachment},
+	}
+	code, body = do(t, srv, http.MethodPost, "/api/v1/mail/compose/draft", payload, headers)
+	if code != http.StatusCreated {
+		t.Fatalf("replacing draft = %d %v, want 201", code, body)
+	}
+	draftID := num(body, "message_id")
+	if draftID == partialID || draftID == 0 {
+		t.Fatalf("replacement draft id = %d, want a new non-zero id (old %d)", draftID, partialID)
+	}
+
+	var draftCount int
+	if err := db.GetContext(context.Background(), &draftCount, `
+		SELECT count(*) FROM messages
+		WHERE mailbox_id = (
+			SELECT id FROM mailboxes WHERE owner = 'alice@example.com' AND name = 'Drafts')`); err != nil {
+		t.Fatalf("counting drafts: %v", err)
+	}
+	if draftCount != 1 {
+		t.Errorf("Drafts holds %d messages after replacing, want 1", draftCount)
+	}
+
+	code, detail := do(t, srv, http.MethodGet,
+		fmt.Sprintf("/api/v1/mail/messages/%d", draftID), nil, headers)
+	if code != http.StatusOK {
+		t.Fatalf("reopening draft = %d %v, want 200", code, detail)
+	}
+
+	cleaned, err := mail.CleanEditableHTML(rawHTML)
+	if err != nil {
+		t.Fatalf("CleanEditableHTML: %v", err)
+	}
+	draftHTML := str(detail, "html_body")
+	if draftHTML != cleaned {
+		t.Errorf("draft HTML differs from the editable policy:\ngot:  %q\nwant: %q", draftHTML, cleaned)
+	}
+	lowerDraft := strings.ToLower(draftHTML)
+	for _, gone := range []string{"onclick", "<script", "javascript:"} {
+		if strings.Contains(lowerDraft, gone) {
+			t.Errorf("draft HTML still carries %q: %q", gone, draftHTML)
+		}
+	}
+	if !strings.Contains(draftHTML, `style="color:#b00"`) ||
+		!strings.Contains(draftHTML, "<b>bold</b>") ||
+		!strings.Contains(draftHTML, logoDataURI()) {
+		t.Errorf("draft HTML lost supported formatting/image: %q", draftHTML)
+	}
+	if got := str(detail, "text_body"); strings.ReplaceAll(got, "\r\n", "\n") != plainText {
+		t.Errorf("reopened draft text = %q, want %q", got, plainText)
+	}
+	attachments, _ := detail["attachments"].([]any)
+	if len(attachments) != 1 {
+		t.Fatalf("reopened draft has %d attachments, want 1: %v", len(attachments), detail["attachments"])
+	}
+	att, _ := attachments[0].(map[string]any)
+	if str(att, "filename") != "note.txt" || str(att, "mime_type") != "text/plain" || num(att, "size") != 5 {
+		t.Errorf("reopened draft attachment = %v, want note.txt text/plain size 5", att)
+	}
+	content := downloadMessagePart(t, srv, headers,
+		fmt.Sprintf("/api/v1/mail/messages/%d/attachments/0", draftID))
+	if !bytes.Equal(content, []byte("hello")) {
+		t.Errorf("reopened draft attachment bytes = %q, want hello", content)
+	}
+
+	// Send once directly from the raw request and once from what the reopened
+	// draft returned. Both copies must be filed in Sent with the same HTML.
+	direct := map[string]any{
+		"to":          payload["to"],
+		"subject":     "sent directly",
+		"text_body":   plainText,
+		"html_body":   rawHTML,
+		"attachments": payload["attachments"],
+	}
+	code, body = do(t, srv, http.MethodPost, "/api/v1/mail/compose/send", direct, headers)
+	if code != http.StatusAccepted {
+		t.Fatalf("direct send = %d %v, want 202", code, body)
+	}
+
+	reopened := map[string]any{
+		"to":          payload["to"],
+		"subject":     "sent from draft",
+		"text_body":   str(detail, "text_body"),
+		"html_body":   draftHTML,
+		"attachments": payload["attachments"],
+	}
+	code, body = do(t, srv, http.MethodPost, "/api/v1/mail/compose/send", reopened, headers)
+	if code != http.StatusAccepted {
+		t.Fatalf("sending reopened draft = %d %v, want 202", code, body)
+	}
+
+	var sentIDs []int64
+	if err := db.SelectContext(context.Background(), &sentIDs, `
+		SELECT m.id FROM messages m
+		JOIN mailboxes b ON b.id = m.mailbox_id
+		WHERE b.owner = 'alice@example.com' AND b.name = 'Sent'
+		ORDER BY m.id`); err != nil {
+		t.Fatalf("reading sent message ids: %v", err)
+	}
+	if len(sentIDs) != 2 {
+		t.Fatalf("Sent folder holds %d messages, want 2", len(sentIDs))
+	}
+	var sentHTML []string
+	for _, id := range sentIDs {
+		code, sent := do(t, srv, http.MethodGet,
+			fmt.Sprintf("/api/v1/mail/messages/%d", id), nil, headers)
+		if code != http.StatusOK {
+			t.Fatalf("reading sent message %d = %d %v", id, code, sent)
+		}
+		sentHTML = append(sentHTML, str(sent, "html_body"))
+		if got := strings.ReplaceAll(str(sent, "text_body"), "\r\n", "\n"); !strings.Contains(got, plainText) {
+			t.Errorf("sent message %d lost plain text: %q", id, got)
+		}
+		atts, _ := sent["attachments"].([]any)
+		if len(atts) != 1 {
+			t.Errorf("sent message %d has %d attachments, want 1", id, len(atts))
+		}
+	}
+	if sentHTML[0] != cleaned || sentHTML[1] != cleaned {
+		t.Errorf("sent messages use different HTML policies:\ndirect:   %q\nreopened: %q\nwant:     %q",
+			sentHTML[0], sentHTML[1], cleaned)
 	}
 }

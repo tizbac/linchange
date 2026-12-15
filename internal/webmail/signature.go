@@ -47,27 +47,46 @@ const signatureSeparator = "-- "
 const htmlSignatureSeparator = `<br><div style="border-top:1px solid #d1d5db;margin-top:8px;padding-top:8px">`
 
 // Signature returns an owner's stored signature.
+//
+// Older rows may predate the current editable-HTML policy, so the value is
+// cleaned on the way out. The database is deliberately left untouched: opening
+// a signature is not an edit, and a user should simply see what would be sent.
 func (s *Service) Signature(ctx context.Context, owner string) (store.Signature, error) {
 	sig, err := s.signatures.Get(ctx, s.db, owner)
 	if err != nil {
 		return store.Signature{}, translate(err)
 	}
+	cleaned, err := mail.CleanEditableHTML(sig.HTML)
+	if err != nil {
+		return store.Signature{}, fmt.Errorf("%w: the signature could not be cleaned: %v", ErrInvalid, err)
+	}
+	sig.HTML = cleaned
 	return sig, nil
 }
 
 // SaveSignature stores an owner's signature, replacing whatever was there.
 //
-// The HTML is size-checked here so that the refusal names the limit, rather than
-// letting the column constraint turn it into a generic conflict.
+// The HTML is size-checked before cleaning so an oversized paste is refused
+// without parsing it, and again after cleaning because entity escaping can make
+// the stored bytes longer than what arrived. The cleaned value is both what is
+// stored and what is returned, so the editor can show exactly what will be sent.
 func (s *Service) SaveSignature(ctx context.Context, owner, html string) (store.Signature, error) {
 	if len(html) > mail.MaxSignatureBytes {
 		return store.Signature{}, fmt.Errorf("%w: the signature is %d bytes, over the %d limit",
 			ErrInvalid, len(html), mail.MaxSignatureBytes)
 	}
-	if err := s.signatures.Set(ctx, s.db, owner, html); err != nil {
+	cleaned, err := mail.CleanEditableHTML(html)
+	if err != nil {
+		return store.Signature{}, fmt.Errorf("%w: the signature could not be cleaned: %v", ErrInvalid, err)
+	}
+	if len(cleaned) > mail.MaxSignatureBytes {
+		return store.Signature{}, fmt.Errorf("%w: the cleaned signature is %d bytes, over the %d limit",
+			ErrInvalid, len(cleaned), mail.MaxSignatureBytes)
+	}
+	if err := s.signatures.Set(ctx, s.db, owner, cleaned); err != nil {
 		return store.Signature{}, translate(err)
 	}
-	return store.Signature{Owner: owner, HTML: html}, nil
+	return store.Signature{Owner: owner, HTML: cleaned}, nil
 }
 
 // ClearSignature removes an owner's signature, so they send without one.
@@ -93,11 +112,22 @@ func (s *Service) applySignature(ctx context.Context, owner string, req *Compose
 		return nil, nil
 	}
 
+	// Older stored values are cleaned before both the HTML and the derived text
+	// are built, so the message carries the same policy the editor and the
+	// signature endpoint enforce.
+	cleaned, err := mail.CleanEditableHTML(sig.HTML)
+	if err != nil || strings.TrimSpace(cleaned) == "" {
+		// A signature that cannot be cleaned is not a reason to lose the
+		// message. It is dropped and the mail goes out without it, which is
+		// what the sender would get from every client that failed to render it.
+		return nil, nil
+	}
+
 	// The signature is prepared here rather than when it is stored, so that a
 	// copy pasted into the message body is handled the same way as one pasted
 	// into the signature box, and so that the images are only decoded on a send
 	// that is actually going out.
-	prepared, images, err := mail.PrepareSignature(sig.HTML, s.hostname)
+	prepared, images, err := mail.PrepareSignature(cleaned, s.hostname)
 	if err != nil {
 		// A signature that cannot be prepared is not a reason to lose the
 		// message. It is dropped and the mail goes out without it, which is
@@ -108,7 +138,7 @@ func (s *Service) applySignature(ctx context.Context, owner string, req *Compose
 		return nil, nil
 	}
 
-	text := mail.SignatureText(sig.HTML)
+	text := mail.SignatureText(cleaned)
 
 	switch {
 	case req.HTML != "" && req.Text != "":

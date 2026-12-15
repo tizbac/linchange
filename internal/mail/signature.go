@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -66,6 +67,7 @@ var inlineImageTypes = map[string]string{
 	"image/gif":      ".gif",
 	"image/bmp":      ".bmp",
 	"image/x-ms-bmp": ".bmp",
+	"image/webp":     ".webp",
 }
 
 // PrepareSignature returns the HTML body with its images turned into MIME parts.
@@ -111,6 +113,30 @@ func PrepareSignature(body, domain string) (string, []InlineImage, error) {
 		}
 	}
 	return buf.String(), images, nil
+}
+
+// CleanEditableHTML applies the editable-body markup policy without changing
+// storage or MIME structure. It is idempotent: cleaning an already-clean value
+// produces the same bytes, and image data URIs stay as editable data URIs so
+// saving and reopening a draft or signature does not rewrite them to cid:
+// references or mint new identifiers. PrepareSignature performs the MIME
+// conversion only when sending.
+func CleanEditableHTML(body string) (string, error) {
+	trimmed := strings.TrimSpace(body)
+	if trimmed == "" {
+		return "", nil
+	}
+	nodes, err := parseFragment(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("mail: read editable HTML: %w", err)
+	}
+	var buf bytes.Buffer
+	for _, n := range nodes {
+		if err := html.Render(&buf, n); err != nil {
+			return "", fmt.Errorf("mail: write editable HTML: %w", err)
+		}
+	}
+	return buf.String(), nil
 }
 
 // collectInlineImages walks the tree and turns every permitted data: URI into an
@@ -360,27 +386,193 @@ var unwrappedElements = map[atom.Atom]bool{
 	atom.Center: true, atom.Font: true, atom.Big: true, atom.Form: true,
 }
 
-// urlAttributes are the attributes whose value is fetched or navigated to, and so
-// the ones where a scheme matters.
-var urlAttributes = map[string]bool{
-	"href": true, "src": true, "action": true, "background": true,
-	"poster": true, "formaction": true, "cite": true, "data": true,
-	"xlink:href": true,
+// allowedElements is the set of tags the editable-body policy keeps. It is
+// aligned with the rich-text editor's toolbar: paragraphs, headings, basic
+// inline formatting, lists, quotes/preformatted blocks, links and raster
+// images. Anything else is unwrapped (or dropped if it carries behaviour).
+var allowedElements = map[atom.Atom]bool{
+	atom.P: true, atom.Br: true, atom.Div: true, atom.Span: true,
+	atom.B: true, atom.Strong: true, atom.I: true, atom.Em: true,
+	atom.U: true, atom.S: true, atom.Strike: true, atom.Del: true, atom.Ins: true,
+	atom.Sub: true, atom.Sup: true, atom.Mark: true, atom.Small: true,
+	atom.H1: true, atom.H2: true, atom.H3: true, atom.H4: true,
+	atom.H5: true, atom.H6: true,
+	atom.Blockquote: true, atom.Pre: true, atom.Code: true,
+	atom.Ul: true, atom.Ol: true, atom.Li: true, atom.Hr: true,
+	atom.Figure: true, atom.Figcaption: true,
+	atom.A: true, atom.Img: true,
 }
 
-// dangerousSchemes are refused in a url attribute.
-//
-// data: is absent on purpose: an image data URI is exactly what PrepareSignature
-// is here to replace with a cid: reference, and it rewrites those before this
-// list is consulted. Blocking every data: URI would leave the images of every
-// signature that carries one as broken references.
-var dangerousSchemes = []string{"javascript:", "vbscript:", "data:text/html", "data:application/"}
+// allowedStyleProperties limits the CSS properties an inline style may carry.
+// It covers what the formatting toolbar and a normal signature need while
+// dropping positioning, generated content and anything that could fetch a URL.
+var allowedStyleProperties = map[string]bool{
+	"color":            true,
+	"background-color": true,
+	"font-family":      true,
+	"font-size":        true,
+	"font-style":       true,
+	"font-weight":      true,
+	"text-decoration":  true,
+	"text-align":       true,
+	"text-indent":      true,
+	"line-height":      true,
+	"letter-spacing":   true,
+	"vertical-align":   true,
+	"white-space":      true,
+	"direction":        true,
+	"list-style-type":  true,
+	"margin":           true,
+	"margin-top":       true,
+	"margin-right":     true,
+	"margin-bottom":    true,
+	"margin-left":      true,
+	"padding":          true,
+	"padding-top":      true,
+	"padding-right":    true,
+	"padding-bottom":   true,
+	"padding-left":     true,
+	"border":           true,
+	"border-top":       true,
+	"border-right":     true,
+	"border-bottom":    true,
+	"border-left":      true,
+	"border-color":     true,
+	"border-style":     true,
+	"border-width":     true,
+	"border-radius":    true,
+	"width":            true,
+	"height":           true,
+	"max-width":        true,
+	"min-width":        true,
+}
+
+// approvedLinkSchemes are the only URL schemes allowed in an href. Links are
+// navigations, so data: and blob: are absent as well as the script schemes.
+var approvedLinkSchemes = []string{"http:", "https:", "mailto:"}
+
+// styleValueUnsafe reports whether a CSS declaration value could load external
+// content or execute. Property names are already allowlisted, and this is the
+// second layer against values such as url(...), expression(...) or CSS escapes.
+func styleValueUnsafe(value string) bool {
+	flat := flattenURL(value)
+	for _, bad := range []string{
+		"url(", "expression(", "javascript:", "vbscript:", "@import",
+		"behavior:", "-moz-binding", "/*", "*/", "\\",
+	} {
+		if strings.Contains(flat, bad) {
+			return true
+		}
+	}
+	return false
+}
+
+// cleanStyle keeps only allowlisted property declarations with safe values.
+func cleanStyle(style string) string {
+	var kept []string
+	for _, declaration := range strings.Split(style, ";") {
+		decl := strings.TrimSpace(declaration)
+		if decl == "" {
+			continue
+		}
+		prop, value, ok := strings.Cut(decl, ":")
+		if !ok {
+			continue
+		}
+		prop = strings.ToLower(strings.TrimSpace(prop))
+		value = strings.TrimSpace(value)
+		if !allowedStyleProperties[prop] || value == "" || len(value) > 512 {
+			continue
+		}
+		if styleValueUnsafe(value) {
+			continue
+		}
+		kept = append(kept, prop+":"+value)
+	}
+	return strings.Join(kept, ";")
+}
+
+// validDimension accepts the simple image dimensions a pasted or resized
+// image carries: a positive integer, optionally with a px or % suffix.
+func validDimension(value string) bool {
+	v := strings.TrimSpace(value)
+	if v == "" {
+		return false
+	}
+	lower := strings.ToLower(v)
+	for _, suffix := range []string{"px", "%"} {
+		if strings.HasSuffix(lower, suffix) {
+			v = v[:len(v)-len(suffix)]
+			break
+		}
+	}
+	if v == "" {
+		return false
+	}
+	for _, r := range v {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// validImageSrc validates an image source separately from a link. Raster
+// data: images are what the editor produces when pasting; http(s), cid: and a
+// single-slash relative path are also accepted. SVG and other executable
+// documents are not raster images and are refused.
+func validImageSrc(value string) bool {
+	flat := flattenURL(value)
+	if flat == "" {
+		return false
+	}
+	if strings.HasPrefix(flat, "data:") {
+		rest := flat[len("data:"):]
+		meta, _, hasComma := strings.Cut(rest, ",")
+		if !hasComma {
+			return false
+		}
+		fields := strings.Split(meta, ";")
+		if len(fields) < 2 || !strings.EqualFold(strings.TrimSpace(fields[len(fields)-1]), "base64") {
+			return false
+		}
+		_, permitted := inlineImageTypes[strings.ToLower(strings.TrimSpace(fields[0]))]
+		return permitted
+	}
+	if strings.HasPrefix(flat, "cid:") || strings.HasPrefix(flat, "http:") || strings.HasPrefix(flat, "https:") {
+		return true
+	}
+	// A single-slash path is same-origin content; // is protocol-relative.
+	return strings.HasPrefix(flat, "/") && !strings.HasPrefix(flat, "//")
+}
+
+// approvedLinkHref reports whether a link destination uses an approved scheme
+// (or is a same-document #fragment).
+func approvedLinkHref(value string) bool {
+	flat := flattenURL(value)
+	if flat == "" {
+		return false
+	}
+	if strings.HasPrefix(flat, "#") {
+		return true
+	}
+	for _, scheme := range approvedLinkSchemes {
+		if strings.HasPrefix(flat, scheme) {
+			return true
+		}
+	}
+	return false
+}
 
 // sanitise removes behaviour from a parsed signature and returns the nodes that
 // take the place of the one it was given: the node itself, its children if it
 // was a container that only survives as text, or nothing at all if it was
 // dropped.
 func sanitise(n *html.Node) []*html.Node {
+	if n.Type == html.CommentNode || n.Type == html.DoctypeNode {
+		detach(n)
+		return nil
+	}
 	if n.Type == html.ElementNode {
 		if droppedElements[n.DataAtom] {
 			// Taken out with its contents, because the contents are the code:
@@ -389,7 +581,7 @@ func sanitise(n *html.Node) []*html.Node {
 			detach(n)
 			return nil
 		}
-		if unwrappedElements[n.DataAtom] {
+		if !allowedElements[n.DataAtom] || unwrappedElements[n.DataAtom] {
 			// The children take this node's place, so what the user wrote
 			// survives and the tag does not. They are put back before this node
 			// rather than appended, because a form around a name is a layout
@@ -430,37 +622,126 @@ func promoteChildren(n *html.Node) []*html.Node {
 	return out
 }
 
-// sanitiseAttributes drops event handlers and references to a dangerous scheme.
-//
-// The style attribute is kept, because colour and font are most of what a
-// signature is, and because a style attribute cannot execute in a client that
-// matters.
+// sanitiseAttributes keeps only the attributes the editable-body policy
+// allows for the element. Style declarations and URL attributes are validated
+// by the helpers above, with image sources checked separately from links.
 func sanitiseAttributes(n *html.Node) {
 	kept := n.Attr[:0]
+	var hasBlankTarget bool
 	for _, a := range n.Attr {
 		name := strings.ToLower(a.Key)
 		if strings.HasPrefix(name, "on") {
 			continue
 		}
-		// srcset describes several candidate images and would need the same
-		// treatment as src, which it cannot get, so a signature does without it.
-		if name == "srcset" || name == "formaction" {
-			continue
+		allowed := false
+		switch n.DataAtom {
+		case atom.A:
+			switch name {
+			case "href":
+				if approvedLinkHref(a.Val) {
+					allowed = true
+				}
+			case "title":
+				allowed = true
+			case "target":
+				if a.Val == "_blank" || a.Val == "_self" {
+					allowed = true
+					if a.Val == "_blank" {
+						hasBlankTarget = true
+					}
+				}
+			case "rel":
+				if len(a.Val) <= 128 {
+					allowed = true
+				}
+			}
+		case atom.Img:
+			switch name {
+			case "src":
+				if validImageSrc(a.Val) {
+					allowed = true
+				}
+			case "alt", "title":
+				allowed = true
+			case "width", "height":
+				if validDimension(a.Val) {
+					allowed = true
+				}
+			}
+		case atom.Ol:
+			if name == "start" && validDimension(a.Val) {
+				allowed = true
+			}
 		}
-		if urlAttributes[name] && hasDangerousScheme(a.Val) {
-			continue
+		switch name {
+		case "style":
+			if cleaned := cleanStyle(a.Val); cleaned != "" {
+				a.Val = cleaned
+				allowed = true
+			}
+		case "title":
+			// title is already handled for links and images; other elements
+			// may carry it as a harmless tooltip.
+			if n.DataAtom != atom.A && n.DataAtom != atom.Img {
+				allowed = true
+			}
+		case "align":
+			switch n.DataAtom {
+			case atom.P, atom.Div, atom.H1, atom.H2, atom.H3, atom.H4,
+				atom.H5, atom.H6, atom.Blockquote:
+				switch strings.ToLower(strings.TrimSpace(a.Val)) {
+				case "left", "right", "center", "justify":
+					allowed = true
+				}
+			}
 		}
-		kept = append(kept, a)
+		if allowed {
+			kept = append(kept, a)
+		}
 	}
+	if hasBlankTarget {
+		rel := ""
+		for _, a := range kept {
+			if strings.EqualFold(a.Key, "rel") {
+				rel = strings.ToLower(a.Val)
+				break
+			}
+		}
+		if !strings.Contains(rel, "noopener") {
+			// Put noopener in front of whatever the user had, keeping the
+			// result stable on a second pass.
+			for i := range kept {
+				if strings.EqualFold(kept[i].Key, "rel") {
+					if strings.TrimSpace(kept[i].Val) == "" {
+						kept[i].Val = "noopener"
+					} else {
+						kept[i].Val = "noopener " + kept[i].Val
+					}
+					hasBlankTarget = false
+					break
+				}
+			}
+			if hasBlankTarget {
+				kept = append(kept, html.Attribute{Key: "rel", Val: "noopener"})
+			}
+		}
+	}
+	// A stable attribute order makes cleaning idempotent: the HTML parser does
+	// not preserve the order of attributes in the source, so without this a
+	// second pass rewrites an already-clean value and changes its bytes.
+	sort.Slice(kept, func(i, j int) bool {
+		if kept[i].Key != kept[j].Key {
+			return kept[i].Key < kept[j].Key
+		}
+		return kept[i].Val < kept[j].Val
+	})
 	n.Attr = kept
 }
 
-// hasDangerousScheme reports whether a url begins with a scheme that executes.
-//
-// The value is read with its whitespace and control characters removed first,
-// because "java\nscript:" and " javascript:" both navigate in a browser and a
-// check that does not know that is a check that can be walked past.
-func hasDangerousScheme(value string) bool {
+// flattenURL lowers a URL and removes whitespace and control characters, so a
+// scheme split over lines or padded with spaces cannot slip past a prefix
+// check.
+func flattenURL(value string) string {
 	lowered := strings.ToLower(value)
 	var cleaned strings.Builder
 	for _, r := range lowered {
@@ -469,13 +750,7 @@ func hasDangerousScheme(value string) bool {
 		}
 		cleaned.WriteRune(r)
 	}
-	flat := cleaned.String()
-	for _, scheme := range dangerousSchemes {
-		if strings.HasPrefix(flat, scheme) {
-			return true
-		}
-	}
-	return false
+	return cleaned.String()
 }
 
 // detach removes a node from its parent without touching its children.

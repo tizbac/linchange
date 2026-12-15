@@ -183,10 +183,19 @@ func TestSendingAppendsTheSignature(t *testing.T) {
 	if strings.Index(html, "Alice Example") < strings.Index(html, "the message itself") {
 		t.Errorf("the signature was put above the message: %q", html)
 	}
+	if got := strings.Count(html, "Alice Example"); got != 1 {
+		t.Errorf("the html body contains the signature %d times, want once: %q", got, html)
+	}
 
 	text := str(detail, "text_body")
 	if !strings.Contains(text, "the message itself") || !strings.Contains(text, "Alice Example") {
 		t.Errorf("the plain text part = %q, want the message and the signature", text)
+	}
+	if got := strings.Count(text, "Alice Example"); got != 1 {
+		t.Errorf("the plain text part contains the signature %d times, want once: %q", got, text)
+	}
+	if got := strings.Count(text, "-- "); got != 1 {
+		t.Errorf("the plain text part has %d signature separators, want one: %q", got, text)
 	}
 	// The conventional separator, so a reader can tell the signature from the
 	// last line the sender wrote.
@@ -400,10 +409,12 @@ func TestSendingStripsBehaviourFromTheSignature(t *testing.T) {
 // The size limit has to be reported as a limit rather than surfacing as a
 // constraint violation, because the client is the only place that can say
 // something useful about it.
-func TestAnOversizedSignatureIsRefused(t *testing.T) {
+func TestAnOversizedSignatureIsRefusedAndPreservesTheOldValue(t *testing.T) {
 	db := testMigratedDB(t)
 	srv := newServer(t, db)
 	headers := mailUser(t, srv, db, "alice@example.com")
+
+	putSignature(t, srv, headers, "<p>Keep me</p>")
 
 	code, body := do(t, srv, http.MethodPut, "/api/v1/mail/signature", map[string]any{
 		"html": "<p>" + strings.Repeat("x", 300_000) + "</p>",
@@ -411,9 +422,87 @@ func TestAnOversizedSignatureIsRefused(t *testing.T) {
 	if code != http.StatusBadRequest {
 		t.Fatalf("PUT signature = %d %v, want 400", code, body)
 	}
-	// And it was not half-stored on the way to being refused.
-	if got := getSignature(t, srv, headers); got != "" {
-		t.Errorf("a refused signature was stored anyway")
+	if got := getSignature(t, srv, headers); got != "<p>Keep me</p>" {
+		t.Errorf("a rejected update changed the stored signature: %q", got)
+	}
+}
+
+// Saving returns exactly what was stored, keeping editable raster images as
+// data URIs and cleaning unsupported markup, and saving that response again is
+// byte-for-byte idempotent.
+func TestSignatureSaveReturnsStoredHTMLAndSurvivesReload(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	headers := mailUser(t, srv, db, "alice@example.com")
+
+	input := `<p onclick="steal()" style="color:#b00">Alice <b>Example</b></p>` +
+		`<img src="` + logoDataURI() + `" alt="logo">`
+	body := putSignature(t, srv, headers, input)
+	stored := str(body, "html")
+	if stored == "" {
+		t.Fatal("save returned no stored HTML")
+	}
+	if strings.Contains(strings.ToLower(stored), "onclick") {
+		t.Errorf("stored signature still has event handler: %q", stored)
+	}
+	if !strings.Contains(stored, `style="color:#b00"`) {
+		t.Errorf("supported styling was dropped: %q", stored)
+	}
+	if !strings.Contains(stored, logoDataURI()) {
+		t.Errorf("editable image was not preserved as a data URI: %q", stored)
+	}
+	if strings.Contains(stored, "cid:") {
+		t.Errorf("saving converted the image to a MIME reference: %q", stored)
+	}
+	if got := getSignature(t, srv, headers); got != stored {
+		t.Errorf("reloaded signature = %q, want saved response %q", got, stored)
+	}
+
+	again := putSignature(t, srv, headers, stored)
+	if got := str(again, "html"); got != stored {
+		t.Errorf("saving the stored value again changed it:\nfirst: %q\nagain: %q", stored, got)
+	}
+	if got := getSignature(t, srv, headers); got != stored {
+		t.Errorf("signature changed after idempotent save: %q", got)
+	}
+}
+
+// Rows written before the current policy are cleaned on read without rewriting
+// the database: opening a signature is not an edit.
+func TestLegacySignatureIsCleanedOnReadWithoutRewritingTheRow(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	headers := mailUser(t, srv, db, "alice@example.com")
+
+	const legacy = `<p onclick="steal()">Old Alice</p><script>alert(1)</script>` +
+		`<a href="javascript:alert(1)">bad link</a><img src="https://example.com/logo.png">`
+	if _, err := db.ExecContext(context.Background(), `
+		INSERT INTO user_signatures (owner, html) VALUES ($1, $2)`,
+		"alice@example.com", legacy); err != nil {
+		t.Fatalf("storing legacy signature: %v", err)
+	}
+
+	got := getSignature(t, srv, headers)
+	lower := strings.ToLower(got)
+	for _, gone := range []string{"onclick", "<script", "javascript:"} {
+		if strings.Contains(lower, gone) {
+			t.Errorf("legacy signature still carries %q: %q", gone, got)
+		}
+	}
+	if !strings.Contains(got, "Old Alice") || !strings.Contains(got, "bad link") {
+		t.Errorf("legacy signature lost its text: %q", got)
+	}
+	if !strings.Contains(got, `src="https://example.com/logo.png"`) {
+		t.Errorf("legacy signature lost its allowed image: %q", got)
+	}
+
+	var stored string
+	if err := db.GetContext(context.Background(), &stored,
+		`SELECT html FROM user_signatures WHERE owner = 'alice@example.com'`); err != nil {
+		t.Fatalf("reading stored legacy signature: %v", err)
+	}
+	if stored != legacy {
+		t.Errorf("reading the signature rewrote the database row:\nstored: %q\nwant:   %q", stored, legacy)
 	}
 }
 

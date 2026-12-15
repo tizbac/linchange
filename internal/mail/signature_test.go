@@ -90,9 +90,8 @@ func TestPrepareSignatureGivesEveryImageItsOwnID(t *testing.T) {
 }
 
 // An SVG is a document that can carry script, and clients render ones that arrive
-// in a message. It is left as it was found rather than inlined, and in particular
-// it is not inlined and then sanitised, because the difference between the two is
-// exactly the part that runs.
+// in a message. The editable-HTML policy rejects the reference instead of
+// inlining it or leaving an active foreign document in the body.
 func TestPrepareSignatureRefusesToInlineSVG(t *testing.T) {
 	src := dataURI("image/svg+xml", svgBytes)
 	body := `<img src="` + src + `">`
@@ -104,8 +103,8 @@ func TestPrepareSignatureRefusesToInlineSVG(t *testing.T) {
 	if len(images) != 0 {
 		t.Errorf("images = %d, want 0 for an SVG", len(images))
 	}
-	if !strings.Contains(out, src) {
-		t.Errorf("the SVG reference was rewritten, so it now points at nothing:\n%s", out)
+	if strings.Contains(strings.ToLower(out), "svg") || strings.Contains(out, "cid:") {
+		t.Errorf("the SVG reference survived cleaning or was rewritten:\n%s", out)
 	}
 }
 
@@ -261,5 +260,96 @@ func TestSignatureTextDropsScriptAndEventHandlers(t *testing.T) {
 	}
 	if !strings.Contains(got, "Alice") {
 		t.Errorf("SignatureText dropped the text along with the script: %q", got)
+	}
+}
+
+// CleanEditableHTML is the storage/read policy: it keeps supported formatting,
+// approved links and raster images as editable data URIs, and is idempotent so
+// reopening a draft or signature does not keep changing the stored bytes.
+func TestCleanEditableHTMLIsIdempotentAndKeepsEditableRasterImages(t *testing.T) {
+	src := dataURI("image/png", pngBytes)
+	in := `<h2 style="color:#b00;position:fixed;background-image:url(https://evil.test/x)">Hello <strong>world</strong></h2>` +
+		`<p><a href="https://example.com" target="_blank" onclick="steal()">site</a> ` +
+		`<a href="mailto:alice@example.com">mail</a></p>` +
+		`<p><img src="` + src + `" alt="logo" width="40" onerror="boom()"></p>` +
+		`<script>fetch('x')</script><a href="javascript:alert(1)">bad</a>`
+
+	first, err := mail.CleanEditableHTML(in)
+	if err != nil {
+		t.Fatalf("CleanEditableHTML: %v", err)
+	}
+	second, err := mail.CleanEditableHTML(first)
+	if err != nil {
+		t.Fatalf("CleanEditableHTML second pass: %v", err)
+	}
+	if first != second {
+		t.Errorf("cleaning is not idempotent:\nfirst:  %s\nsecond: %s", first, second)
+	}
+	for _, want := range []string{
+		"color:#b00",
+		"<strong>world</strong>",
+		`href="https://example.com"`,
+		`rel="noopener"`,
+		`href="mailto:alice@example.com"`,
+		src,
+		`alt="logo"`,
+		`width="40"`,
+	} {
+		if !strings.Contains(first, want) {
+			t.Errorf("cleaned HTML lost %q:\n%s", want, first)
+		}
+	}
+	for _, gone := range []string{"position:", "background-image", "url(", "onclick", "onerror", "script", "javascript:", "fetch("} {
+		if strings.Contains(strings.ToLower(first), gone) {
+			t.Errorf("cleaned HTML still carries %q:\n%s", gone, first)
+		}
+	}
+	if strings.Contains(first, "cid:") {
+		t.Errorf("saving/reading converted image to cid: instead of keeping it editable:\n%s", first)
+	}
+}
+
+func TestCleanEditableHTMLValidatesImagesSeparatelyFromLinks(t *testing.T) {
+	svg := dataURI("image/svg+xml", svgBytes)
+	in := `<a href="` + dataURI("image/png", pngBytes) + `">data link</a>` +
+		`<a href="https://example.com">ok</a>` +
+		`<img src="` + svg + `" alt="svg">` +
+		`<img src="` + dataURI("image/png", pngBytes) + `" alt="png">` +
+		`<img src="https://example.com/logo.png" alt="remote">` +
+		`<img src="//evil.example/x.png" alt="protocol relative">`
+
+	out, err := mail.CleanEditableHTML(in)
+	if err != nil {
+		t.Fatalf("CleanEditableHTML: %v", err)
+	}
+	if strings.Contains(out, `href="data:`) {
+		t.Errorf("a data: URI was accepted as a link destination:\n%s", out)
+	}
+	if strings.Contains(out, `href="https://example.com"`) == false {
+		t.Errorf("an approved link was lost:\n%s", out)
+	}
+	if strings.Contains(out, svg) {
+		t.Errorf("an SVG image source was kept:\n%s", out)
+	}
+	if !strings.Contains(out, dataURI("image/png", pngBytes)) {
+		t.Errorf("a raster data URI image was lost:\n%s", out)
+	}
+	if !strings.Contains(out, `src="https://example.com/logo.png"`) {
+		t.Errorf("an https image source was lost:\n%s", out)
+	}
+	if strings.Contains(out, "//evil.example") {
+		t.Errorf("a protocol-relative image source was kept:\n%s", out)
+	}
+}
+
+func TestCleanEditableHTMLHandlesEmptyInput(t *testing.T) {
+	for _, in := range []string{"", "   \n\t "} {
+		got, err := mail.CleanEditableHTML(in)
+		if err != nil {
+			t.Fatalf("CleanEditableHTML(%q): %v", in, err)
+		}
+		if got != "" {
+			t.Errorf("CleanEditableHTML(%q) = %q, want empty", in, got)
+		}
 	}
 }

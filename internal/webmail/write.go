@@ -333,6 +333,13 @@ type SendResult struct {
 // confusing outcome a mail client can produce. The copy is written from the same
 // bytes that were built, so what the user reads back is what was sent.
 func (s *Service) Send(ctx context.Context, owner string, req ComposeRequest) (SendResult, error) {
+	if req.HTML != "" {
+		cleaned, err := mail.CleanEditableHTML(req.HTML)
+		if err != nil {
+			return SendResult{}, fmt.Errorf("%w: the message HTML could not be cleaned: %v", ErrInvalid, err)
+		}
+		req.HTML = cleaned
+	}
 	if err := req.Validate(); err != nil {
 		return SendResult{}, err
 	}
@@ -402,6 +409,13 @@ func (s *Service) Send(ctx context.Context, owner string, req ComposeRequest) (S
 // deletable there too, which is the only way a user can be sure their drafts are
 // gone.
 func (s *Service) SaveDraft(ctx context.Context, owner string, req ComposeRequest) (int64, error) {
+	if req.HTML != "" {
+		cleaned, err := mail.CleanEditableHTML(req.HTML)
+		if err != nil {
+			return 0, fmt.Errorf("%w: the draft HTML could not be cleaned: %v", ErrInvalid, err)
+		}
+		req.HTML = cleaned
+	}
 	if err := req.validateDraft(); err != nil {
 		return 0, err
 	}
