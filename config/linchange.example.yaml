@@ -18,6 +18,13 @@ server:
   # Reverse proxies in front of the HTTP listener. X-Forwarded-For is only
   # trusted from these ranges.
   trusted_proxies: []
+  # Turn on production hardening: in production, plaintext IMAP and POP3 must
+  # be bound to loopback or disabled, and external HTTP requires either a
+  # trusted TLS proxy or ACME redirect-only service.
+  production: false
+  # Set when a private TLS-terminating reverse proxy sits in front of the
+  # plain HTTP listener. Requires trusted_proxies to list the proxy addresses.
+  http_behind_tls_proxy: false
 
 database:
   url: postgres://linchange:linchange@127.0.0.1:5432/linchange?sslmode=disable
@@ -248,9 +255,20 @@ mail:
     connect_timeout: 10s
     command_timeout: 2m
     # Default smart host for outbound delivery. If empty, MX lookup is used.
+    #
+    # Relay migration guidance:
+    # - A strict authenticated relay sets smtp_starttls: true and
+    #   smtp_require_tls: true, along with its host and credentials. Supplying
+    #   smtp_username or smtp_password implies strict TLS even if
+    #   smtp_require_tls is omitted.
+    # - Direct MX delivery leaves smtp_host, credentials and smtp_require_tls
+    #   unset; delivery tries STARTTLS per MX and only falls back to plaintext
+    #   when that exchanger does not offer STARTTLS.
+    #
     # smtp_host: mail.example.com
     # smtp_port: 587
     # smtp_starttls: true
+    # smtp_require_tls: true
     # smtp_username: ""
     # smtp_password: ""
   dkim:

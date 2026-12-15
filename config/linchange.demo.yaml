@@ -103,8 +103,8 @@ ldap:
 
 mail:
   submission:
-    require_tls: false
-    allow_insecure_auth: true
+    require_tls: true
+    allow_insecure_auth: false
     enforce_sender_identity: true
     daily_send_limit: 500
   inbound:

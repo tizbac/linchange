@@ -62,12 +62,11 @@ services:
       - "${LINCHANGE_SMTP_PORT:-5025}:25"               # SMTP inbound
       - "${LINCHANGE_SUBMISSION_PORT:-5587}:587"        # SMTP submission
       - "${LINCHANGE_SMTPS_PORT:-5465}:465"             # SMTP submission TLS
-      - "${LINCHANGE_IMAP_PORT:-5143}:143"              # IMAP
       - "${LINCHANGE_IMAPS_PORT:-5993}:993"             # IMAPS
-      - "${LINCHANGE_POP3_PORT:-5110}:110"              # POP3
       - "${LINCHANGE_POP3S_PORT:-5995}:995"             # POP3S
-      # HTTP
-      - "${LINCHANGE_HTTP_PORT:-58080}:8080"            # HTTP
+      # HTTP stays local to the host so a reverse proxy on the host terminates
+      # TLS and reaches it; plaintext mail mappings above are not published.
+      - "127.0.0.1:${LINCHANGE_HTTP_PORT:-58080}:8080"  # HTTP
       - "${LINCHANGE_HTTPS_PORT:-58443}:8443"           # HTTPS
       # STUN/TURN for calls. The relay range must match
       # webrtc.turn.relay_min_port/max_port in the config; every port in it

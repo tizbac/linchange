@@ -8,6 +8,14 @@ server:
   hostname: mail.example.com
   public_ip: 203.0.113.10
   data_dir: /var/lib/linchange
+  # Production hardening is on. Plaintext IMAP/POP3 are disabled below, and
+  # the HTTP listener is private behind the TLS-terminating reverse proxy.
+  production: true
+  # TLS is terminated by a private reverse proxy in front of this container.
+  # For direct HTTPS instead, set this to false and configure tls.cert_file /
+  # tls.key_file or tls.acme together with listeners.https.
+  http_behind_tls_proxy: true
+  # List only the actual proxy addresses/ranges that connect to this container.
   trusted_proxies:
     - 10.0.0.0/8
     - 172.16.0.0/12
@@ -30,12 +38,14 @@ listeners:
   # under tls:. Set the standard address (":465", ":993", ":995") to enable.
   smtp_submission_tls:
     addr: ""
+  # Plaintext client protocols stay disabled in production; enable the secure
+  # listeners once tls.cert_file/key_file or ACME is configured.
   imap:
-    addr: ":143"
+    addr: ""
   imaps:
     addr: ""
   pop3:
-    addr: ":110"
+    addr: ""
   pop3s:
     addr: ""
   lmtp:
