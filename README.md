@@ -352,7 +352,7 @@ see `docker-compose.yml`.
 - TLS: a Let's Encrypt account reachable on port 80, or a certificate/key pair.
 - Outbound TCP 25 and DNS access for outbound delivery; many hosting providers
   block outbound port 25 by default, so check that before going live.
-- For building from source only: **Go 1.27.3+** and **Node.js 22.22+**.
+- For building from source only: **Go 1.27.5+** and **Node.js 22.22+**.
 
 ### Debian/Ubuntu package (recommended)
 
