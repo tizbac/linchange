@@ -210,13 +210,16 @@ func (c BackoffConfig) CalculateBackoff(attempts int, createdAt time.Time) (time
 
 // SMTPConfig holds the connection parameters for the SMTP client.
 type SMTPConfig struct {
-	Host               string
-	Port               int
-	TLS                bool
-	ConnectTimeout     time.Duration
-	CommandTimeout     time.Duration
-	Username           string
-	Password           string
+	Host           string
+	Port           int
+	TLS            bool
+	RequireTLS     bool
+	ConnectTimeout time.Duration
+	CommandTimeout time.Duration
+	Username       string
+	Password       string
+	// InsecureSkipVerify disables certificate verification. It is intended
+	// for a local test peer and is refused whenever RequireTLS is set.
 	InsecureSkipVerify bool
 }
 
@@ -247,6 +250,19 @@ func NewSMTPClient(cfg SMTPConfig) SMTPClient {
 // promise, which is worth reporting rather than quietly sending the message
 // on unencrypted after somebody in the middle had the chance to say no.
 func (c *smtpClient) dialSession(ctx context.Context, dialer *net.Dialer, addr string) (*smtp.Client, error) {
+	// Strict mode must be coherent before any bytes hit the wire: no
+	// plaintext session can satisfy it, and a certificate check that was
+	// turned off is not a verified peer. The error names the policy, never
+	// any configured credential.
+	if c.cfg.RequireTLS {
+		if !c.cfg.TLS {
+			return nil, fmt.Errorf("strict TLS required but SMTP TLS is disabled")
+		}
+		if c.cfg.InsecureSkipVerify {
+			return nil, fmt.Errorf("strict TLS required but certificate verification is disabled")
+		}
+	}
+
 	tlsConfig := &tls.Config{
 		ServerName:         c.cfg.Host,
 		InsecureSkipVerify: c.cfg.InsecureSkipVerify,
@@ -269,6 +285,9 @@ func (c *smtpClient) dialSession(ctx context.Context, dialer *net.Dialer, addr s
 	// in the clear means dialling the server again rather than reusing it.
 	if !startTLSUnsupported(err) {
 		return nil, fmt.Errorf("STARTTLS: %w", err)
+	}
+	if c.cfg.RequireTLS {
+		return nil, fmt.Errorf("STARTTLS required but not offered by the server: %w", err)
 	}
 	conn, err = dialSMTP(ctx, dialer, addr)
 	if err != nil {

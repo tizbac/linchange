@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/linchange/linchange/config"
 )
 
 // newTestPool is a pool with no database: these tests ask where a message
@@ -280,5 +282,104 @@ func TestTransientReasonPrefersTheConnectionLevelReason(t *testing.T) {
 	}
 	if got := transientReason(out); got != out.Reasons["*"] {
 		t.Fatalf("transientReason = %q, want the connection-level reason %q", got, out.Reasons["*"])
+	}
+}
+
+// FromConfig is where the application's relay settings become a worker's SMTP
+// policy. The relay gets its credentials and strict TLS when they are implied,
+// while the local inbound listener stays a separate, unauthenticated plaintext
+// path.
+func TestFromConfigBuildsRelayAndLoopbackSettings(t *testing.T) {
+	appCfg := config.New()
+	appCfg.Mail.Outbound.SMTPHost = "relay.example.test"
+	appCfg.Mail.Outbound.SMTPPort = 2525
+	appCfg.Mail.Outbound.SMTPStartTLS = true
+	appCfg.Mail.Outbound.SMTPUsername = "relay-user"
+	appCfg.Mail.Outbound.SMTPPassword = "relay-password"
+	appCfg.Listener.SMTPInbound.Addr = "127.0.0.1:2526"
+
+	pool := FromConfig(appCfg, slog.New(slog.NewTextHandler(os.Stderr, nil)), nil)
+	cfg := pool.GetConfig()
+
+	if cfg.SMTP.Host != "relay.example.test" || cfg.SMTP.Port != 2525 {
+		t.Errorf("relay address = %s:%d, want relay.example.test:2525", cfg.SMTP.Host, cfg.SMTP.Port)
+	}
+	if !cfg.SMTP.TLS {
+		t.Error("relay SMTPStartTLS was not copied to the worker")
+	}
+	if !cfg.SMTP.RequireTLS {
+		t.Error("relay credentials did not make the worker require TLS")
+	}
+	if cfg.SMTP.Username != "relay-user" || cfg.SMTP.Password != "relay-password" {
+		t.Error("relay credentials were not copied to the worker")
+	}
+	if cfg.Loopback == nil {
+		t.Fatal("configured inbound listener did not produce a loopback delivery path")
+	}
+	loop := cfg.Loopback
+	if loop.Host != "127.0.0.1" || loop.Port != 2526 {
+		t.Errorf("loopback = %s:%d, want 127.0.0.1:2526", loop.Host, loop.Port)
+	}
+	if loop.TLS || loop.RequireTLS || loop.Username != "" || loop.Password != "" {
+		t.Errorf("loopback inherited relay policy/credentials: %+v", loop)
+	}
+
+	strict := config.New()
+	strict.Mail.Outbound.SMTPHost = "relay.example.test"
+	strict.Mail.Outbound.SMTPRequireTLS = true
+	strict.Mail.Outbound.SMTPStartTLS = true
+	pool = FromConfig(strict, slog.New(slog.NewTextHandler(os.Stderr, nil)), nil)
+	if !pool.GetConfig().SMTP.RequireTLS {
+		t.Error("smtp_require_tls did not make the worker require TLS")
+	}
+}
+
+// Direct MX delivery never receives the relay's credentials, and both published
+// exchangers and the domain-address fallback attempt STARTTLS opportunistically.
+func TestDirectExchangerSettingsOfferStartTLSWithoutRelayCredentials(t *testing.T) {
+	pool := newTestPool()
+	pool.cfg.SMTP.Host = "relay.example.test"
+	pool.cfg.SMTP.Username = "relay-user"
+	pool.cfg.SMTP.Password = "relay-password"
+	pool.cfg.SMTP.RequireTLS = true
+
+	answeringDNS(pool, []*net.MX{{Host: "mx.example.test.", Pref: 10}}, nil)
+	exchangers, err := pool.mailExchangers(context.Background(), "example.test")
+	if err != nil {
+		t.Fatalf("mailExchangers: %v", err)
+	}
+	if len(exchangers) != 1 {
+		t.Fatalf("exchangers = %d, want 1", len(exchangers))
+	}
+
+	fallbackPool := newTestPool()
+	fallbackPool.cfg.SMTP.Username = "relay-user"
+	fallbackPool.cfg.SMTP.Password = "relay-password"
+	answeringDNS(fallbackPool, nil, []string{"192.0.2.1"})
+	fallbacks, err := fallbackPool.mailExchangers(context.Background(), "example.test")
+	if err != nil {
+		t.Fatalf("mailExchangers fallback: %v", err)
+	}
+	if len(fallbacks) != 1 {
+		t.Fatalf("fallback exchangers = %d, want 1", len(fallbacks))
+	}
+
+	for name, cfg := range map[string]SMTPConfig{
+		"mx":       exchangers[0],
+		"fallback": fallbacks[0],
+		"directTo": pool.directTo("mx.example.test"),
+	} {
+		if cfg.Port != 25 {
+			t.Errorf("%s port = %d, want 25", name, cfg.Port)
+		}
+		if !cfg.TLS {
+			t.Errorf("%s does not attempt STARTTLS", name)
+		}
+		if cfg.RequireTLS {
+			t.Errorf("%s requires TLS instead of falling back when STARTTLS is unavailable", name)
+		}
+		if cfg.Username != "" || cfg.Password != "" {
+			t.Errorf("%s carries relay credentials: %+v", name, cfg)
+		}
 	}
 }

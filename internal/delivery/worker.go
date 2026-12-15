@@ -119,6 +119,7 @@ func FromConfig(appCfg *config.Config, logger *slog.Logger, db *sqlx.DB) *Pool {
 			Host:           appCfg.Mail.Outbound.SMTPHost,
 			Port:           appCfg.Mail.Outbound.SMTPPort,
 			TLS:            appCfg.Mail.Outbound.SMTPStartTLS,
+			RequireTLS:     appCfg.Mail.Outbound.RelayRequiresTLS(),
 			ConnectTimeout: appCfg.Mail.Outbound.ConnectTimeout,
 			CommandTimeout: appCfg.Mail.Outbound.CommandTimeout,
 			Username:       appCfg.Mail.Outbound.SMTPUsername,
@@ -681,6 +682,8 @@ func (p *Pool) directTo(host string) SMTPConfig {
 	return SMTPConfig{
 		Host:           host,
 		Port:           25,
+		TLS:            true,
+		RequireTLS:     false,
 		ConnectTimeout: p.cfg.SMTP.ConnectTimeout,
 		CommandTimeout: p.cfg.SMTP.CommandTimeout,
 	}
