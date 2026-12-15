@@ -907,6 +907,45 @@ func TestAGrantDoesNotCoverAnotherTarget(t *testing.T) {
 	}
 }
 
+// Support access stays tied to the approved actor and target and expires as
+// configured: a grant whose window has closed is no longer a key to the target
+// even though its row is still there, and re-granting a live window restores it.
+func TestImpersonationGrantExpiresAsConfigured(t *testing.T) {
+	db := testMigratedDB(t)
+	seedFixture(t, db)
+	setPassword(t, db, "admin@example.com", "correct horse battery staple", testArgon2())
+	d := stdDeps(t)
+	d.pol = policy.Policy{Impersonation: policy.Impersonation{Allowed: true, RequireGrant: true}}
+	auth := newAuth(t, db, d)
+
+	r := req("admin@example.com", "correct horse battery staple")
+	r.Impersonating = "alice@example.com"
+	ctx := context.Background()
+
+	grants := store.NewImpersonationGrants()
+	past := time.Now().Add(-time.Hour)
+	if err := grants.Grant(ctx, db, "admin@example.com", "alice@example.com",
+		"supporting a migration", &past); err != nil {
+		t.Fatalf("granting: %v", err)
+	}
+	if _, err := auth.Password(ctx, db, r); !errors.Is(err, login.ErrInvalidCredentials) {
+		t.Errorf("impersonation with an expired grant = %v, want ErrInvalidCredentials", err)
+	}
+
+	future := time.Now().Add(time.Hour)
+	if err := grants.Grant(ctx, db, "admin@example.com", "alice@example.com",
+		"supporting a migration", &future); err != nil {
+		t.Fatalf("re-granting: %v", err)
+	}
+	got, err := auth.Password(ctx, db, r)
+	if err != nil {
+		t.Fatalf("impersonation with a live grant: %v", err)
+	}
+	if got.Granted == nil || got.Granted.Session.Impersonating != "alice@example.com" {
+		t.Fatalf("want a granted impersonation session, got %+v", got.Granted)
+	}
+}
+
 // A domain admin can never hold a mailbox, so naming yourself as the
 // impersonation target is a sign-in with an extra word typed. It has to succeed
 // as an ordinary sign-in rather than fail, and it must leave no audit entry:

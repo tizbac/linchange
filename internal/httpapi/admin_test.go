@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -616,6 +617,124 @@ func TestAdminSharedMailboxMemberRefusalsAreNotConflicts(t *testing.T) {
 				t.Errorf("error = %q, want a specific reason rather than a conflict", got)
 			}
 		})
+	}
+}
+
+// The tenant scope of shared-mailbox administration: an administrator assigned
+// to customer A changes only A's roster. The assignment is the workgroup
+// membership row with the admin role; the domain admin still administers the
+// installation, and every change names the actor, the mailbox and the member in
+// the audit log.
+func TestAdminSharedMailboxTenantScope(t *testing.T) {
+	srv, db := newAdminServer(t)
+	_, rootHeaders := seedAdmin(t, srv, db)
+	ctx := context.Background()
+
+	domains := store.NewDomains()
+	groups := store.NewWorkgroups()
+	for _, name := range []string{"acme.test", "beta.test"} {
+		if err := domains.Create(ctx, db, store.CreateDomainRequest{Name: name}); err != nil {
+			t.Fatalf("creating domain %s: %v", name, err)
+		}
+	}
+	a, err := groups.Create(ctx, db, store.CreateWorkgroupRequest{Name: "acme", Domain: "acme.test"})
+	if err != nil {
+		t.Fatalf("creating customer A: %v", err)
+	}
+	if _, err := groups.Create(ctx, db, store.CreateWorkgroupRequest{Name: "beta", Domain: "beta.test"}); err != nil {
+		t.Fatalf("creating customer B: %v", err)
+	}
+
+	// The tenant administrator of A and a member to grant.
+	opsHeaders := mailUser(t, srv, db, "ops@acme.test")
+	mailUser(t, srv, db, "member@acme.test")
+	if err := groups.AddMember(ctx, db, a.ID, "ops@acme.test", store.WorkgroupRoleAdmin); err != nil {
+		t.Fatalf("making ops the administrator of A: %v", err)
+	}
+
+	// The domain admin declares one mailbox per customer.
+	declareSharedBox(t, srv, db, rootHeaders, "team@acme.test")
+	declareSharedBox(t, srv, db, rootHeaders, "help@beta.test")
+
+	// The tenant administrator lists only A's mailbox.
+	code, body := do(t, srv, http.MethodGet, "/api/v1/admin/shared-mailboxes", nil, opsHeaders)
+	if code != http.StatusOK {
+		t.Fatalf("tenant listing = %d %v, want 200", code, body)
+	}
+	boxes, _ := body["shared_mailboxes"].([]any)
+	if len(boxes) != 1 {
+		t.Fatalf("tenant listing = %v, want only the acme mailbox", body["shared_mailboxes"])
+	}
+	if box, _ := boxes[0].(map[string]any); str(box, "address") != "team@acme.test" {
+		t.Errorf("tenant listing names %v, want team@acme.test", boxes[0])
+	}
+
+	// Granting on A's mailbox succeeds, and the audit entry names the actor, the
+	// mailbox and the member.
+	const grantPath = "/api/v1/admin/shared-mailboxes/team@acme.test/members"
+	code, body = do(t, srv, http.MethodPost, grantPath,
+		map[string]any{"member": "member@acme.test", "level": "editor"}, opsHeaders)
+	if code != http.StatusNoContent {
+		t.Fatalf("granting on A's mailbox = %d %v, want 204", code, body)
+	}
+	assertSharedAudit(t, db, "shared_mailbox.grant", "ops@acme.test", "team@acme.test", "member@acme.test")
+
+	// The same administrator cannot touch B's mailbox, in either direction.
+	code, body = do(t, srv, http.MethodPost, "/api/v1/admin/shared-mailboxes/help@beta.test/members",
+		map[string]any{"member": "member@acme.test", "level": "editor"}, opsHeaders)
+	if code != http.StatusForbidden {
+		t.Fatalf("granting on B's mailbox = %d %v, want 403", code, body)
+	}
+	code, body = do(t, srv, http.MethodDelete, "/api/v1/admin/shared-mailboxes/help@beta.test/members",
+		map[string]any{"member": "member@acme.test"}, opsHeaders)
+	if code != http.StatusForbidden {
+		t.Fatalf("revoking on B's mailbox = %d %v, want 403", code, body)
+	}
+
+	// Revoking from A's mailbox succeeds and is audited the same way.
+	code, body = do(t, srv, http.MethodDelete, grantPath,
+		map[string]any{"member": "member@acme.test"}, opsHeaders)
+	if code != http.StatusNoContent {
+		t.Fatalf("revoking on A's mailbox = %d %v, want 204", code, body)
+	}
+	assertSharedAudit(t, db, "shared_mailbox.revoke", "ops@acme.test", "team@acme.test", "member@acme.test")
+
+	// Somebody with no role at all is refused the member routes outright.
+	plainHeaders := mailUser(t, srv, db, "plain@acme.test")
+	code, _ = do(t, srv, http.MethodPost, grantPath,
+		map[string]any{"member": "member@acme.test", "level": "read"}, plainHeaders)
+	if code != http.StatusForbidden {
+		t.Errorf("a plain user granted access = %d, want 403", code)
+	}
+	code, _ = do(t, srv, http.MethodGet, "/api/v1/admin/shared-mailboxes", nil, plainHeaders)
+	if code != http.StatusForbidden {
+		t.Errorf("a plain user listed shared mailboxes = %d, want 403", code)
+	}
+}
+
+// assertSharedAudit checks that one audit entry names the actor, the mailbox and
+// the member for the given action.
+func assertSharedAudit(t *testing.T, db *sqlx.DB, action, actor, mailbox, member string) {
+	t.Helper()
+	var row struct {
+		Actor  string `db:"actor_address"`
+		Target string `db:"target_address"`
+		ID     string `db:"target_id"`
+	}
+	err := db.GetContext(context.Background(), &row,
+		`SELECT actor_address, target_address, target_id FROM audit_log
+		  WHERE action = $1 ORDER BY id DESC LIMIT 1`, action)
+	if err != nil {
+		t.Fatalf("reading the audit entry for %s: %v", action, err)
+	}
+	if !strings.EqualFold(row.Actor, actor) {
+		t.Errorf("audit actor = %q, want %q", row.Actor, actor)
+	}
+	if row.ID != mailbox {
+		t.Errorf("audit target_id = %q, want the mailbox %q", row.ID, mailbox)
+	}
+	if !strings.EqualFold(row.Target, member) {
+		t.Errorf("audit target = %q, want the member %q", row.Target, member)
 	}
 }
 
