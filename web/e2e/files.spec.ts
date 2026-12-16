@@ -57,6 +57,7 @@ test('the drive panel lists favourites and folders shared with the user', async 
   await page.locator('input[type="file"]').setInputFiles(uploadPath);
   const fileRow = page.locator('tbody tr').filter({ hasText: fileName });
   await expect(fileRow).toBeVisible({ timeout: 15000 });
+  await expect(fileRow.getByText('Text document')).toBeVisible();
 
   // Dropping a file on the table uploads it into the open folder.
   const droppedName = `dropped-${RUN}.txt`;
@@ -79,7 +80,7 @@ test('the drive panel lists favourites and folders shared with the user', async 
   await expect(page.locator('tbody tr').filter({ hasText: droppedName })).toBeVisible();
 
   // Preview shows the text, then closes.
-  await fileRow.getByRole('button', { name: fileName }).click();
+  await fileRow.locator('td').first().click();
   await expect(page.getByRole('heading', { name: fileName })).toBeVisible();
   await expect(page.getByText(content)).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
@@ -138,6 +139,6 @@ test('the drive panel lists favourites and folders shared with the user', async 
   await expect(otherPanel.getByRole('button', { name: folderName })).toBeVisible({ timeout: 15000 });
   await expect(otherPanel.getByText(USER)).toBeVisible();
   await otherPanel.getByRole('button', { name: folderName }).click();
-  await expect(other.getByRole('button', { name: fileName })).toBeVisible({ timeout: 15000 });
+  await expect(other.locator('tbody tr').filter({ hasText: fileName }).first()).toBeVisible({ timeout: 15000 });
   await other.close();
 });

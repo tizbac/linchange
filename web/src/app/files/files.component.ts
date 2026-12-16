@@ -92,7 +92,7 @@ interface DroppedNode {
               }
               @for (file of (view()?.favorite_files ?? []); track file.id) {
                 <li class="flex items-center justify-between gap-1 rounded px-1 py-1 hover:bg-slate-50">
-                  <button type="button" (click)="openFile(file)" class="flex min-w-0 items-center gap-1 text-left text-sm text-slate-700">
+                  <button type="button" (click)="openFile(file)" class="flex min-w-0 cursor-pointer items-center gap-1 text-left text-sm text-slate-700">
                     <span aria-hidden="true">{{ fileIcon(file) }}</span>
                     <span class="truncate">{{ file.name }}</span>
                   </button>
@@ -261,17 +261,17 @@ interface DroppedNode {
                   </tr>
                 }
                 @for (file of displayFiles(); track file.id) {
-                  <tr class="hover:bg-slate-50" (contextmenu)="openContext($event, undefined, file)">
+                  <tr class="cursor-pointer hover:bg-slate-50" (click)="openFile(file)" (contextmenu)="openContext($event, undefined, file)">
                     <td class="px-4 py-2">
-                      <button type="button" (click)="openFile(file)" class="flex items-center gap-2 text-left text-sm text-slate-800 hover:text-brand-700">
+                      <span class="flex items-center gap-2 text-left text-sm text-slate-800">
                         <span aria-hidden="true">{{ fileIcon(file) }}</span> {{ file.name }}
-                      </button>
+                      </span>
                     </td>
-                    <td class="px-4 py-2 text-sm text-slate-500">{{ file.mime }}</td>
+                    <td class="px-4 py-2 text-sm text-slate-500">{{ fileTypeLabel(file) }}</td>
                     <td class="px-4 py-2 text-sm text-slate-500">{{ human(file.size) }}</td>
                     <td class="px-4 py-2 text-right text-sm">
-                      <button type="button" (click)="openActionMenu($event, undefined, file)"
-                        class="rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600 hover:bg-slate-50">Actions ▾</button>
+                      <button type="button" (click)="$event.stopPropagation(); openActionMenu($event, undefined, file)"
+                        class="cursor-pointer rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600 hover:bg-slate-50">Actions ▾</button>
                     </td>
                   </tr>
                 }
@@ -793,6 +793,26 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     return `${(size / (1 << 30)).toFixed(2)} GiB`;
   }
 
+  // fileTypeLabel names a file the way a person says it, instead of showing
+  // the raw MIME value. Extensions win over the MIME header because a .docx
+  // saved with a generic content type is still a Word document.
+  protected fileTypeLabel(file: DriveFile): string {
+    const name = file.name.toLowerCase();
+    const dot = name.lastIndexOf('.');
+    const extension = dot >= 0 ? name.slice(dot + 1) : '';
+    const byExtension = FILE_TYPES[extension];
+    if (byExtension) return byExtension;
+
+    const mime = file.mime.toLowerCase().split(';')[0].trim();
+    const byMime = MIME_TYPES[mime];
+    if (byMime) return byMime;
+    if (mime.startsWith('image/')) return `${mime.slice(6).toUpperCase()} image`;
+    if (mime.startsWith('audio/')) return 'Audio';
+    if (mime.startsWith('video/')) return 'Video';
+    if (mime.startsWith('text/')) return 'Text document';
+    return 'File';
+  }
+
   protected fileIcon(file: DriveFile): string {
     if (file.mime.startsWith('image/')) return '🖼️';
     if (file.mime.startsWith('video/')) return '🎬';
@@ -1291,6 +1311,115 @@ function previewKind(file: DriveFile): FilePreview['kind'] {
   }
   return 'other';
 }
+
+// FILE_TYPES and MIME_TYPES name the file kinds the drive handles. Add an
+// entry here when a new document type maps to a craft app or a preview; the
+// fallback below keeps unknown files as "File" rather than a raw MIME value.
+const FILE_TYPES: Record<string, string> = {
+  doc: 'Word document',
+  docx: 'Word document',
+  docm: 'Word document',
+  dot: 'Word template',
+  dotx: 'Word template',
+  xls: 'Excel spreadsheet',
+  xlsx: 'Excel spreadsheet',
+  xlsm: 'Excel spreadsheet',
+  xlt: 'Excel template',
+  xltx: 'Excel template',
+  csv: 'CSV spreadsheet',
+  tsv: 'CSV spreadsheet',
+  ppt: 'Presentation',
+  pptx: 'Presentation',
+  pps: 'Presentation',
+  ppsx: 'Presentation',
+  pot: 'Presentation template',
+  potx: 'Presentation template',
+  odt: 'OpenDocument text',
+  ods: 'OpenDocument spreadsheet',
+  odp: 'OpenDocument presentation',
+  pdf: 'PDF document',
+  rtf: 'Rich text document',
+  txt: 'Text document',
+  md: 'Markdown document',
+  markdown: 'Markdown document',
+  log: 'Text document',
+  json: 'JSON file',
+  xml: 'XML file',
+  yaml: 'YAML file',
+  yml: 'YAML file',
+  html: 'HTML page',
+  htm: 'HTML page',
+  css: 'Stylesheet',
+  js: 'JavaScript file',
+  ts: 'TypeScript file',
+  png: 'PNG image',
+  jpg: 'JPEG image',
+  jpeg: 'JPEG image',
+  gif: 'GIF image',
+  bmp: 'Bitmap image',
+  webp: 'Web image',
+  svg: 'SVG image',
+  ico: 'Icon',
+  mp4: 'Video',
+  mov: 'Video',
+  avi: 'Video',
+  mkv: 'Video',
+  webm: 'Video',
+  mp3: 'Audio',
+  wav: 'Audio',
+  flac: 'Audio',
+  ogg: 'Audio',
+  m4a: 'Audio',
+  zip: 'ZIP archive',
+  tar: 'TAR archive',
+  gz: 'Gzip archive',
+  bz2: 'Bzip2 archive',
+  xz: 'XZ archive',
+  '7z': '7-Zip archive',
+  rar: 'RAR archive',
+  dxf: 'CAD drawing',
+  dwg: 'CAD drawing',
+  scad: '3D model',
+  stl: '3D model',
+  step: '3D model',
+  stp: '3D model',
+  eml: 'Email message',
+  ics: 'Calendar',
+  vcf: 'Contact card',
+  exe: 'Executable',
+  bin: 'Binary file',
+};
+
+const MIME_TYPES: Record<string, string> = {
+  'application/pdf': 'PDF document',
+  'application/zip': 'ZIP archive',
+  'application/gzip': 'Gzip archive',
+  'application/x-7z-compressed': '7-Zip archive',
+  'application/x-rar-compressed': 'RAR archive',
+  'application/x-tar': 'TAR archive',
+  'application/json': 'JSON file',
+  'application/xml': 'XML file',
+  'application/rtf': 'Rich text document',
+  'application/msword': 'Word document',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word document',
+  'application/vnd.ms-excel': 'Excel spreadsheet',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel spreadsheet',
+  'application/vnd.ms-powerpoint': 'Presentation',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'Presentation',
+  'application/vnd.oasis.opendocument.text': 'OpenDocument text',
+  'application/vnd.oasis.opendocument.spreadsheet': 'OpenDocument spreadsheet',
+  'application/vnd.oasis.opendocument.presentation': 'OpenDocument presentation',
+  'application/vnd.dxf': 'CAD drawing',
+  'model/stl': '3D model',
+  'model/step': '3D model',
+  'text/plain': 'Text document',
+  'text/markdown': 'Markdown document',
+  'text/csv': 'CSV spreadsheet',
+  'text/html': 'HTML page',
+  'text/css': 'Stylesheet',
+  'text/calendar': 'Calendar',
+  'text/vcard': 'Contact card',
+};
 
 function mimeFor(name: string): string {
   const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
