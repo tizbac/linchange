@@ -1,4 +1,5 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, inject, signal, viewChild } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth/auth.service';
 import { errorMessage } from '../core/http-error';
@@ -10,12 +11,17 @@ interface FilePreview {
   kind: 'text' | 'image' | 'pdf' | 'other';
   text?: string;
   url?: string;
+  // PDFs run in an iframe, a resource URL context Angular insists on trusting.
+  trustedUrl?: SafeResourceUrl;
 }
 
 interface CraftEditor {
   file: DriveFile;
   app: 'wordcraft' | 'gridcraft' | 'cadcraft' | 'solidcraft';
   src: string;
+  // Sanitized once: binding a fresh SafeResourceUrl on every change-detection
+  // cycle reloads the editor iframe and restarts the craft app.
+  srcTrusted: SafeResourceUrl;
   dirty: boolean;
   ready: boolean;
 }
@@ -333,7 +339,7 @@ interface ContextMenu {
             </div>
             @if (preview.kind === 'text') { <pre class="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{{ preview.text }}</pre> }
             @else if (preview.kind === 'image') { <img [src]="preview.url" alt="{{ preview.file.name }}" class="mx-auto max-h-[70vh] object-contain" /> }
-            @else if (preview.kind === 'pdf') { <iframe [src]="preview.url" title="{{ preview.file.name }}" class="h-[70vh] w-full rounded-lg border border-slate-200"></iframe> }
+            @else if (preview.kind === 'pdf') { <iframe [src]="preview.trustedUrl" title="{{ preview.file.name }}" class="h-[70vh] w-full rounded-lg border border-slate-200"></iframe> }
             @else {
               <p class="text-sm text-slate-500">No inline preview for this file. Download it@if (preview.file.craft_app) {, or edit it in {{ craftLabel(preview.file) }} }.</p>
               @if (preview.file.craft_app && preview.file.craft_available) {
@@ -357,13 +363,16 @@ interface ContextMenu {
               <button type="button" (click)="closeEditor()" class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-900">Close</button>
             </div>
           </header>
+          <!-- The craft apps are same-origin, trusted pages and talk to the host
+               through the bridge, so they are not sandboxed. A sandbox with both
+               allow-scripts and allow-same-origin is pointless anyway and only
+               produces a browser warning. -->
           <iframe
             #craftFrame
-            [src]="ed.src"
+            [src]="ed.srcTrusted"
             title="{{ craftName(ed.app) }}"
             class="h-full w-full flex-1 border-0"
             allow="fullscreen; clipboard-read; clipboard-write"
-            sandbox="allow-scripts allow-same-origin allow-downloads allow-popups allow-forms"
           ></iframe>
         </div>
       }
@@ -375,6 +384,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly orgApi = inject(OrganizationApi);
   private readonly auth = inject(AuthService);
   private readonly craftFrame = viewChild<ElementRef<HTMLIFrameElement>>('craftFrame');
+  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly view = signal<DriveView | null>(null);
   protected readonly searchView = signal<DriveView | null>(null);
@@ -649,11 +659,17 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       const blob = await this.api.download(file.id);
       const kind = previewKind(file);
+      const url = URL.createObjectURL(blob);
       if (kind === 'text') {
         this.previewFile.set({ file, kind, text: await blob.text() });
         return;
       }
-      this.previewFile.set({ file, kind, url: URL.createObjectURL(blob) });
+      this.previewFile.set({
+        file,
+        kind,
+        url,
+        trustedUrl: kind === 'pdf' ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : undefined,
+      });
     } catch (err) {
       this.error.set(errorMessage(err));
     }
@@ -661,7 +677,43 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // --- craft editors --------------------------------------------------------
 
-  protected openCraft(file: DriveFile): void {
+  // craftEditorURL builds the craft app address. StoryTold builds take `?webgl=1`
+  // to use WebGL2 instead of the experimental WebGPU backend; SolidCraft's
+  // build does not document that flag.
+  private craftEditorURL(file: DriveFile, hostMode: 'parent' | 'window', backend: 'webgl2' | 'webgpu'): string {
+    const params = new URLSearchParams();
+    if (hostMode === 'parent') params.set('host', 'parent');
+    // URLSearchParams encodes the value once; encoding it here as well would
+    // store the escaped form as the author name in the craft app.
+    params.set('author', this.auth.user() ?? '');
+    if (backend === 'webgl2' && file.craft_app !== 'solidcraft') params.set('webgl', '1');
+    const separator = file.craft_url?.includes('?') ? '&' : '?';
+    return `${file.craft_url}${separator}${params.toString()}`;
+  }
+
+  // gpuBackend reports which surface backend the craft WASM apps can use.
+  // WebGL2 is the stable choice; WebGPU is only taken when it has a real
+  // adapter, because a browser can expose navigator.gpu and still fail to
+  // create a surface (the craft app then falls back to GL on a canvas that is
+  // already in use).
+  private async gpuBackend(): Promise<'webgl2' | 'webgpu' | 'none'> {
+    try {
+      if (document.createElement('canvas').getContext('webgl2')) return 'webgl2';
+    } catch {
+      // denied or disabled: no WebGL2
+    }
+    const gpu = (navigator as unknown as { gpu?: { requestAdapter?: () => Promise<unknown> } }).gpu;
+    if (gpu?.requestAdapter) {
+      try {
+        if (await gpu.requestAdapter()) return 'webgpu';
+      } catch {
+        // no adapter
+      }
+    }
+    return 'none';
+  }
+
+  protected async openCraft(file: DriveFile): Promise<void> {
     if (!file.craft_app) return;
     if (!file.craft_url || !file.craft_available) {
       this.error.set(
@@ -669,10 +721,22 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       );
       return;
     }
-    const author = encodeURIComponent(this.auth.user() ?? '');
-    const separator = file.craft_url.includes('?') ? '&' : '?';
-    const src = `${file.craft_url}${separator}host=parent&author=${author}`;
-    this.editor.set({ file, app: file.craft_app as CraftEditor['app'], src, dirty: false, ready: false });
+    const backend = await this.gpuBackend();
+    if (backend === 'none') {
+      this.error.set(
+        `${this.craftName(file.craft_app)} needs WebGL2 or WebGPU, but this browser refused both. Enable hardware acceleration (or try a browser with WebGL2) to edit the file, or download it and use the desktop app.`,
+      );
+      return;
+    }
+    const src = this.craftEditorURL(file, 'parent', backend);
+    this.editor.set({
+      file,
+      app: file.craft_app as CraftEditor['app'],
+      src,
+      srcTrusted: this.sanitizer.bypassSecurityTrustResourceUrl(src),
+      dirty: false,
+      ready: false,
+    });
   }
 
   protected openCraftNewWindow(file: DriveFile): void {
@@ -683,9 +747,8 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       );
       return;
     }
-    const author = encodeURIComponent(this.auth.user() ?? '');
-    const separator = file.craft_url.includes('?') ? '&' : '?';
-    window.open(`${file.craft_url}${separator}author=${author}`, '_blank', 'noopener');
+    const backend = document.createElement('canvas').getContext('webgl2') ? 'webgl2' : 'webgpu';
+    window.open(this.craftEditorURL(file, 'window', backend), '_blank', 'noopener');
   }
 
   protected openEditorNewWindow(): void {
