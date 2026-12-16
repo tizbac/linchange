@@ -36,7 +36,8 @@ test('the drive panel lists favourites and folders shared with the user', async 
 
   // New folder, starred from its row.
   page.once('dialog', (dialog) => dialog.accept(folderName));
-  await page.getByRole('button', { name: 'New folder' }).click();
+  await page.getByRole('button', { name: 'New' }).click();
+  await page.locator('div.z-20').getByRole('button', { name: 'Folder', exact: true }).click();
   const folderRow = page.locator('tbody tr').filter({ hasText: folderName });
   await expect(folderRow).toBeVisible({ timeout: 15000 });
   await folderRow.getByRole('button', { name: 'Actions' }).click();

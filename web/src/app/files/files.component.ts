@@ -26,6 +26,9 @@ interface CraftEditor {
   srcTrusted: SafeResourceUrl;
   dirty: boolean;
   ready: boolean;
+  // A new document: create the drive file first, but let the craft app start
+  // blank instead of asking it to parse an empty placeholder.
+  fresh: boolean;
 }
 
 interface ContextMenu {
@@ -166,8 +169,20 @@ interface DroppedNode {
                 <button type="button" (click)="viewMode.set('list')" class="px-2 py-1.5 text-sm" [class.bg-brand-50]="viewMode() === 'list'">List</button>
                 <button type="button" (click)="viewMode.set('grid')" class="px-2 py-1.5 text-sm" [class.bg-brand-50]="viewMode() === 'grid'">Grid</button>
               </div>
-              <button type="button" (click)="createFolder()" [disabled]="busy() || v.level !== 'write'"
-                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50">New folder</button>
+              <div class="relative">
+                <button type="button" (click)="newMenu.update((open) => !open)" [disabled]="busy() || v.level !== 'write'"
+                  class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50">New ▾</button>
+                @if (newMenu()) {
+                  <div class="fixed inset-0 z-10" (click)="newMenu.set(false)"></div>
+                  <div class="absolute left-0 z-20 mt-1 w-60 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
+                    <button type="button" (click)="newMenu.set(false); createFolder()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Folder</button>
+                    <button type="button" (click)="newMenu.set(false); createCraft('wordcraft')" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">WordCraft document</button>
+                    <button type="button" (click)="newMenu.set(false); createCraft('gridcraft')" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">GridCraft spreadsheet</button>
+                    <button type="button" (click)="newMenu.set(false); createCraft('cadcraft')" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">CADCraft drawing</button>
+                    <button type="button" (click)="newMenu.set(false); createCraft('solidcraft')" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">SolidCraft model</button>
+                  </div>
+                }
+              </div>
               <label class="cursor-pointer rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800"
                 [class.opacity-50]="busy() || v.level !== 'write'">
                 Upload
@@ -439,6 +454,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly dropBusy = signal(false);
   protected readonly dropProgress = signal(0);
   protected readonly dropTotal = signal(0);
+  protected readonly newMenu = signal(false);
 
   protected searchText = '';
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -609,6 +625,44 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // --- folder/file operations ------------------------------------------------
+
+  // createCraft creates an empty drive file with the craft app's extension
+  // and opens the app on its start screen. The first Save writes the real
+  // document back into that file.
+  protected async createCraft(app: CraftEditor['app']): Promise<void> {
+    const current = this.view();
+    if (!current) return;
+    const spec = CRAFT_DOCUMENTS[app];
+    const name = window.prompt(`New ${spec.label} name`, spec.defaultName);
+    if (!name?.trim()) return;
+    const backend = await this.gpuBackend();
+    if (backend === 'none') {
+      this.error.set(
+        `${spec.label} needs WebGL2 or WebGPU, but this browser refused both. Enable hardware acceleration (or try a browser with WebGL2) first.`,
+      );
+      return;
+    }
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const file = new File([], name.trim(), { type: spec.mime });
+      const created = await this.api.upload(current.folder.id, file);
+      if (!created.craft_available) {
+        // Do not leave a placeholder behind when the optional package is absent.
+        await this.api.deleteFile(created.id);
+        this.error.set(
+          `${spec.label} is not installed. Install the optional linchange-craft package first.`,
+        );
+        return;
+      }
+      await this.refresh();
+      await this.openCraft(created, true);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
 
   protected async createFolder(): Promise<void> {
     const current = this.view();
@@ -944,7 +998,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     return 'none';
   }
 
-  protected async openCraft(file: DriveFile): Promise<void> {
+  protected async openCraft(file: DriveFile, fresh = false): Promise<void> {
     if (!file.craft_app) return;
     if (!file.craft_url || !file.craft_available) {
       this.error.set(
@@ -967,6 +1021,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       srcTrusted: this.sanitizer.bypassSecurityTrustResourceUrl(src),
       dirty: false,
       ready: false,
+      fresh,
     });
   }
 
@@ -1025,6 +1080,12 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   private async sendFileToEditor(ed: CraftEditor): Promise<void> {
     const frame = this.craftFrame()?.nativeElement;
     if (!frame || !frame.contentWindow) return;
+    if (ed.fresh) {
+      // The app shows its start screen and creates its own blank document.
+      const current = this.editor();
+      if (current) this.editor.set({ ...current, ready: true });
+      return;
+    }
     try {
       const blob = await this.api.download(ed.file.id);
       const bytes = await blob.arrayBuffer();
@@ -1311,6 +1372,29 @@ function previewKind(file: DriveFile): FilePreview['kind'] {
   }
   return 'other';
 }
+
+const CRAFT_DOCUMENTS: Record<CraftEditor['app'], { label: string; defaultName: string; mime: string }> = {
+  wordcraft: {
+    label: 'WordCraft document',
+    defaultName: 'Document.docx',
+    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  },
+  gridcraft: {
+    label: 'GridCraft spreadsheet',
+    defaultName: 'Spreadsheet.xlsx',
+    mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  },
+  cadcraft: {
+    label: 'CADCraft drawing',
+    defaultName: 'Drawing.dxf',
+    mime: 'application/dxf',
+  },
+  solidcraft: {
+    label: 'SolidCraft model',
+    defaultName: 'Model.scad',
+    mime: 'application/octet-stream',
+  },
+};
 
 // FILE_TYPES and MIME_TYPES name the file kinds the drive handles. Add an
 // entry here when a new document type maps to a craft app or a preview; the
