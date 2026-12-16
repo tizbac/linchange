@@ -146,7 +146,7 @@ func (s *Service) CraftAppFor(name string) (app, url string) {
 		return "gridcraft", s.craft.GridCraftURL
 	case ".dxf", ".dwg":
 		return "cadcraft", s.craft.CADCraftURL
-	case ".scad", ".stl", ".step", ".solidcraft":
+	case ".sc", ".scad", ".stl", ".step", ".solidcraft":
 		return "solidcraft", s.craft.SolidCraftURL
 	}
 	return "", ""

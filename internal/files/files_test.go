@@ -306,3 +306,23 @@ func TestDriveSharedFoldersAndFavorites(t *testing.T) {
 		t.Errorf("favourites after unstar = %+v", favs)
 	}
 }
+
+func TestCraftAppForExtensions(t *testing.T) {
+	db := testdb.Migrated(t)
+	svc := newService(t, db, 0)
+	// SolidCraft's own document extension is .sc as well as its interchange
+	// formats; the other apps keep their document extensions.
+	for name, app := range map[string]string{
+		"notes.docx": "wordcraft",
+		"sheet.xlsx": "gridcraft",
+		"plan.dxf":   "cadcraft",
+		"model.sc":   "solidcraft",
+		"model.scad": "solidcraft",
+		"model.stl":  "solidcraft",
+	} {
+		got, _ := svc.CraftAppFor(name)
+		if got != app {
+			t.Errorf("CraftAppFor(%q) = %q, want %q", name, got, app)
+		}
+	}
+}
