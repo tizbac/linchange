@@ -416,6 +416,9 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                       <td class="{{ cell }} font-medium">{{ book.name }}</td>
                       <td class="{{ cell }} text-slate-500">{{ book.description || '—' }}</td>
                       <td class="{{ cell }} text-right">
+                        <admin-button [disabled]="busy()" (pressed)="exportBook(book)">
+                          Export vCard
+                        </admin-button>
                         <admin-button (pressed)="toggleBookShares(book)">
                           {{ shareBookFor === book.id ? 'Hide shares' : 'Share' }}
                         </admin-button>
@@ -1035,6 +1038,27 @@ export class AdminWorkgroupManageComponent implements OnInit {
 
   protected bookSharesFor(book: AddressBook): AddressBookShare[] {
     return this.bookShares().get(book.id) ?? [];
+  }
+
+  // exportBook downloads the whole organization book as one vCard file.
+  protected async exportBook(book: AddressBook): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const blob = await this.api.exportWorkgroupAddressBook(this.id, book.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${book.slug || 'address-book'}.vcf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   // bookShareCandidates labels a person or group with the value the request

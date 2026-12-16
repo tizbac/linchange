@@ -179,6 +179,14 @@ import { OrganizationApi, OrganizationGroup } from '../core/organization/organiz
                   </p>
                 </div>
                 <div class="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    (click)="exportBook(book)"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    i18n="@@contacts.exportBook"
+                  >
+                    Export vCard
+                  </button>
                   @if (book.level === 'write') {
                     <button
                       type="button"
@@ -999,6 +1007,30 @@ export class ContactsComponent implements OnInit {
       await this.runImport(book, file);
     } catch (err) {
       this.error.set(errorMessage(err));
+    }
+  }
+
+  // exportBook downloads the selected book as a single vCard file. The server
+  // names the file from the book, so the download carries that name.
+  protected async exportBook(book: AddressBook): Promise<void> {
+    this.error.set('');
+    this.ok.set('');
+    this.busy.set(true);
+    try {
+      const blob = await this.api.exportBook(book.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${book.slug || 'address-book'}.vcf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      this.ok.set($localize`:@@contacts.exported:Address book exported.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
     }
   }
 

@@ -137,10 +137,17 @@ type Service struct {
 	credentia   *store.Credentials
 	sessions    *store.Sessions
 	headerRules *store.DomainHeaderRules
+	senders     *store.SendCounters
 
 	argon2            config.Argon2Params
 	minPasswordLength int
 	policy            policy.Policy
+	// maxDailySendLimit is the deployment's configured daily send ceiling and
+	// sendLimitsOverridable says whether domains and users may set their own
+	// values under it. Both come from mail.submission; they are what the
+	// administration API validates every send limit against.
+	maxDailySendLimit     int
+	sendLimitsOverridable bool
 }
 
 // Options are the inputs to New.
@@ -149,6 +156,11 @@ type Options struct {
 	Argon2            config.Argon2Params
 	MinPasswordLength int
 	Policy            policy.Policy
+	// MaxDailySendLimit is mail.submission.daily_send_limit: the ceiling no
+	// domain or user may be given above. Zero means no ceiling.
+	MaxDailySendLimit int
+	// DailySendLimitOverridable is mail.submission.daily_send_limit_overridable.
+	DailySendLimitOverridable bool
 }
 
 // New builds the service.
@@ -170,9 +182,12 @@ func New(opts Options) (*Service, error) {
 		credentia:         store.NewCredentials(),
 		sessions:          store.NewSessions(),
 		headerRules:       store.NewDomainHeaderRules(),
-		argon2:            opts.Argon2,
-		minPasswordLength: opts.MinPasswordLength,
-		policy:            opts.Policy,
+		senders:           store.NewSendCounters(),
+		argon2:                  opts.Argon2,
+		minPasswordLength:       opts.MinPasswordLength,
+		policy:                  opts.Policy,
+		maxDailySendLimit:       opts.MaxDailySendLimit,
+		sendLimitsOverridable:   opts.DailySendLimitOverridable,
 	}, nil
 }
 

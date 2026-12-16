@@ -88,14 +88,17 @@
                 placeholder="unlimited"
               />
             </admin-field>
-            <admin-field label="Send limit (per day)" hint="Leave empty for unlimited.">
+            <admin-field
+              label="Send limit (per day)"
+              hint="Empty inherits the domain default. It cannot exceed the domain's limit or the configured maximum."
+            >
               <input
                 class="{{ inputClass }}"
                 name="sendLimit"
                 type="number"
                 min="0"
                 [(ngModel)]="draft.sendLimit"
-                placeholder="unlimited"
+                placeholder="inherit domain limit"
               />
             </admin-field>
             <label class="sm:col-span-2 flex items-start gap-2 text-sm text-slate-700">
@@ -125,8 +128,18 @@
       }
 
       <admin-panel [bodyClass]="'p-0'">
-        <div class="px-4 pt-4">
+        <div class="flex flex-wrap items-center gap-4 px-4 pt-4">
           <admin-search [query]="query" (search)="search($event)" placeholder="Search mailboxes…" />
+          <label class="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              name="onlyExceeded"
+              class="h-4 w-4 rounded border-slate-300"
+              [ngModel]="onlyExceeded"
+              (ngModelChange)="setOnlyExceeded($event)"
+            />
+            Only at or over send limit
+          </label>
         </div>
         @if (loading()) {
           <div class="px-5 py-6"><admin-busy [busy]="true" label="Loading mailboxes…" /></div>
@@ -141,6 +154,7 @@
                 <th class="{{ head }}">State</th>
                 <th class="{{ head }}">Quota</th>
                 <th class="{{ head }}">Used</th>
+                <th class="{{ head }}">Send limit</th>
                 <th class="{{ head }} text-right">Actions</th>
               </tr>
             </thead>
@@ -183,6 +197,16 @@
                     <span class="block text-xs text-slate-400">
                       {{ u.quota_message_count }} messages
                     </span>
+                  </td>
+                  <td class="{{ cell }}">
+                    <span [class]="u.send_limit_exceeded ? 'font-medium text-rose-700' : ''">
+                      {{ u.daily_send_used }} / {{ sendLimitLabel(u) }}
+                    </span>
+                    @if (u.send_limit_exceeded) {
+                      <span class="mt-1 block text-xs text-rose-600">at or over limit</span>
+                    } @else if (u.daily_send_limit === null) {
+                      <span class="mt-1 block text-xs text-slate-400">inherits domain limit</span>
+                    }
                   </td>
                   <td class="{{ cell }}">
                     <admin-dropdown>
@@ -272,16 +296,25 @@
                 [placeholder]="target.quota_bytes === null ? 'unlimited' : ''"
               />
             </admin-field>
-            <admin-field label="Send limit (per day)" hint="Empty means unlimited.">
+            <admin-field
+              label="Send limit (per day)"
+              hint="Empty inherits the domain default. It cannot exceed the domain's limit or the configured maximum."
+            >
               <input
                 class="{{ inputClass }}"
                 name="sendLimit"
                 type="number"
                 min="0"
                 [(ngModel)]="sendLimit"
-                [placeholder]="target.daily_send_limit === null ? 'unlimited' : ''"
+                [placeholder]="target.daily_send_limit === null ? 'inherit domain limit' : ''"
               />
             </admin-field>
+            @if (target.daily_send_used !== undefined) {
+              <p class="sm:col-span-2 text-xs text-slate-500">
+                Sent today: {{ target.daily_send_used }} of
+                {{ target.effective_daily_send_limit > 0 ? target.effective_daily_send_limit : 'unlimited' }}.
+              </p>
+            }
             <div class="sm:col-span-2 flex items-center gap-3">
               <admin-button variant="primary" type="submit" [disabled]="busy()">Save quota</admin-button>
               <admin-button (pressed)="quotaFor.set(null)">Cancel</admin-button>

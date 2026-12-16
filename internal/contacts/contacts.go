@@ -527,6 +527,65 @@ func (s *Service) Cards(ctx context.Context, owner string, bookID int64) ([]Entr
 	return out, nil
 }
 
+// ExportVCard returns every card in a book as one vCard file, with the file
+// name the download should carry. Read access is the whole requirement: a book
+// the caller can open — their own, one shared with them, or their
+// organization's directory — can be exported, and a book they cannot open is
+// refused rather than silently emptied.
+func (s *Service) ExportVCard(ctx context.Context, owner string, bookID int64) ([]byte, string, error) {
+	access, ok, err := s.require(ctx, owner, bookID, store.AddressBookShareRead)
+	if err != nil {
+		return nil, "", err
+	}
+	if !ok {
+		return nil, "", ErrDenied
+	}
+	rows, err := s.books.ListContacts(ctx, s.db, bookID)
+	if err != nil {
+		return nil, "", translate(err)
+	}
+	return encodeBookVCard(rows, access.Name)
+}
+
+// ExportWorkgroupBookVCard exports a book the organization owns. The
+// administration API is the only caller, and the book must belong to the
+// named workgroup, so an id from one organization cannot be read through
+// another's route.
+func (s *Service) ExportWorkgroupBookVCard(ctx context.Context, workgroupID, bookID int64) ([]byte, string, error) {
+	book, err := s.books.Get(ctx, s.db, bookID)
+	if err != nil {
+		return nil, "", translate(err)
+	}
+	if book.WorkgroupID == nil || *book.WorkgroupID != workgroupID {
+		return nil, "", ErrNotFound
+	}
+	rows, err := s.books.ListContacts(ctx, s.db, bookID)
+	if err != nil {
+		return nil, "", translate(err)
+	}
+	return encodeBookVCard(rows, book.Name)
+}
+
+// encodeBookVCard joins stored cards into one file. Each card is already a
+// complete BEGIN/END block; the only work is making sure the lines end in CRLF
+// as RFC 6350 requires and that one card cannot run into the next.
+func encodeBookVCard(rows []store.AddressContact, name string) ([]byte, string, error) {
+	var buf bytes.Buffer
+	for _, row := range rows {
+		card := strings.ReplaceAll(row.VCard, "\r\n", "\n")
+		card = strings.ReplaceAll(card, "\n", "\r\n")
+		if card != "" && !strings.HasSuffix(card, "\r\n") {
+			card += "\r\n"
+		}
+		buf.WriteString(card)
+	}
+	slug := slugify(name)
+	if slug == "" {
+		slug = "address-book"
+	}
+	return buf.Bytes(), slug + ".vcf", nil
+}
+
 // CountCards returns how many cards a book holds.
 func (s *Service) CountCards(ctx context.Context, owner string, bookID int64) (int, error) {
 	if _, ok, err := s.require(ctx, owner, bookID, store.AddressBookShareRead); err != nil {

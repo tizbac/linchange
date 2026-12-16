@@ -77,9 +77,18 @@ import { AdminPageComponent } from '../core/admin/admin-page.component';
               <admin-field label="Quota (MiB)" hint="Empty means inherit the domain default.">
                 <input class="{{ inputClass }}" name="quota" type="number" min="0" [(ngModel)]="quotaMiB" />
               </admin-field>
-              <admin-field label="Send limit (per day)" hint="Empty means unlimited.">
+              <admin-field
+                label="Send limit (per day)"
+                hint="Empty inherits the domain default. It cannot exceed the domain's limit or the configured maximum."
+              >
                 <input class="{{ inputClass }}" name="sendLimit" type="number" min="0" [(ngModel)]="sendLimit" />
               </admin-field>
+              @if (u.daily_send_used !== undefined) {
+                <p class="sm:col-span-2 text-xs text-slate-500">
+                  Sent today: {{ u.daily_send_used }} of
+                  {{ u.effective_daily_send_limit > 0 ? u.effective_daily_send_limit : 'unlimited' }}.
+                </p>
+              }
               <admin-field label="Timezone" hint="IANA name, for example Europe/Rome.">
                 <input class="{{ inputClass }}" name="timezone" [(ngModel)]="timezone" placeholder="UTC" />
               </admin-field>

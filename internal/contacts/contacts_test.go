@@ -345,6 +345,88 @@ func TestVCardImportPreviewsAndSkipsDuplicates(t *testing.T) {
 	}
 }
 
+func TestExportVCardReturnsWholeBookAndRespectsAccess(t *testing.T) {
+	db := testdb.Migrated(t)
+	ctx := context.Background()
+	wg := seedOrganization(t, db)
+	seedUser(t, db, "alice@example.com", true)
+	seedUser(t, db, "bob@example.com", false)
+	svc := contacts.New(db, nil)
+
+	book, err := svc.EnsurePersonal(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatalf("personal book: %v", err)
+	}
+	for _, in := range []contacts.Input{
+		{DisplayName: "Bob Work", Emails: []contacts.Email{{Value: "bob@example.com"}}},
+		{DisplayName: "Carol Supplier", Emails: []contacts.Email{{Value: "carol@outside.example"}}},
+	} {
+		if _, err := svc.CreateCard(ctx, "alice@example.com", book.ID, in); err != nil {
+			t.Fatalf("creating card: %v", err)
+		}
+	}
+
+	data, filename, err := svc.ExportVCard(ctx, "alice@example.com", book.ID)
+	if err != nil {
+		t.Fatalf("ExportVCard: %v", err)
+	}
+	if !strings.HasSuffix(filename, ".vcf") {
+		t.Errorf("filename = %q, want a .vcf name", filename)
+	}
+	if got := strings.Count(string(data), "BEGIN:VCARD"); got != 2 {
+		t.Errorf("export holds %d cards, want 2:\n%s", got, data)
+	}
+	if !strings.Contains(string(data), "Bob Work") || !strings.Contains(string(data), "Carol Supplier") {
+		t.Errorf("export is missing a card:\n%s", data)
+	}
+	// The file must parse as vCards, not merely contain the right words.
+	dec := vcard.NewDecoder(strings.NewReader(string(data)))
+	parsed := 0
+	for {
+		card, err := dec.Decode()
+		if err != nil && err.Error() == "EOF" {
+			break
+		}
+		if err != nil {
+			t.Fatalf("decoding exported card: %v", err)
+		}
+		if card == nil {
+			break
+		}
+		parsed++
+	}
+	if parsed != 2 {
+		t.Errorf("export parsed as %d cards, want 2", parsed)
+	}
+
+	// Bob cannot export a book he cannot see, even by its id.
+	if _, _, err := svc.ExportVCard(ctx, "bob@example.com", book.ID); !errors.Is(err, contacts.ErrDenied) {
+		t.Errorf("stranger export = %v, want ErrDenied", err)
+	}
+
+	// An organization's own book exports through the administration route's
+	// service method, and only under the workgroup that owns it.
+	shared, err := svc.CreateWorkgroupBook(ctx, "alice@example.com", wg.ID, "Suppliers", "")
+	if err != nil {
+		t.Fatalf("workgroup book: %v", err)
+	}
+	if _, err := svc.CreateCard(ctx, "alice@example.com", shared.ID, contacts.Input{
+		DisplayName: "Acme Parts", Emails: []contacts.Email{{Value: "parts@acme.example"}},
+	}); err != nil {
+		t.Fatalf("shared card: %v", err)
+	}
+	data, _, err = svc.ExportWorkgroupBookVCard(ctx, wg.ID, shared.ID)
+	if err != nil {
+		t.Fatalf("ExportWorkgroupBookVCard: %v", err)
+	}
+	if got := strings.Count(string(data), "BEGIN:VCARD"); got != 1 {
+		t.Errorf("workgroup export holds %d cards, want 1:\n%s", got, data)
+	}
+	if _, _, err := svc.ExportWorkgroupBookVCard(ctx, 999999, shared.ID); !errors.Is(err, contacts.ErrNotFound) {
+		t.Errorf("export through the wrong workgroup = %v, want ErrNotFound", err)
+	}
+}
+
 func TestSearchPrefersThePersonalBookAndNamesItsSource(t *testing.T) {
 	db := testdb.Migrated(t)
 	ctx := context.Background()

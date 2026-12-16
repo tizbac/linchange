@@ -102,6 +102,12 @@ func (q *Quotas) Exceeded(ctx context.Context, qr Querier, owner string, limit i
 // deployment's global value, optionally overridden first by the address's
 // domain and then by the user's own setting when overridable is true. Zero
 // means unlimited.
+//
+// The global configuration value is a ceiling, not just a starting point: when
+// it is positive, no domain or per-user override may resolve above it, and an
+// override of zero ("unlimited" at that level) is clamped to it as well. An
+// administrator therefore cannot hand somebody a bigger cap than the deployment
+// allows, even by writing the row directly.
 func EffectiveDailySendLimit(ctx context.Context, q Querier, address string, global int, overridable bool) (int, error) {
 	if !overridable {
 		return global, nil
@@ -130,7 +136,31 @@ func EffectiveDailySendLimit(ctx context.Context, q Querier, address string, glo
 	default:
 		return 0, fmt.Errorf("store: resolving user send limit for %s: %w", address, err)
 	}
+	if global > 0 && (limit == 0 || limit > global) {
+		limit = global
+	}
 	return limit, nil
+}
+
+// SendLimitFor resolves the effective daily send cap for one address without
+// re-reading the user row the caller already holds. It is the resolution rule
+// the administration list uses to show what each account is limited to, and it
+// must agree with EffectiveDailySendLimit.
+func SendLimitFor(address string, domainLimit, userLimit *int, global int, overridable bool) int {
+	if !overridable {
+		return global
+	}
+	limit := global
+	if domainLimit != nil {
+		limit = *domainLimit
+	}
+	if userLimit != nil {
+		limit = *userLimit
+	}
+	if global > 0 && (limit == 0 || limit > global) {
+		limit = global
+	}
+	return limit
 }
 
 // SendCounter is how much one principal has sent on one UTC day. The cap is
@@ -182,6 +212,46 @@ func (s *SendCounters) Today(ctx context.Context, qr Querier, owner string) (Sen
 		return SendCounter{}, fmt.Errorf("store: reading send counter: %w", err)
 	}
 	return row, nil
+}
+
+// TodayBatch returns today's counts for many owners in one query. Owners with
+// no row are absent from the map, which the caller reads as zero.
+func (s *SendCounters) TodayBatch(ctx context.Context, qr Querier, owners []string) (map[string]int, error) {
+	out := make(map[string]int, len(owners))
+	if len(owners) == 0 {
+		return out, nil
+	}
+	// The placeholders are written out rather than expanded through sqlx.In:
+	// the querier may be a transaction, and the expansion depends on the
+	// driver's placeholder style.
+	placeholders := make([]string, len(owners))
+	args := make([]any, 0, len(owners))
+	for i, owner := range owners {
+		placeholders[i] = fmt.Sprintf("$%d", i+1)
+		args = append(args, owner)
+	}
+	query := fmt.Sprintf(`
+		SELECT owner, count
+		FROM send_counters
+		WHERE owner IN (%s) AND day = date_trunc('day', now() AT TIME ZONE 'UTC')::date`,
+		strings.Join(placeholders, ","))
+	rows, err := qr.QueryxContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: reading send counters: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var owner string
+		var count int
+		if err := rows.Scan(&owner, &count); err != nil {
+			return nil, fmt.Errorf("store: scanning send counter: %w", err)
+		}
+		out[strings.ToLower(owner)] = count
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterating send counters: %w", err)
+	}
+	return out, nil
 }
 
 func todayUTC() time.Time {

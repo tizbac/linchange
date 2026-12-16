@@ -35,6 +35,7 @@ func (s *Server) mountContacts(r chi.Router) {
 		r.Patch("/{id}", s.handleUpdateAddressBook)
 		r.Delete("/{id}", s.handleDeleteAddressBook)
 
+		r.Get("/{id}/export", s.handleExportAddressBook)
 		r.Get("/{id}/contacts", s.handleListContacts)
 		r.Post("/{id}/contacts", s.handleCreateContact)
 		r.Post("/{id}/contacts/import/preview", s.handleContactImportPreview)
@@ -80,6 +81,23 @@ func (s *Server) handleCreateAddressBook(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	s.writeJSON(w, http.StatusCreated, book)
+}
+
+// handleExportAddressBook answers a request for the whole book as one vCard
+// file. The book's own access rules are the authorization: anyone who can read
+// the book may export it, and anyone who cannot is refused.
+func (s *Server) handleExportAddressBook(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "invalid address book id")
+		return
+	}
+	data, filename, err := s.contacts.ExportVCard(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeContactError(w, err)
+		return
+	}
+	serveDownload(w, "text/vcard; charset=utf-8", filename, data)
 }
 
 func (s *Server) handleGetAddressBook(w http.ResponseWriter, r *http.Request) {

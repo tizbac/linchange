@@ -545,7 +545,7 @@ func TestSendEnforcesRecipientAndDailyLimits(t *testing.T) {
 	db := testMigratedDB(t)
 	cfg := testConfig()
 	cfg.Mail.RecipientsPerMessage = 1
-	cfg.Mail.Submission.DailySendLimit = 1
+	cfg.Mail.Submission.DailySendLimit = 2
 	cfg.Mail.Submission.DailySendLimitOverridable = true
 	blobs := testBlobs(t)
 	srv, err := httpapi.New(httpapi.Options{DB: db, Config: cfg, Blobs: blobs, Captcha: testCaptcha(t)})
@@ -570,17 +570,22 @@ func TestSendEnforcesRecipientAndDailyLimits(t *testing.T) {
 	if code, body := sendOne(); code != http.StatusAccepted {
 		t.Fatalf("first send = %d %v, want 202", code, body)
 	}
+	if code, body := sendOne(); code != http.StatusAccepted {
+		t.Fatalf("second send at the daily cap = %d %v, want 202", code, body)
+	}
 	if code, body := sendOne(); code != http.StatusForbidden {
-		t.Fatalf("second send over daily cap = %d %v, want 403", code, body)
+		t.Fatalf("third send over daily cap = %d %v, want 403", code, body)
 	}
 
-	// A per-user override raises the cap when overrides are allowed.
-	exec(t, db, `UPDATE users SET daily_send_limit = 2 WHERE address = 'alice@example.com'`)
-	if code, body := sendOne(); code != http.StatusAccepted {
-		t.Fatalf("send with raised daily cap = %d %v, want 202", code, body)
-	}
+	// A per-user override may lower the cap, but it can never raise somebody
+	// above the configured ceiling: 99 clamps to 2, which alice is already at.
+	exec(t, db, `UPDATE users SET daily_send_limit = 99 WHERE address = 'alice@example.com'`)
 	if code, body := sendOne(); code != http.StatusForbidden {
-		t.Fatalf("send over raised cap = %d %v, want 403", code, body)
+		t.Fatalf("send with an override above the configured ceiling = %d %v, want 403", code, body)
+	}
+	exec(t, db, `UPDATE users SET daily_send_limit = 1 WHERE address = 'alice@example.com'`)
+	if code, body := sendOne(); code != http.StatusForbidden {
+		t.Fatalf("send under a lowered override = %d %v, want 403", code, body)
 	}
 
 	var outbox, counter int

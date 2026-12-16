@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/mail"
 	"strings"
@@ -18,6 +19,13 @@ type UserView struct {
 	store.User
 	QuotaUsedBytes    int64 `json:"quota_used_bytes"`
 	QuotaMessageCount int64 `json:"quota_message_count"`
+	// DailySendUsed is what the account has sent today, and
+	// EffectiveDailySendLimit the cap that applies to it after the domain and
+	// configuration ceilings. SendLimitExceeded is true when the account is at
+	// or over that cap, which is what the administration list filters on.
+	DailySendUsed           int `json:"daily_send_used"`
+	EffectiveDailySendLimit int `json:"effective_daily_send_limit"`
+	SendLimitExceeded       bool
 }
 
 // CreateUserRequest is a request to provision a principal.
@@ -60,6 +68,9 @@ func (s *Service) CreateUser(ctx context.Context, actor policy.Principal, req Cr
 	recovery, perr := normalisePersonalEmail(req.RecoveryEmail)
 	if perr != nil {
 		return store.User{}, perr
+	}
+	if err := s.validateDailySendLimit(ctx, s.db, req.Address, req.DailySendLimit); err != nil {
+		return store.User{}, err
 	}
 
 	// A local user needs a password. A directory or shared principal is
@@ -212,6 +223,9 @@ func (s *Service) UpdateUser(ctx context.Context, actor policy.Principal, addres
 		}
 		dailyLimit := before.DailySendLimit
 		if req.DailySendLimit != nil {
+			if err := s.validateDailySendLimit(ctx, q, address, req.DailySendLimit); err != nil {
+				return err
+			}
 			dailyLimit = req.DailySendLimit
 		}
 		if req.RecoveryEmail != nil {
@@ -342,6 +356,9 @@ func (s *Service) SetUserLimits(ctx context.Context, actor policy.Principal, add
 			return mapStore(err)
 		}
 		if setDaily {
+			if err := s.validateDailySendLimit(ctx, q, address, daily); err != nil {
+				return err
+			}
 			if err := s.users.SetDailySendLimit(ctx, q, address, daily); err != nil {
 				return mapStore(err)
 			}
@@ -435,15 +452,74 @@ func (s *Service) ListUsers(ctx context.Context, actor policy.Principal) ([]User
 	if err != nil {
 		return nil, err
 	}
+	addresses := make([]string, 0, len(users))
+	for _, u := range users {
+		addresses = append(addresses, u.Address)
+	}
+	used, err := s.senders.TodayBatch(ctx, s.db, addresses)
+	if err != nil {
+		return nil, err
+	}
+	// The domain limits are resolved once for the whole list rather than per
+	// user: the page shows the ceiling each account actually lives under.
+	domains, err := s.domains.List(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	domainLimits := make(map[string]*int, len(domains))
+	for i := range domains {
+		domainLimits[strings.ToLower(domains[i].Name)] = domains[i].DailySendLimit
+	}
+
 	out := make([]UserView, 0, len(users))
 	for _, u := range users {
 		usage, err := s.quotas.Get(ctx, s.db, u.Address)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, UserView{User: u, QuotaUsedBytes: usage.UsedBytes, QuotaMessageCount: usage.MessageCount})
+		_, domain, _ := strings.Cut(strings.ToLower(u.Address), "@")
+		limit := store.SendLimitFor(u.Address, domainLimits[domain], u.DailySendLimit,
+			s.maxDailySendLimit, s.sendLimitsOverridable)
+		sent := used[strings.ToLower(u.Address)]
+		out = append(out, UserView{
+			User:                     u,
+			QuotaUsedBytes:           usage.UsedBytes,
+			QuotaMessageCount:        usage.MessageCount,
+			DailySendUsed:            sent,
+			EffectiveDailySendLimit:  limit,
+			SendLimitExceeded:        limit > 0 && sent >= limit,
+		})
 	}
 	return out, nil
+}
+
+// validateDailySendLimit refuses a per-user cap the deployment does not allow:
+// above the domain's own limit when the domain has one, and otherwise above the
+// configured ceiling. Zero means "inherit the domain default" and is always
+// accepted; it is still clamped to the ceiling when the limit is applied.
+func (s *Service) validateDailySendLimit(ctx context.Context, q store.Querier, address string, limit *int) error {
+	if limit == nil {
+		return nil
+	}
+	if *limit < 0 {
+		return fmt.Errorf("%w: a daily send limit cannot be negative", ErrInvalid)
+	}
+	if *limit == 0 {
+		return nil
+	}
+	ceiling := s.maxDailySendLimit
+	_, domain, _ := strings.Cut(strings.ToLower(strings.TrimSpace(address)), "@")
+	if d, err := s.domains.Get(ctx, q, domain); err == nil && d.DailySendLimit != nil && *d.DailySendLimit > 0 {
+		if ceiling == 0 || *d.DailySendLimit < ceiling {
+			ceiling = *d.DailySendLimit
+		}
+	} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("admin: resolving the domain send limit: %w", err)
+	}
+	if ceiling > 0 && *limit > ceiling {
+		return fmt.Errorf("%w: the daily send limit cannot exceed %d", ErrInvalid, ceiling)
+	}
+	return nil
 }
 
 // validAddress rejects anything that is not a plain address, so a mistake at

@@ -64,6 +64,12 @@ export interface User {
   created_at: string;
   quota_used_bytes: number;
   quota_message_count: number;
+  // Today's outbound count and the cap in force after the domain and
+  // configured ceilings. send_limit_exceeded marks accounts at or over their
+  // cap, which the user list can filter to.
+  daily_send_used: number;
+  effective_daily_send_limit: number;
+  send_limit_exceeded: boolean;
 }
 
 export type AliasTargetKind = 'user' | 'shared' | 'workgroup';

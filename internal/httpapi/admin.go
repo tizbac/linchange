@@ -275,6 +275,7 @@ func mountAdminRoutes(r chi.Router, s *Server) {
 			r.Get("/address-books", s.listWorkgroupAddressBooks)
 			r.Post("/address-books", s.createWorkgroupAddressBook)
 			r.Route("/address-books/{bookID}", func(r chi.Router) {
+				r.Get("/export", s.exportWorkgroupAddressBook)
 				r.Get("/shares", s.listWorkgroupAddressBookShares)
 				r.Post("/shares", s.shareWorkgroupAddressBook)
 				r.Delete("/shares/{shareID}", s.unshareWorkgroupAddressBook)
@@ -577,14 +578,33 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
 		adminErrors(w, s, err)
 		return
 	}
+	// The filter runs before the page, so the total describes the filtered set
+	// and "who is at their send limit" is one query away rather than a slice of
+	// whatever page happens to be open.
+	onlyExceeded := parseBoolFlag(r.URL.Query().Get("send_limit_exceeded"))
 	views := make([]userView, 0, len(users))
 	for _, u := range users {
+		if onlyExceeded && !u.SendLimitExceeded {
+			continue
+		}
 		views = append(views, viewUser(u))
 	}
 	out, total := pageAdmin(views, opts)
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"users": out, "total": total, "limit": opts.Limit, "offset": opts.Offset,
 	})
+}
+
+// parseBoolFlag reads the "yes please" spellings a browser query string uses.
+// Anything unrecognised is false, so a typo filters nothing rather than
+// silently hiding the list.
+func parseBoolFlag(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
@@ -1826,6 +1846,12 @@ type userView struct {
 	CreatedAt          string `json:"created_at"`
 	QuotaUsedBytes     int64  `json:"quota_used_bytes"`
 	QuotaMessageCount  int64  `json:"quota_message_count"`
+	// DailySendUsed is today's outbound count and EffectiveDailySendLimit the
+	// cap in force after the domain and configured ceilings. SendLimitExceeded
+	// marks the accounts at or over their cap, which the list can filter to.
+	DailySendUsed           int  `json:"daily_send_used"`
+	EffectiveDailySendLimit int  `json:"effective_daily_send_limit"`
+	SendLimitExceeded       bool `json:"send_limit_exceeded"`
 }
 
 func viewUser(u admin.UserView) userView {
@@ -1846,6 +1872,9 @@ func viewUser(u admin.UserView) userView {
 		CreatedAt:          u.CreatedAt.UTC().Format(time.RFC3339),
 		QuotaUsedBytes:     u.QuotaUsedBytes,
 		QuotaMessageCount:  u.QuotaMessageCount,
+		DailySendUsed:           u.DailySendUsed,
+		EffectiveDailySendLimit: u.EffectiveDailySendLimit,
+		SendLimitExceeded:       u.SendLimitExceeded,
 	}
 }
 
@@ -2770,6 +2799,32 @@ func (s *Server) createWorkgroupAddressBook(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	s.writeJSON(w, http.StatusCreated, book)
+}
+
+// exportWorkgroupAddressBook hands an administrator the whole organization
+// book as one vCard download. The book must belong to the named workgroup, so
+// an id copied from another organization is a 404 rather than a read.
+func (s *Server) exportWorkgroupAddressBook(w http.ResponseWriter, r *http.Request) {
+	workgroupID, ok := pathID(r, "id")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid workgroup id")
+		return
+	}
+	bookID, ok := pathID(r, "bookID")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid address book id")
+		return
+	}
+	if err := s.admin.CanAdmin(Principal(r.Context())); err != nil {
+		adminErrors(w, s, err)
+		return
+	}
+	data, filename, err := s.contacts.ExportWorkgroupBookVCard(r.Context(), workgroupID, bookID)
+	if err != nil {
+		adminErrors(w, s, err)
+		return
+	}
+	serveDownload(w, "text/vcard; charset=utf-8", filename, data)
 }
 
 func (s *Server) listWorkgroupAddressBookShares(w http.ResponseWriter, r *http.Request) {

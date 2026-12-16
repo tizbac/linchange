@@ -56,6 +56,8 @@ export class AdminUsersComponent implements OnInit {
   protected readonly total = signal(0);
   protected query = '';
   protected page = 1;
+  // When set, the list only shows accounts at or over their daily send limit.
+  protected onlyExceeded = false;
   protected readonly pageSize = 20;
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
@@ -104,6 +106,7 @@ export class AdminUsersComponent implements OnInit {
     try {
       const res = await this.api.listUsers({
         search: this.query || undefined,
+        sendLimitExceeded: this.onlyExceeded || undefined,
         limit: this.pageSize,
         offset: (this.page - 1) * this.pageSize,
       });
@@ -120,6 +123,18 @@ export class AdminUsersComponent implements OnInit {
     this.query = value;
     this.page = 1;
     void this.reload();
+  }
+
+  protected setOnlyExceeded(value: boolean): void {
+    this.onlyExceeded = value;
+    this.page = 1;
+    void this.reload();
+  }
+
+  // sendLimitLabel renders an account's cap: zero means the deployment sets no
+  // ceiling, which the table shows as "unlimited" rather than a bare 0.
+  protected sendLimitLabel(u: User): string {
+    return u.effective_daily_send_limit > 0 ? String(u.effective_daily_send_limit) : 'unlimited';
   }
 
   protected goPage(page: number): void {

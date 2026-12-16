@@ -58,6 +58,8 @@ export interface AdminListFilter {
   search?: string;
   limit?: number;
   offset?: number;
+  // Only the users at or over their daily send limit (user list only).
+  sendLimitExceeded?: boolean;
 }
 
 function listQuery(filter: AdminListFilter = {}): string {
@@ -65,6 +67,7 @@ function listQuery(filter: AdminListFilter = {}): string {
   if (filter.search) parts.push(`q=${encodeURIComponent(filter.search)}`);
   if (filter.limit) parts.push(`limit=${filter.limit}`);
   if (filter.offset) parts.push(`offset=${filter.offset}`);
+  if (filter.sendLimitExceeded) parts.push('send_limit_exceeded=true');
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
@@ -562,6 +565,16 @@ export class AdminApi {
 
   unshareWorkgroupAddressBook(id: number, bookID: number, shareID: number): Promise<void> {
     return this.request('delete', `/workgroups/${id}/address-books/${bookID}/shares/${shareID}`, null) as Promise<void>;
+  }
+
+  // exportWorkgroupAddressBook downloads the whole organization book as one
+  // vCard file.
+  exportWorkgroupAddressBook(id: number, bookID: number): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${API}/workgroups/${id}/address-books/${bookID}/export`, {
+        responseType: 'blob',
+      }),
+    );
   }
 
   createWorkgroupCalendar(

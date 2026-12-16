@@ -57,6 +57,14 @@ export class ContactsApi {
     return this.request('delete', `/address-books/${bookID}/contacts/${id}`);
   }
 
+  // exportBook downloads the whole book as one vCard file. Read access to the
+  // book is the only requirement, so shared and organization books export too.
+  exportBook(bookID: number): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${API}/address-books/${bookID}/export`, { responseType: 'blob' }),
+    );
+  }
+
   // previewImport parses a vCard file without writing anything. The caller
   // uses it to show duplicate warnings when the file holds more than one card.
   previewImport(bookID: number, file: File): Promise<{ contacts: VCardPreview[]; total: number }> {

@@ -824,9 +824,11 @@ func Provision(ctx context.Context, ui UI, db *sqlx.DB, cfg *config.Config, a An
 	}
 
 	svc, err := admin.New(admin.Options{
-		DB:                db,
-		Argon2:            cfg.Auth.Local.Argon2,
-		MinPasswordLength: cfg.Auth.Local.MinPasswordLength,
+		DB:                        db,
+		Argon2:                    cfg.Auth.Local.Argon2,
+		MinPasswordLength:         cfg.Auth.Local.MinPasswordLength,
+		MaxDailySendLimit:         cfg.Mail.Submission.DailySendLimit,
+		DailySendLimitOverridable: cfg.Mail.Submission.DailySendLimitOverridable,
 	})
 	if err != nil {
 		return err

@@ -16,9 +16,26 @@ import (
 
 func ptr[T any](v T) *T { return &v }
 
+// validateDomainDailySendLimit refuses a domain cap above the deployment's
+// configured ceiling. The domain limit is the default its users inherit, so a
+// domain that could exceed the configuration could lift every account above it.
+func (s *Service) validateDomainDailySendLimit(limit *int) error {
+	if limit == nil || *limit <= 0 {
+		return nil
+	}
+	if s.maxDailySendLimit > 0 && *limit > s.maxDailySendLimit {
+		return fmt.Errorf("%w: the domain daily send limit cannot exceed the configured maximum of %d",
+			ErrInvalid, s.maxDailySendLimit)
+	}
+	return nil
+}
+
 // CreateDomain adds a domain.
 func (s *Service) CreateDomain(ctx context.Context, actor policy.Principal, req store.CreateDomainRequest) (store.Domain, error) {
 	if err := requireAdmin(actor); err != nil {
+		return store.Domain{}, err
+	}
+	if err := s.validateDomainDailySendLimit(req.DailySendLimit); err != nil {
 		return store.Domain{}, err
 	}
 	var (
@@ -47,6 +64,9 @@ func (s *Service) CreateDomain(ctx context.Context, actor policy.Principal, req 
 // UpdateDomain changes a domain.
 func (s *Service) UpdateDomain(ctx context.Context, actor policy.Principal, name string, req store.UpdateDomainRequest) (store.Domain, error) {
 	if err := requireAdmin(actor); err != nil {
+		return store.Domain{}, err
+	}
+	if err := s.validateDomainDailySendLimit(req.DailySendLimit); err != nil {
 		return store.Domain{}, err
 	}
 	var updated store.Domain

@@ -1379,6 +1379,128 @@ func membersOf(body map[string]any) []string {
 // Saving the mailbox edit screen sends quota and daily send limit together.
 // The endpoint used to reject the second field as unknown, which surfaced as
 // "malformed request" after the rest of the form had already been saved.
+// The administration API may not hand out a send limit above the ceilings the
+// deployment imposes: the domain's own limit when it has one, and otherwise
+// the configured maximum. Neither may a domain itself be given a limit above
+// the configured maximum.
+func TestSendLimitCapsEnforcedByAdminAPI(t *testing.T) {
+	db := testMigratedDB(t)
+	cfg := testConfig()
+	cfg.Mail.Submission.DailySendLimit = 10
+	cfg.Mail.Submission.DailySendLimitOverridable = true
+	srv, err := httpapi.New(httpapi.Options{
+		DB: db, Config: cfg, Blobs: testBlobs(t), Captcha: testCaptcha(t),
+	})
+	if err != nil {
+		t.Fatalf("building server: %v", err)
+	}
+	_, headers := seedAdmin(t, srv, db)
+	seedUser(t, db, "bob@example.com", "local", true, true)
+
+	// A domain cap of five becomes the ceiling for its users.
+	code, body := do(t, srv, http.MethodPatch, "/api/v1/admin/domains/example.com",
+		map[string]any{"daily_send_limit": 5}, headers)
+	if code != http.StatusOK {
+		t.Fatalf("setting the domain limit = %d %v, want 200", code, body)
+	}
+
+	quotaURL := "/api/v1/admin/users/bob@example.com/quota"
+	code, body = do(t, srv, http.MethodPut, quotaURL, map[string]any{
+		"quota_bytes": nil, "daily_send_limit": 6,
+	}, headers)
+	if code != http.StatusBadRequest {
+		t.Fatalf("user limit above the domain cap = %d %v, want 400", code, body)
+	}
+	code, body = do(t, srv, http.MethodPut, quotaURL, map[string]any{
+		"quota_bytes": nil, "daily_send_limit": 4,
+	}, headers)
+	if code != http.StatusNoContent {
+		t.Fatalf("user limit under the domain cap = %d %v, want 204", code, body)
+	}
+
+	// A domain may not be given a limit above the configured maximum either.
+	code, body = do(t, srv, http.MethodPatch, "/api/v1/admin/domains/example.com",
+		map[string]any{"daily_send_limit": 99}, headers)
+	if code != http.StatusBadRequest {
+		t.Fatalf("domain limit above the configured maximum = %d %v, want 400", code, body)
+	}
+
+	// With no domain cap, the configured maximum is the ceiling.
+	code, body = do(t, srv, http.MethodPatch, "/api/v1/admin/domains/example.com",
+		map[string]any{"daily_send_limit": nil}, headers)
+	if code != http.StatusOK {
+		t.Fatalf("clearing the domain limit = %d %v, want 200", code, body)
+	}
+	code, body = do(t, srv, http.MethodPut, quotaURL, map[string]any{
+		"quota_bytes": nil, "daily_send_limit": 11,
+	}, headers)
+	if code != http.StatusBadRequest {
+		t.Fatalf("user limit above the configured maximum = %d %v, want 400", code, body)
+	}
+}
+
+// The user list shows each account's send usage against the limit in force,
+// and can be filtered to the accounts at or over their limit.
+func TestUserListSendUsageAndExceededFilter(t *testing.T) {
+	db := testMigratedDB(t)
+	cfg := testConfig()
+	cfg.Mail.Submission.DailySendLimit = 2
+	cfg.Mail.Submission.DailySendLimitOverridable = true
+	srv, err := httpapi.New(httpapi.Options{
+		DB: db, Config: cfg, Blobs: testBlobs(t), Captcha: testCaptcha(t),
+	})
+	if err != nil {
+		t.Fatalf("building server: %v", err)
+	}
+	_, headers := seedAdmin(t, srv, db)
+	seedUser(t, db, "alice@example.com", "local", true, true)
+	seedUser(t, db, "bob@example.com", "local", true, true)
+	exec(t, db, `
+		INSERT INTO send_counters (owner, day, count)
+		VALUES ('alice@example.com', date_trunc('day', now() AT TIME ZONE 'UTC')::date, 2)`)
+
+	code, body := do(t, srv, http.MethodGet, "/api/v1/admin/users", nil, headers)
+	if code != http.StatusOK {
+		t.Fatalf("listing users = %d %v, want 200", code, body)
+	}
+	byAddress := map[string]map[string]any{}
+	for _, raw := range body["users"].([]any) {
+		row := raw.(map[string]any)
+		byAddress[str(row, "address")] = row
+	}
+	alice := byAddress["alice@example.com"]
+	if alice == nil {
+		t.Fatalf("alice is missing from the list: %v", body)
+	}
+	if num(alice, "daily_send_used") != 2 {
+		t.Errorf("alice daily_send_used = %v, want 2", alice["daily_send_used"])
+	}
+	if num(alice, "effective_daily_send_limit") != 2 {
+		t.Errorf("alice effective limit = %v, want 2", alice["effective_daily_send_limit"])
+	}
+	if alice["send_limit_exceeded"] != true {
+		t.Error("alice at her cap is not marked exceeded")
+	}
+	if bob := byAddress["bob@example.com"]; bob == nil || bob["send_limit_exceeded"] != false {
+		t.Errorf("bob = %v, want not exceeded", bob)
+	}
+
+	code, body = do(t, srv, http.MethodGet, "/api/v1/admin/users?send_limit_exceeded=true", nil, headers)
+	if code != http.StatusOK {
+		t.Fatalf("filtered listing = %d %v, want 200", code, body)
+	}
+	if total, _ := body["total"].(float64); total != 1 {
+		t.Errorf("filtered total = %v, want 1", body["total"])
+	}
+	filtered, _ := body["users"].([]any)
+	if len(filtered) != 1 {
+		t.Fatalf("filtered rows = %d, want 1", len(filtered))
+	}
+	if str(filtered[0].(map[string]any), "address") != "alice@example.com" {
+		t.Errorf("filtered row = %v, want alice", filtered[0])
+	}
+}
+
 func TestSetUserQuotaAcceptsDailySendLimit(t *testing.T) {
 	srv, db := newAdminServer(t)
 	_, headers := seedAdmin(t, srv, db)

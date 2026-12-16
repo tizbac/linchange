@@ -441,9 +441,11 @@ If you did not ask for this, you can ignore this message.
 	// calls methods on it. It holds the same policy object the login path uses,
 	// so an impersonation decision is the same decision wherever it is made.
 	adm, err := admin.New(admin.Options{
-		DB:                opts.DB,
-		Argon2:            cfg.Auth.Local.Argon2,
-		MinPasswordLength: cfg.Auth.Local.MinPasswordLength,
+		DB:                        opts.DB,
+		Argon2:                    cfg.Auth.Local.Argon2,
+		MinPasswordLength:         cfg.Auth.Local.MinPasswordLength,
+		MaxDailySendLimit:         cfg.Mail.Submission.DailySendLimit,
+		DailySendLimitOverridable: cfg.Mail.Submission.DailySendLimitOverridable,
 		Policy: policy.Policy{
 			Impersonation: policy.Impersonation{
 				Allowed:       cfg.Auth.Impersonation.Allowed,
