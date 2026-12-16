@@ -1,0 +1,896 @@
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, inject, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { AuthService } from '../core/auth/auth.service';
+import { errorMessage } from '../core/http-error';
+import { DriveFile, DriveFolder, DriveShare, DriveView, FilesApi } from '../core/files/files-api';
+import { OrganizationApi, OrganizationGroup } from '../core/organization/organization-api';
+
+interface FilePreview {
+  file: DriveFile;
+  kind: 'text' | 'image' | 'pdf' | 'other';
+  text?: string;
+  url?: string;
+}
+
+interface CraftEditor {
+  file: DriveFile;
+  app: 'wordcraft' | 'gridcraft' | 'cadcraft' | 'solidcraft';
+  src: string;
+  dirty: boolean;
+  ready: boolean;
+}
+
+interface ContextMenu {
+  x: number;
+  y: number;
+  folder?: DriveFolder;
+  file?: DriveFile;
+}
+
+@Component({
+  selector: 'app-files',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule],
+  template: `
+    <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Files</h1>
+          <p class="mt-1 text-sm text-slate-500">
+            Your drive. Files share the mailbox quota with mail and can be shared with
+            people, groups or a public link.
+          </p>
+        </div>
+        <span class="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
+          Right-click any folder or file for actions
+        </span>
+      </header>
+
+      @if (error()) { <p class="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error() }}</p> }
+      @if (ok()) { <p class="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ ok() }}</p> }
+      @if (warnCraft()) {
+        <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          {{ warnCraft() }}
+        </p>
+      }
+
+      @if (loading()) {
+        <p class="text-sm text-slate-500">Loading files…</p>
+      } @else if (view(); as v) {
+        <section class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+            <nav class="flex flex-wrap items-center gap-1 text-sm text-slate-600">
+              @if (searchQuery()) {
+                <span class="px-2 py-1 font-medium text-slate-900">Search results for “{{ searchQuery() }}”</span>
+                <button type="button" (click)="clearSearch()" class="rounded px-2 py-1 text-brand-700 hover:bg-slate-100">Clear</button>
+              } @else {
+                @for (crumb of v.breadcrumb; track crumb.id) {
+                  <button type="button" (click)="open(crumb.id)" class="rounded px-2 py-1 hover:bg-slate-100">{{ crumb.name }}</button>
+                  <span class="text-slate-300">/</span>
+                }
+                <span class="px-2 py-1 font-medium text-slate-900">{{ v.folder.name }}</span>
+              }
+            </nav>
+            <div class="flex flex-wrap items-center gap-2">
+              <input
+                name="driveSearch"
+                [ngModel]="searchText"
+                (ngModelChange)="onSearchInput($event)"
+                placeholder="Search drive"
+                class="w-56 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              />
+              <div class="inline-flex overflow-hidden rounded-lg border border-slate-300">
+                <button type="button" (click)="viewMode.set('list')" class="px-2 py-1.5 text-sm" [class.bg-brand-50]="viewMode() === 'list'">List</button>
+                <button type="button" (click)="viewMode.set('grid')" class="px-2 py-1.5 text-sm" [class.bg-brand-50]="viewMode() === 'grid'">Grid</button>
+              </div>
+              <button type="button" (click)="createFolder()" [disabled]="busy() || v.level !== 'write'"
+                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50">New folder</button>
+              <label class="cursor-pointer rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800"
+                [class.opacity-50]="busy() || v.level !== 'write'">
+                Upload
+                <input type="file" class="hidden" (change)="upload($event)" [disabled]="busy() || v.level !== 'write'" />
+              </label>
+              <button type="button" (click)="toggleShare(v.folder)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+                {{ shareOpen() ? 'Hide shares' : 'Share' }}
+              </button>
+            </div>
+          </div>
+
+          @if (shareOpen() && shareTarget()) {
+            <div class="border-b border-slate-100 bg-slate-50/60 px-4 py-4">
+              <h2 class="text-sm font-semibold text-slate-800">Share “{{ shareTarget()!.name }}”</h2>
+              <p class="mt-1 text-xs text-slate-500">A share covers this folder and everything under it. Public links are read-only.</p>
+              <ul class="mt-3 divide-y divide-slate-200">
+                @for (share of shares(); track share.id) {
+                  <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                    <span class="text-slate-700">
+                      @if (share.subject_kind === 'user') { person: <span class="font-medium">{{ share.subject }}</span> }
+                      @else if (share.subject_kind === 'group') { group #{{ share.group_id }} }
+                      @else { public link <a [href]="share.url" class="ml-2 text-brand-700 hover:underline">{{ share.url }}</a> }
+                      <span class="ml-2 text-xs text-slate-500">{{ share.level }}</span>
+                    </span>
+                    <span class="flex items-center gap-2">
+                      @if (share.url) { <button type="button" (click)="copyLink(share.url)" class="text-xs text-brand-700 hover:underline">Copy link</button> }
+                      <button type="button" (click)="removeShare(share)" class="text-xs text-rose-600 hover:underline">Remove</button>
+                    </span>
+                  </li>
+                } @empty { <li class="py-2 text-sm text-slate-500">Not shared yet.</li> }
+              </ul>
+              <div class="mt-3 flex flex-wrap items-end gap-2">
+                <label class="block">
+                  <span class="mb-1 block text-xs font-medium text-slate-600">Person</span>
+                  <input [(ngModel)]="shareAddress" name="shareAddress" placeholder="colleague@example.com"
+                    class="w-72 rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-xs font-medium text-slate-600">Access</span>
+                  <select [(ngModel)]="shareLevel" name="shareLevel" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
+                    <option value="read">Read</option><option value="write">Read and write</option>
+                  </select>
+                </label>
+                <button type="button" (click)="sharePerson()" [disabled]="busy() || !shareAddress.trim()"
+                  class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">Share with person</button>
+                @if (groups().length) {
+                  <label class="block">
+                    <span class="mb-1 block text-xs font-medium text-slate-600">Group</span>
+                    <select [(ngModel)]="shareGroupID" name="shareGroupID" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
+                      <option [ngValue]="0">Choose a group</option>
+                      @for (g of groups(); track g.id) { <option [ngValue]="g.id">{{ g.everyone ? 'Everyone' : g.name }}</option> }
+                    </select>
+                  </label>
+                  <button type="button" (click)="shareGroup()" [disabled]="busy() || !shareGroupID"
+                    class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">Share with group</button>
+                }
+                <button type="button" (click)="createLink()" [disabled]="busy()"
+                  class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-white disabled:opacity-50">Create public link</button>
+              </div>
+            </div>
+          }
+
+          @if (displayFolders().length === 0 && displayFiles().length === 0) {
+            <p class="px-4 py-8 text-center text-sm text-slate-400">
+              {{ searchQuery() ? 'No match in this drive.' : 'This folder is empty. Upload a file or create a folder.' }}
+            </p>
+          } @else if (viewMode() === 'list') {
+            <table class="w-full">
+              <thead class="border-b border-slate-100 bg-slate-50">
+                <tr>
+                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Name</th>
+                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Type</th>
+                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Size</th>
+                  <th class="px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (folder of displayFolders(); track folder.id) {
+                  <tr class="hover:bg-slate-50" (contextmenu)="openContext($event, folder, undefined)">
+                    <td class="px-4 py-2">
+                      <button type="button" (click)="open(folder.id)" class="flex items-center gap-2 text-left text-sm font-medium text-slate-800 hover:text-brand-700">
+                        <span aria-hidden="true">📁</span> {{ folder.name }}
+                      </button>
+                    </td>
+                    <td class="px-4 py-2 text-sm text-slate-500">Folder</td>
+                    <td class="px-4 py-2 text-sm text-slate-400">—</td>
+                    <td class="px-4 py-2 text-right text-sm">
+                      <button type="button" (click)="zipFolder(folder)" class="mr-3 text-slate-500 hover:text-slate-900">ZIP</button>
+                      <button type="button" (click)="renameFolder(folder)" [disabled]="busy() || v.level !== 'write'" class="mr-3 text-slate-500 hover:text-slate-900 disabled:opacity-40">Rename</button>
+                      <button type="button" (click)="deleteFolder(folder)" [disabled]="busy() || v.level !== 'write'" class="text-rose-600 hover:underline disabled:opacity-40">Delete</button>
+                    </td>
+                  </tr>
+                }
+                @for (file of displayFiles(); track file.id) {
+                  <tr class="hover:bg-slate-50" (contextmenu)="openContext($event, undefined, file)">
+                    <td class="px-4 py-2">
+                      <button type="button" (click)="preview(file)" class="flex items-center gap-2 text-left text-sm text-slate-800 hover:text-brand-700">
+                        <span aria-hidden="true">{{ fileIcon(file) }}</span> {{ file.name }}
+                      </button>
+                    </td>
+                    <td class="px-4 py-2 text-sm text-slate-500">{{ file.mime }}</td>
+                    <td class="px-4 py-2 text-sm text-slate-500">{{ human(file.size) }}</td>
+                    <td class="px-4 py-2 text-right text-sm">
+                      <button type="button" (click)="download(file)" class="mr-3 text-slate-500 hover:text-slate-900">Download</button>
+                      @if (file.craft_app) {
+                        <button type="button" (click)="openCraft(file)" class="mr-3 text-slate-500 hover:text-slate-900">{{ craftLabel(file) }}</button>
+                      }
+                      <button type="button" (click)="renameFile(file)" [disabled]="busy() || v.level !== 'write'" class="mr-3 text-slate-500 hover:text-slate-900 disabled:opacity-40">Rename</button>
+                      <button type="button" (click)="deleteFile(file)" [disabled]="busy() || v.level !== 'write'" class="text-rose-600 hover:underline disabled:opacity-40">Delete</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <div class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4">
+              @for (folder of displayFolders(); track folder.id) {
+                <button type="button" (click)="open(folder.id)" (contextmenu)="openContext($event, folder, undefined)"
+                  class="flex min-h-28 flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand-300 hover:bg-brand-50/40">
+                  <span class="text-2xl" aria-hidden="true">📁</span>
+                  <span class="text-sm font-medium text-slate-800">{{ folder.name }}</span>
+                  <span class="text-xs text-slate-500">Folder</span>
+                </button>
+              }
+              @for (file of displayFiles(); track file.id) {
+                <button type="button" (click)="preview(file)" (contextmenu)="openContext($event, undefined, file)"
+                  class="flex min-h-28 flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand-300 hover:bg-brand-50/40">
+                  <span class="text-2xl" aria-hidden="true">{{ fileIcon(file) }}</span>
+                  <span class="truncate text-sm font-medium text-slate-800">{{ file.name }}</span>
+                  <span class="text-xs text-slate-500">{{ human(file.size) }}</span>
+                </button>
+              }
+            </div>
+          }
+
+          <div class="border-t border-slate-100 px-4 py-3">
+            @if (v.quota; as q) {
+              <div class="flex items-center justify-between gap-3 text-xs text-slate-500">
+                <span>Storage shared with mail</span>
+                <span>
+                  {{ human(q.used_bytes) }} of {{ q.limit_bytes > 0 ? human(q.limit_bytes) : 'unlimited' }}
+                </span>
+              </div>
+              @if (q.limit_bytes > 0) {
+                <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div class="h-full rounded-full transition-all" [class]="quotaClass(q)" [style.width.%]="quotaPercent(q)"></div>
+                </div>
+              }
+            }
+            <p class="mt-2 text-xs text-slate-500">
+              WebDAV: connect with your account address and an application password at
+              <code class="rounded bg-slate-100 px-1">/webdav</code>.
+            </p>
+          </div>
+        </section>
+      }
+
+      @if (contextMenu(); as menu) {
+        <div class="fixed inset-0 z-40" (click)="closeContext()" (contextmenu)="closeContext()">
+          <div class="fixed z-50 min-w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
+            [style.left.px]="menu.x" [style.top.px]="menu.y" (click)="$event.stopPropagation()">
+            @if (menu.folder) {
+              <button type="button" (click)="open(menu.folder.id); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open</button>
+              <button type="button" (click)="zipFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download as ZIP</button>
+              <button type="button" (click)="shareFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Share</button>
+              <button type="button" (click)="renameFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Rename</button>
+              <button type="button" (click)="deleteFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50">Delete</button>
+            }
+            @if (menu.file) {
+              <button type="button" (click)="preview(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Preview</button>
+              <button type="button" (click)="download(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download</button>
+              @if (menu.file.craft_app) {
+                <button type="button" (click)="openCraft(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craftLabel(menu.file) }}</button>
+                <button type="button" (click)="openCraftNewWindow(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craftLabel(menu.file) }} in new window</button>
+              }
+              <button type="button" (click)="shareFolderFor(menu.file.folder_id); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Share</button>
+              <button type="button" (click)="renameFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Rename</button>
+              <button type="button" (click)="deleteFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50">Delete</button>
+            }
+          </div>
+        </div>
+      }
+
+      @if (previewFile(); as preview) {
+        <div class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" (click)="previewFile.set(null)">
+          <div class="max-h-[85vh] w-full max-w-4xl overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
+            <div class="mb-3 flex items-center justify-between">
+              <h2 class="text-base font-semibold text-slate-900">{{ preview.file.name }}</h2>
+              <button type="button" (click)="previewFile.set(null)" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+            </div>
+            @if (preview.kind === 'text') { <pre class="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{{ preview.text }}</pre> }
+            @else if (preview.kind === 'image') { <img [src]="preview.url" alt="{{ preview.file.name }}" class="mx-auto max-h-[70vh] object-contain" /> }
+            @else if (preview.kind === 'pdf') { <iframe [src]="preview.url" title="{{ preview.file.name }}" class="h-[70vh] w-full rounded-lg border border-slate-200"></iframe> }
+            @else { <p class="text-sm text-slate-500">No inline preview for this file. Download it to open it.</p> }
+          </div>
+        </div>
+      }
+
+      @if (editor(); as ed) {
+        <div class="fixed inset-0 z-50 flex flex-col bg-white">
+          <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-2">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-slate-900">{{ ed.file.name }}</p>
+              <p class="text-xs text-slate-500">{{ craftName(ed.app) }} · {{ ed.dirty ? 'unsaved changes' : 'saved' }}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" (click)="openEditorNewWindow()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Open in new window</button>
+              <button type="button" (click)="closeEditor()" class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-900">Close</button>
+            </div>
+          </header>
+          <iframe
+            #craftFrame
+            [src]="ed.src"
+            title="{{ craftName(ed.app) }}"
+            class="h-full w-full flex-1 border-0"
+            allow="fullscreen; clipboard-read; clipboard-write"
+            sandbox="allow-scripts allow-same-origin allow-downloads allow-popups allow-forms"
+          ></iframe>
+        </div>
+      }
+    </main>
+  `,
+})
+export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
+  private readonly api = inject(FilesApi);
+  private readonly orgApi = inject(OrganizationApi);
+  private readonly auth = inject(AuthService);
+  private readonly craftFrame = viewChild<ElementRef<HTMLIFrameElement>>('craftFrame');
+
+  protected readonly view = signal<DriveView | null>(null);
+  protected readonly searchView = signal<DriveView | null>(null);
+  protected readonly searchQuery = signal('');
+  protected readonly shares = signal<DriveShare[]>([]);
+  protected readonly shareTarget = signal<DriveFolder | null>(null);
+  protected readonly groups = signal<OrganizationGroup[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly ok = signal('');
+  protected readonly warnCraft = signal('');
+  protected readonly shareOpen = signal(false);
+  protected readonly previewFile = signal<FilePreview | null>(null);
+  protected readonly editor = signal<CraftEditor | null>(null);
+  protected readonly contextMenu = signal<ContextMenu | null>(null);
+  protected readonly viewMode = signal<'list' | 'grid'>('list');
+
+  protected searchText = '';
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  protected shareAddress = '';
+  protected shareLevel: 'read' | 'write' = 'read';
+  protected shareGroupID = 0;
+
+  async ngOnInit(): Promise<void> {
+    await this.loadHome();
+    void this.orgApi
+      .groups()
+      .then((res) => this.groups.set(res.groups ?? []))
+      .catch(() => undefined);
+    window.addEventListener('message', this.onEditorMessage);
+  }
+
+  ngAfterViewInit(): void {
+    // The iframe is replaced when an editor opens; the listener is on window,
+    // so there is nothing to attach here.
+  }
+
+  ngOnDestroy(): void {
+    window.removeEventListener('message', this.onEditorMessage);
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+  }
+
+  protected async loadHome(): Promise<void> {
+    await this.run(() => this.api.home());
+  }
+
+  private async run(load: () => Promise<DriveView>): Promise<void> {
+    this.loading.set(true);
+    this.error.set('');
+    try {
+      this.view.set(await load());
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected async refresh(): Promise<void> {
+    const current = this.searchQuery() ? this.searchView() : this.view();
+    if (!current) {
+      await this.loadHome();
+      return;
+    }
+    if (this.searchQuery()) {
+      await this.search(this.searchQuery());
+      return;
+    }
+    await this.run(() => this.api.browse(current.folder.id));
+  }
+
+  protected async open(folderID: number): Promise<void> {
+    this.shareOpen.set(false);
+    await this.run(() => this.api.browse(folderID));
+  }
+
+  // --- search ---------------------------------------------------------------
+
+  protected onSearchInput(value: string): void {
+    this.searchText = value;
+    const q = value.trim();
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    if (!q) {
+      this.clearSearch();
+      return;
+    }
+    this.searchTimer = setTimeout(() => void this.search(q), 250);
+  }
+
+  private async search(q: string): Promise<void> {
+    this.loading.set(true);
+    this.error.set('');
+    try {
+      const res = await this.api.search(q);
+      this.searchQuery.set(q);
+      this.searchView.set(res);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected clearSearch(): void {
+    this.searchText = '';
+    this.searchQuery.set('');
+    this.searchView.set(null);
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+    }
+    void this.loadHome();
+  }
+
+  protected displayFolders(): DriveFolder[] {
+    return this.searchQuery() ? (this.searchView()?.folders ?? []) : (this.view()?.folders ?? []);
+  }
+
+  protected displayFiles(): DriveFile[] {
+    return this.searchQuery() ? (this.searchView()?.files ?? []) : (this.view()?.files ?? []);
+  }
+
+  // --- quota ----------------------------------------------------------------
+
+  protected quotaPercent(q: { used_bytes: number; limit_bytes: number }): number {
+    if (q.limit_bytes <= 0) return 0;
+    return Math.min(100, Math.round((q.used_bytes / q.limit_bytes) * 100));
+  }
+
+  protected quotaClass(q: { used_bytes: number; limit_bytes: number }): string {
+    const pct = this.quotaPercent(q);
+    if (pct >= 90) return 'bg-rose-600';
+    if (pct >= 70) return 'bg-amber-500';
+    return 'bg-brand-600';
+  }
+
+  // --- folder/file operations ------------------------------------------------
+
+  protected async createFolder(): Promise<void> {
+    const current = this.view();
+    if (!current) return;
+    const name = window.prompt('Folder name', 'New folder');
+    if (!name?.trim()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await this.api.createFolder(current.folder.id, name.trim());
+      this.ok.set(`Folder “${name.trim()}” created.`);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async upload(event: Event): Promise<void> {
+    const current = this.view();
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!current || !file) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.ok.set('');
+    try {
+      await this.api.upload(current.folder.id, file);
+      this.ok.set(`“${file.name}” uploaded.`);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected human(size: number): string {
+    if (size < 1024) return `${size} B`;
+    if (size < 1 << 20) return `${(size / 1024).toFixed(1)} KiB`;
+    if (size < 1 << 30) return `${(size / (1 << 20)).toFixed(1)} MiB`;
+    return `${(size / (1 << 30)).toFixed(2)} GiB`;
+  }
+
+  protected fileIcon(file: DriveFile): string {
+    if (file.mime.startsWith('image/')) return '🖼️';
+    if (file.mime.startsWith('video/')) return '🎬';
+    if (file.mime.includes('pdf')) return '📕';
+    return '📄';
+  }
+
+  protected craftLabel(file: DriveFile): string {
+    return this.craftName(file.craft_app);
+  }
+
+  protected craftName(app?: string): string {
+    switch (app) {
+      case 'wordcraft': return 'WordCraft';
+      case 'gridcraft': return 'GridCraft';
+      case 'cadcraft': return 'CADCraft';
+      case 'solidcraft': return 'SolidCraft';
+    }
+    return 'Craft';
+  }
+
+  protected async download(file: DriveFile): Promise<void> {
+    this.error.set('');
+    try {
+      const blob = await this.api.download(file.id);
+      this.saveBlob(blob, file.name);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    }
+  }
+
+  private saveBlob(blob: Blob, name: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  protected async zipFolder(folder: DriveFolder): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    this.ok.set('');
+    try {
+      const blob = await this.api.folderZip(folder.id);
+      this.saveBlob(blob, `${folder.name}.zip`);
+      this.ok.set(`“${folder.name}.zip” downloaded.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async preview(file: DriveFile): Promise<void> {
+    this.error.set('');
+    try {
+      const blob = await this.api.download(file.id);
+      const kind = previewKind(file);
+      if (kind === 'text') {
+        this.previewFile.set({ file, kind, text: await blob.text() });
+        return;
+      }
+      this.previewFile.set({ file, kind, url: URL.createObjectURL(blob) });
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    }
+  }
+
+  // --- craft editors --------------------------------------------------------
+
+  protected openCraft(file: DriveFile): void {
+    if (!file.craft_app) return;
+    if (!file.craft_url || !file.craft_available) {
+      this.error.set(
+        `${this.craftName(file.craft_app)} is not installed. Install the optional linchange-craft package to edit this file.`,
+      );
+      return;
+    }
+    const author = encodeURIComponent(this.auth.user() ?? '');
+    const separator = file.craft_url.includes('?') ? '&' : '?';
+    const src = `${file.craft_url}${separator}host=parent&author=${author}`;
+    this.editor.set({ file, app: file.craft_app as CraftEditor['app'], src, dirty: false, ready: false });
+  }
+
+  protected openCraftNewWindow(file: DriveFile): void {
+    if (!file.craft_app) return;
+    if (!file.craft_url || !file.craft_available) {
+      this.error.set(
+        `${this.craftName(file.craft_app)} is not installed. Install the optional linchange-craft package first.`,
+      );
+      return;
+    }
+    const author = encodeURIComponent(this.auth.user() ?? '');
+    const separator = file.craft_url.includes('?') ? '&' : '?';
+    window.open(`${file.craft_url}${separator}author=${author}`, '_blank', 'noopener');
+  }
+
+  protected openEditorNewWindow(): void {
+    const ed = this.editor();
+    if (!ed) return;
+    window.open(ed.src.replace('host=parent&', ''), '_blank', 'noopener');
+  }
+
+  protected closeEditor(): void {
+    const ed = this.editor();
+    if (ed?.dirty && !window.confirm('The editor reports unsaved changes. Close anyway?')) {
+      return;
+    }
+    this.editor.set(null);
+  }
+
+  private readonly onEditorMessage = (event: MessageEvent): void => {
+    const ed = this.editor();
+    const frame = this.craftFrame()?.nativeElement;
+    if (!ed || !frame || event.source !== frame.contentWindow) return;
+    const type = String(event.data?.type ?? '');
+    const prefix = `${ed.app}:`;
+    if (!type.startsWith(prefix)) return;
+    const action = type.slice(prefix.length);
+    switch (action) {
+      case 'ready':
+        void this.sendFileToEditor(ed);
+        break;
+      case 'save':
+        void this.saveFromEditor(ed, event.data);
+        break;
+      case 'dirty': {
+        const current = this.editor();
+        if (current) this.editor.set({ ...current, dirty: Boolean(event.data?.dirty) });
+        break;
+      }
+      case 'failed':
+        this.error.set(String(event.data?.error ?? `${this.craftName(ed.app)} could not start.`));
+        break;
+    }
+  };
+
+  private async sendFileToEditor(ed: CraftEditor): Promise<void> {
+    const frame = this.craftFrame()?.nativeElement;
+    if (!frame || !frame.contentWindow) return;
+    try {
+      const blob = await this.api.download(ed.file.id);
+      const bytes = await blob.arrayBuffer();
+      frame.contentWindow.postMessage(
+        { type: `${ed.app}:open`, name: ed.file.name, bytes },
+        window.location.origin,
+        [bytes],
+      );
+      const current = this.editor();
+      if (current) this.editor.set({ ...current, ready: true });
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    }
+  }
+
+  // saveFromEditor writes a file the craft app saved. The same folder is the
+  // destination: a Save replaces the document opened, and a Save As with a new
+  // name creates a new file rather than overwriting the old one.
+  private async saveFromEditor(ed: CraftEditor, data: Record<string, unknown>): Promise<void> {
+    const name = String(data?.['name'] ?? ed.file.name);
+    const bytes = data?.['bytes'] as ArrayBuffer | undefined;
+    const saveAs = Boolean(data?.['saveAs']);
+    if (!bytes) return;
+    const blob = new Blob([bytes], { type: mimeFor(name) });
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const current = this.view();
+      const candidates = (current?.files ?? []).filter((f) => f.name.toLowerCase() === name.toLowerCase());
+      let saved: DriveFile;
+      const sameName = candidates.find((f) => f.id !== ed.file.id);
+      if (!saveAs && name.toLowerCase() === ed.file.name.toLowerCase()) {
+        saved = await this.api.replace(ed.file.id, blob);
+      } else if (sameName) {
+        saved = await this.api.replace(sameName.id, blob);
+      } else {
+        const file = new File([blob], name, { type: blob.type });
+        saved = await this.api.upload(ed.file.folder_id, file);
+      }
+      const updated = this.editor();
+      if (updated) this.editor.set({ ...updated, file: saved, dirty: false });
+      this.ok.set(`“${saved.name}” saved to the drive.`);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // --- context menu ---------------------------------------------------------
+
+  protected openContext(event: MouseEvent, folder?: DriveFolder, file?: DriveFile): void {
+    event.preventDefault();
+    this.contextMenu.set({ x: event.clientX, y: event.clientY, folder, file });
+  }
+
+  protected closeContext(): void {
+    this.contextMenu.set(null);
+  }
+
+  // --- sharing --------------------------------------------------------------
+
+  protected async toggleShare(folder: DriveFolder): Promise<void> {
+    if (this.shareOpen() && this.shareTarget()?.id === folder.id) {
+      this.shareOpen.set(false);
+      return;
+    }
+    this.shareTarget.set(folder);
+    this.shareOpen.set(true);
+    await this.loadShares(folder.id);
+  }
+
+  protected async shareFolder(folder: DriveFolder): Promise<void> {
+    await this.toggleShare(folder);
+  }
+
+  protected async shareFolderFor(folderID: number): Promise<void> {
+    const current = this.view();
+    if (current && current.folder.id === folderID) {
+      await this.toggleShare(current.folder);
+      return;
+    }
+    try {
+      const res = await this.api.browse(folderID);
+      this.shareTarget.set(res.folder);
+      this.shareOpen.set(true);
+      await this.loadShares(folderID);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    }
+  }
+
+  private async loadShares(folderID: number): Promise<void> {
+    this.error.set('');
+    try {
+      const res = await this.api.shares(folderID);
+      this.shares.set(res.shares ?? []);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    }
+  }
+
+  protected async sharePerson(): Promise<void> {
+    const target = this.shareTarget();
+    const address = this.shareAddress.trim();
+    if (!target) return;
+    this.busy.set(true);
+    try {
+      await this.api.shareUser(target.id, address, this.shareLevel);
+      this.shareAddress = '';
+      await this.loadShares(target.id);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async shareGroup(): Promise<void> {
+    const target = this.shareTarget();
+    if (!target || !this.shareGroupID) return;
+    this.busy.set(true);
+    try {
+      await this.api.shareGroup(target.id, this.shareGroupID, this.shareLevel);
+      this.shareGroupID = 0;
+      await this.loadShares(target.id);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async createLink(): Promise<void> {
+    const target = this.shareTarget();
+    if (!target) return;
+    this.busy.set(true);
+    try {
+      await this.api.createLink(target.id);
+      await this.loadShares(target.id);
+      this.ok.set('Public link created. Anyone holding it can browse and download.');
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected copyLink(url: string): void {
+    void navigator.clipboard.writeText(new URL(url, window.location.origin).toString());
+    this.ok.set('Public link copied.');
+  }
+
+  protected async removeShare(share: DriveShare): Promise<void> {
+    const target = this.shareTarget();
+    if (!target) return;
+    this.busy.set(true);
+    try {
+      await this.api.removeShare(target.id, share.id);
+      await this.loadShares(target.id);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // --- rename/delete --------------------------------------------------------
+
+  protected async renameFolder(folder: DriveFolder): Promise<void> {
+    const name = window.prompt('Rename folder', folder.name);
+    if (!name?.trim()) return;
+    this.busy.set(true);
+    try {
+      await this.api.renameFolder(folder.id, name.trim());
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async deleteFolder(folder: DriveFolder): Promise<void> {
+    if (!window.confirm(`Delete “${folder.name}” and everything inside it?`)) return;
+    this.busy.set(true);
+    try {
+      await this.api.deleteFolder(folder.id);
+      this.ok.set(`Folder “${folder.name}” deleted.`);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async renameFile(file: DriveFile): Promise<void> {
+    const name = window.prompt('Rename file', file.name);
+    if (!name?.trim()) return;
+    this.busy.set(true);
+    try {
+      await this.api.renameFile(file.id, name.trim());
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async deleteFile(file: DriveFile): Promise<void> {
+    if (!window.confirm(`Delete “${file.name}”?`)) return;
+    this.busy.set(true);
+    try {
+      await this.api.deleteFile(file.id);
+      this.ok.set(`“${file.name}” deleted; the mailbox quota was released.`);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}
+
+function previewKind(file: DriveFile): FilePreview['kind'] {
+  if (file.mime === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) return 'pdf';
+  if (file.mime.startsWith('image/')) return 'image';
+  const textExtensions = ['.txt', '.md', '.csv', '.tsv', '.json', '.xml', '.yaml', '.yml', '.log', '.svg'];
+  if (file.mime.startsWith('text/') || textExtensions.some((ext) => file.name.toLowerCase().endsWith(ext))) {
+    return 'text';
+  }
+  return 'other';
+}
+
+function mimeFor(name: string): string {
+  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+  switch (ext) {
+    case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case 'xlsx': return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    case 'dxf': return 'application/dxf';
+    case 'stl': return 'model/stl';
+    case 'step': return 'model/step';
+    case 'pdf': return 'application/pdf';
+    case 'txt': case 'md': return 'text/plain';
+    case 'csv': return 'text/csv';
+    case 'json': return 'application/json';
+    default: return 'application/octet-stream';
+  }
+}

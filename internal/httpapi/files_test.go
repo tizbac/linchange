@@ -1,0 +1,169 @@
+package httpapi_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/linchange/linchange/internal/httpapi"
+)
+
+func uploadDrive(t *testing.T, srv *httpapi.Server, folderID int64, name, content string, headers map[string]string) (int, map[string]any) {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, err := mw.CreateFormFile("file", name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.WriteString(part, content)
+	_ = mw.Close()
+
+	req := httptest.NewRequest(http.MethodPost,
+		"/api/v1/files/folders/"+itoa(folderID)+"/files", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	rr := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rr, req)
+	var out map[string]any
+	if rr.Body.Len() > 0 {
+		_ = json.NewDecoder(rr.Body).Decode(&out)
+	}
+	return rr.Code, out
+}
+
+func rawRequest(t *testing.T, srv *httpapi.Server, path string, headers map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	rr := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rr, req)
+	return rr
+}
+
+// The drive API moves a file through upload, download, share, public link and
+// the shared quota, with read shares unable to write.
+func TestDriveHTTPFlow(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	alice := mailUser(t, srv, db, "alice@example.com")
+	bob := mailUser(t, srv, db, "bob@example.com")
+	carol := mailUser(t, srv, db, "carol@example.com")
+
+	code, body := do(t, srv, http.MethodGet, "/api/v1/files/", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("drive home = %d %v, want 200", code, body)
+	}
+	rootView := body["folder"].(map[string]any)
+	rootID := int64(num(rootView, "id"))
+	if str(rootView, "name") != "My files" {
+		t.Errorf("root name = %q", str(rootView, "name"))
+	}
+
+	code, body = do(t, srv, http.MethodPost, "/api/v1/files/folders",
+		map[string]any{"parent_id": rootID, "name": "Reports"}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("create folder = %d %v, want 201", code, body)
+	}
+	folderID := int64(num(body, "id"))
+
+	code, uploaded := uploadDrive(t, srv, folderID, "q1.txt", "first quarter", alice)
+	if code != http.StatusCreated {
+		t.Fatalf("upload = %d %v, want 201", code, uploaded)
+	}
+	fileID := int64(num(uploaded, "id"))
+	if uploaded["mime"] == "" || num(uploaded, "size") != int64(len("first quarter")) {
+		t.Errorf("uploaded file = %v", uploaded)
+	}
+
+	rr := rawRequest(t, srv, "/api/v1/files/files/"+itoa(fileID)+"/download", alice)
+	if rr.Code != http.StatusOK || rr.Body.String() != "first quarter" {
+		t.Fatalf("download = %d %q", rr.Code, rr.Body.String())
+	}
+
+	// Files count against the mailbox quota, the same counter mail reads.
+	var used int64
+	if err := db.Get(&used, `SELECT used_bytes FROM quota_usage WHERE owner = 'alice@example.com'`); err != nil {
+		t.Fatal(err)
+	}
+	if used != int64(len("first quarter")) {
+		t.Errorf("quota used = %d, want %d", used, len("first quarter"))
+	}
+
+	code, body = do(t, srv, http.MethodPost,
+		"/api/v1/files/folders/"+itoa(folderID)+"/shares",
+		map[string]any{"subject_kind": "user", "subject_address": "bob@example.com", "level": "read"}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("share = %d %v, want 201", code, body)
+	}
+	code, body = do(t, srv, http.MethodGet,
+		"/api/v1/files/folders/"+itoa(folderID), nil, bob)
+	if code != http.StatusOK || str(body, "level") != "read" {
+		t.Fatalf("share holder view = %d %v, want read", code, body)
+	}
+	if code, body := uploadDrive(t, srv, folderID, "x.txt", "x", bob); code != http.StatusForbidden {
+		t.Fatalf("read-share upload = %d %v, want 403", code, body)
+	}
+	if code, _ := do(t, srv, http.MethodGet,
+		"/api/v1/files/folders/"+itoa(folderID), nil, carol); code != http.StatusForbidden {
+		t.Fatalf("stranger browse = %d, want 403", code)
+	}
+
+	// Drive-wide search finds the file by name.
+	code, body = do(t, srv, http.MethodGet, "/api/v1/files/search?q=q1", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("search = %d %v", code, body)
+	}
+	if items, _ := body["files"].([]any); len(items) != 1 {
+		t.Errorf("search files = %v, want q1.txt", body["files"])
+	}
+
+	// A folder archive streams as a ZIP.
+	rr = rawRequest(t, srv, "/api/v1/files/folders/"+itoa(folderID)+"/zip", alice)
+	if rr.Code != http.StatusOK || !strings.HasPrefix(rr.Body.String(), "PK\x03\x04") {
+		t.Fatalf("folder zip = %d %q", rr.Code, rr.Body.String()[:4])
+	}
+	if cd := rr.Header().Get("Content-Disposition"); !strings.Contains(cd, ".zip") {
+		t.Errorf("zip disposition = %q", cd)
+	}
+
+	// A public link works without a session, and its HTML page lists the file.
+	code, body = do(t, srv, http.MethodPost,
+		"/api/v1/files/folders/"+itoa(folderID)+"/link", map[string]any{}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("create link = %d %v, want 201", code, body)
+	}
+	link := str(body, "url")
+	token := strings.TrimPrefix(link, "/share/")
+	if token == "" || token == link {
+		t.Fatalf("link url = %q", link)
+	}
+	code, public := do(t, srv, http.MethodGet, "/api/v1/public/files/"+token, nil, nil)
+	if code != http.StatusOK {
+		t.Fatalf("public browse = %d %v", code, public)
+	}
+	if len(public["files"].([]any)) != 1 {
+		t.Errorf("public files = %v", public["files"])
+	}
+	rr = rawRequest(t, srv, link, nil)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "q1.txt") {
+		t.Fatalf("share page = %d %q", rr.Code, rr.Body.String())
+	}
+	rr = rawRequest(t, srv, "/api/v1/public/files/"+token+"/files/"+itoa(fileID), nil)
+	if rr.Code != http.StatusOK || rr.Body.String() != "first quarter" {
+		t.Fatalf("public download = %d %q", rr.Code, rr.Body.String())
+	}
+	rr = rawRequest(t, srv, "/api/v1/public/files/"+token+"/folders/"+itoa(folderID)+"/zip", nil)
+	if rr.Code != http.StatusOK || !strings.HasPrefix(rr.Body.String(), "PK\x03\x04") {
+		t.Fatalf("public zip = %d", rr.Code)
+	}
+}

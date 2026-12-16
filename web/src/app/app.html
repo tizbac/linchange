@@ -34,6 +34,15 @@
               Mail
             </a>
             <a
+              routerLink="/files"
+              routerLinkActive="bg-brand-50 text-brand-700"
+              [routerLinkActiveOptions]="{ exact: true }"
+              class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              i18n="@@nav.files"
+            >
+              Files
+            </a>
+            <a
               routerLink="/calendar"
               routerLinkActive="bg-brand-50 text-brand-700"
               class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"

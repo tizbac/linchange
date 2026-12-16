@@ -20,6 +20,10 @@ import { RouterLink } from '@angular/router';
           <h2 class="text-lg font-semibold text-slate-900" i18n="@@dashboard.calendar">Calendar</h2>
           <p class="mt-2 text-sm text-slate-500" i18n="@@dashboard.calendarHint">Manage events, free/busy, and scheduling.</p>
         </a>
+        <a routerLink="/files" class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 hover:ring-blue-400 transition-colors">
+          <h2 class="text-lg font-semibold text-slate-900" i18n="@@dashboard.files">Files</h2>
+          <p class="mt-2 text-sm text-slate-500" i18n="@@dashboard.filesHint">Folders, files, shares and public links. Files share the mailbox quota with mail.</p>
+        </a>
         <a routerLink="/meetings" class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 hover:ring-blue-400 transition-colors">
           <h2 class="text-lg font-semibold text-slate-900" i18n="@@dashboard.meetings">Meetings</h2>
           <p class="mt-2 text-sm text-slate-500" i18n="@@dashboard.meetingsHint">Invite people by email and chat in the meeting room.</p>

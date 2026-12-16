@@ -1,0 +1,33 @@
+# Dockerfile.craft builds the optional linchange-craft package: the StoryTold
+# craft web builds (WASM), installed together with linchange and served at
+# /craft/<app>/.
+
+FROM debian:trixie-slim AS fetcher
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    unzip \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /craft
+COPY web/scripts/fetch-craft.sh /fetch-craft.sh
+RUN mkdir -p /craft/apps && sh /fetch-craft.sh /craft/apps
+
+FROM debian:trixie-slim AS packager
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    dpkg-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /package
+
+COPY --from=fetcher /craft/apps /package/usr/share/linchange/web/craft
+
+ARG VERSION=dev
+ARG ARCH=amd64
+
+RUN mkdir -p /package/DEBIAN
+RUN printf 'Package: linchange-craft\nVersion: %s\nArchitecture: %s\nMaintainer: linchange <admin@linchange.example>\nDescription: Bundled StoryTold craft web apps for linchange Files\n WordCraft, GridCraft, CADCraft and SolidCraft (WebAssembly builds), served\n by linchange at /craft. Install to edit drive files in the craft apps.\nHomepage: https://github.com/linchange/linchange\nLicense: GPL-3.0-or-later\nDepends: linchange\nSection: mail\nPriority: optional\n' "${VERSION}" "${ARCH}" > /package/DEBIAN/control
+
+RUN dpkg-deb --build /package /package.deb

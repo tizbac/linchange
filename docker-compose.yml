@@ -112,7 +112,7 @@ services:
       # The demo's STUN/TURN matches config/linchange.demo.yaml.
       - "53478:53478/udp"
       - "53478:53478/tcp"
-      - "49252-49352:49252-49352/udp"
+      - "31000-31100:31000-31100/udp"
     networks:
       - linchange-network
     restart: unless-stopped

@@ -93,6 +93,12 @@ export const routes: Routes = [
     title: $localize`:@@title.contacts:Contacts`,
   },
   {
+    path: 'files',
+    canActivate: [requireAuth],
+    loadComponent: () => import('./files/files.component').then((m) => m.FilesComponent),
+    title: $localize`:@@title.files:Files`,
+  },
+  {
     path: 'meetings',
     canActivate: [requireAuth],
     loadComponent: () => import('./meetings/meetings.component').then((m) => m.MeetingsComponent),

@@ -330,7 +330,23 @@
       
         <target>Kalendarz</target>
       </trans-unit>
-      <trans-unit id="title.contacts" datatype="html">
+            <trans-unit id="nav.files" datatype="html">
+        <source>Files</source>
+        <context-group purpose="location"><context context-type="sourcefile">src/app/app.routes.ts</context></context-group>
+      <target>Pliki</target></trans-unit>
+      <trans-unit id="title.files" datatype="html">
+        <source>Files</source>
+        <context-group purpose="location"><context context-type="sourcefile">src/app/app.routes.ts</context></context-group>
+      <target>Pliki</target></trans-unit>
+      <trans-unit id="dashboard.files" datatype="html">
+        <source>Files</source>
+        <context-group purpose="location"><context context-type="sourcefile">src/app/dashboard/dashboard.component.ts</context></context-group>
+      <target>Pliki</target></trans-unit>
+      <trans-unit id="dashboard.filesHint" datatype="html">
+        <source>Folders, files, shares and public links. Files share the mailbox quota with mail.</source>
+        <context-group purpose="location"><context context-type="sourcefile">src/app/dashboard/dashboard.component.ts</context></context-group>
+      <target>Twoja dysk: foldery, pliki, udostępnienia i publiczne linki.</target></trans-unit>
+<trans-unit id="title.contacts" datatype="html">
         <source>Contacts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>

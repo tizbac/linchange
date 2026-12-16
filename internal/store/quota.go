@@ -68,6 +68,28 @@ func (q *Quotas) Adjust(ctx context.Context, qr Querier, owner string, bytes, me
 	return row, nil
 }
 
+// AdjustBytes moves an owner's byte usage by a signed delta, clamped at zero.
+//
+// Files share the mailbox quota with mail, so a delete must never subtract
+// more than the counter holds: the file may have been stored before its bytes
+// were counted, or the counter may have been recalculated independently. The
+// mail path's Adjust refuses a negative it cannot subtract from; this variant
+// is the one file deletion uses.
+func (q *Quotas) AdjustBytes(ctx context.Context, qr Querier, owner string, delta int64) (QuotaUsage, error) {
+	const query = `
+		INSERT INTO quota_usage (owner, used_bytes, message_count)
+		VALUES ($1, GREATEST($2, 0), 0)
+		ON CONFLICT (owner) DO UPDATE SET
+			used_bytes = GREATEST(quota_usage.used_bytes + $2, 0),
+			updated_at = now()
+		RETURNING owner, used_bytes, message_count, updated_at`
+	var row QuotaUsage
+	if err := qr.GetContext(ctx, &row, query, owner, delta); err != nil {
+		return QuotaUsage{}, fmt.Errorf("store: adjusting quota bytes: %w", err)
+	}
+	return row, nil
+}
+
 // Reset zeroes an owner's usage, which is what a quota recalculation or a
 // restore needs when the counter no longer matches the mail.
 func (q *Quotas) Reset(ctx context.Context, qr Querier, owner string, bytes, messages int64) error {

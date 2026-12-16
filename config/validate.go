@@ -54,6 +54,7 @@ func (c *Config) Validate() error {
 	v.validateMeetings()
 	v.validateWebRTC()
 	v.validateHealth()
+	v.validateFiles()
 	v.validateLog()
 
 	if len(v.problems) > 0 {
@@ -663,6 +664,13 @@ func (v *validator) validateHealth() {
 	c := v.server()
 	if c.Health.DNSBLInterval < 0 {
 		v.addf("health.dnsbl_interval must not be negative, got %s", c.Health.DNSBLInterval)
+	}
+}
+
+func (v *validator) validateFiles() {
+	c := v.server()
+	if c.Files.MaxUploadBytes < 1 {
+		v.addf("files.max_upload_bytes must be positive, got %d", c.Files.MaxUploadBytes)
 	}
 }
 

@@ -130,6 +130,11 @@ listeners:
     addr: ""
   smtp_inbound_max_bytes: 52428800
 
+webrtc:
+  turn:
+    relay_min_port: 31000
+    relay_max_port: 31100
+
 tls:
   cert_file: ""
   key_file: ""

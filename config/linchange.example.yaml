@@ -202,6 +202,19 @@ ldap:
   #   page_size: 500
   # cache_ttl: 5m
 
+files:
+  # Largest file one upload may carry. Files count against the same mailbox
+  # quota as mail, so this is a per-request bound rather than a per-account one.
+  max_upload_bytes: 104857600
+  # The StoryTold craft apps a document can be opened with. A file is handed to
+  # the app with its download URL and name. Leave an address empty to disable
+  # that app for this deployment.
+  craft:
+    wordcraft_url: ""
+    gridcraft_url: ""
+    cadcraft_url: ""
+    solidcraft_url: ""
+
 mail:
   import:
     # Remote-IMAP migration is refused for loopback and private addresses

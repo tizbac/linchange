@@ -47,6 +47,7 @@ import (
 	"github.com/linchange/linchange/internal/dnscheck"
 	"github.com/linchange/linchange/internal/eas"
 	"github.com/linchange/linchange/internal/ews"
+	"github.com/linchange/linchange/internal/files"
 	"github.com/linchange/linchange/internal/healthcheck"
 	"github.com/linchange/linchange/internal/imapd"
 	"github.com/linchange/linchange/internal/imapimport"
@@ -55,6 +56,7 @@ import (
 	"github.com/linchange/linchange/internal/pstimport"
 	"github.com/linchange/linchange/internal/sfu"
 	"github.com/linchange/linchange/internal/store"
+	"github.com/linchange/linchange/internal/webdavfiles"
 	"github.com/linchange/linchange/internal/webmail"
 	"github.com/linchange/linchange/internal/webrtc"
 )
@@ -143,6 +145,11 @@ type Server struct {
 	// tests that do not build one, in which case the endpoint answers with an
 	// empty list and the browser keeps its fallback.
 	webrtc *webrtc.Service
+	// drive is the document drive: folders, files, shares and public links.
+	drive *files.Service
+	// webdav is the same drive spoken over WebDAV by a mail client. The
+	// verifier it authenticates with is the one the other DAV services hold.
+	webdav *webdavfiles.Server
 	// contacts is the address book store the web routes and CardDAV share.
 	contacts *contacts.Service
 	// carddav speaks the same store over CardDAV.
@@ -389,6 +396,20 @@ func New(opts Options) (*Server, error) {
 		return nil, err
 	}
 
+	// The document drive shares the blob store and, through quota_usage, the
+	// same byte quota as mail.
+	driveService, err := files.New(files.Options{
+		DB:             opts.DB,
+		Blobs:          opts.Blobs,
+		MaxUploadBytes: cfg.Files.MaxUploadBytes,
+		Craft:          cfg.Files.Craft,
+		Logger:         log,
+	})
+	if err != nil {
+		return nil, err
+	}
+	webdavService := webdavfiles.NewServer("/webdav", driveService, mailVerifier)
+
 	publicURL := strings.TrimSuffix(cfg.MeetingsPublicURL(), "/")
 	// The reset link is delivered through the ordinary outbox. A sinker that
 	// silently did nothing made the self-service flow look healthy while no
@@ -615,6 +636,8 @@ If you did not ask for this, you can ignore this message.
 		chat:               chatService,
 		chatHub:            chatHub,
 		webrtc:             opts.WebRTC,
+		drive:              driveService,
+		webdav:             webdavService,
 		contacts:           contactsService,
 		carddav:            carddavServer,
 		totpVerifier:       verifier,
@@ -650,6 +673,7 @@ func (s *Server) Handler() http.Handler {
 
 	r.Get("/healthz", s.health)
 	r.Get("/verify-email", s.handleVerifyEmailGet)
+	s.mountSharePages(r)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/auth/login", s.handleLogin)
@@ -707,6 +731,14 @@ func (s *Server) Handler() http.Handler {
 		// has to live.
 		s.mountContacts(r)
 
+		// The document drive: the signed-in user's own folders and files,
+		// shares to organization members and group, and public links.
+		s.mountFiles(r)
+
+		// The public link API must be reachable without a session; its share
+		// page is a plain HTML landing page outside the app.
+		s.mountPublicFiles(r)
+
 		// Meetings sit on top of the calendar and the mailbox: creating one
 		// writes an event and queues an invitation. The invitee-facing routes
 		// are mounted in the same group but outside requireAuth, because the
@@ -729,6 +761,11 @@ func (s *Server) Handler() http.Handler {
 	// so the well-known path reaches it rather than the calendar handler.
 	r.Handle("/.well-known/carddav", s.carddav.WellKnownHandler())
 	r.Mount("/carddav", s.carddav.Handler())
+
+	// WebDAV exposes the signed-in account's drive to a standard client. It
+	// authenticates with an application password over HTTP Basic, like the
+	// DAV services above.
+	r.Mount("/webdav", s.webdav.Handler())
 
 	// CalDAV is not part of the REST surface: a calendar client is handed
 	// /.well-known/caldav or /caldav and follows it, so the endpoint has to sit
@@ -768,10 +805,35 @@ func (s *Server) Handler() http.Handler {
 	// the client-side router then takes over. The API routes above win for their
 	// exact paths, so this never shadows the API.
 	if s.staticDir != "" {
+		// The bundled StoryTold craft web builds live under /craft and are
+		// served as ordinary static files. They are registered before the SPA
+		// catch-all, which would otherwise redirect a locale-less path.
+		r.Handle("/craft/*", s.craftAssets())
 		r.Get("/*", s.serveSPA)
 	}
 
 	return r
+}
+
+// craftAssets serves the optional linchange-craft web builds. A deployment
+// without the package gets a 404; the files API also reports availability so
+// the UI warns before opening an editor frame.
+func (s *Server) craftAssets() http.Handler {
+	root := filepath.Join(s.staticDir, "craft")
+	fileServer := http.FileServer(http.Dir(root))
+	return http.StripPrefix("/craft/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".wasm") {
+			w.Header().Set("Content-Type", "application/wasm")
+		} else if strings.HasSuffix(r.URL.Path, ".js") {
+			w.Header().Set("Content-Type", "text/javascript")
+		}
+		if strings.Contains(r.URL.Path, "/") && !strings.HasSuffix(r.URL.Path, "index.html") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		fileServer.ServeHTTP(w, r)
+	}))
 }
 
 // webLocales are the shells the web build produces. angular.json defines them,
@@ -1008,6 +1070,23 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
+		if strings.HasPrefix(r.URL.Path, "/craft/") {
+			// The craft apps are embedded in a same-origin iframe by the Files
+			// page. Their CSP must allow being framed, and the browser needs
+			// WebAssembly compilation and the inline bootstrap script.
+			h.Set("Content-Security-Policy",
+				"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; "+
+					"style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "+
+					"connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'")
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("X-Frame-Options", "SAMEORIGIN")
+			h.Set("Referrer-Policy", "no-referrer")
+			if s.requestIsHTTPS(r) {
+				h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
 		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")

@@ -24,6 +24,7 @@ type Config struct {
 	WebRTC   WebRTC    `yaml:"webrtc"`
 	Health   Health    `yaml:"health"`
 	Web      Web       `yaml:"web"`
+	Files    Files     `yaml:"files"`
 	Log      Log       `yaml:"logging"`
 }
 
@@ -43,6 +44,25 @@ type Health struct {
 	// a hostname is resolved when the round runs. Empty checks the host's own
 	// egress address, which is what checkip.dyndns.org reports.
 	RelayOutboundIP string `yaml:"relay_outbound_ip"`
+}
+
+// Files configures the document drive: upload limits and the external craft
+// apps a document may be opened with.
+type Files struct {
+	// MaxUploadBytes bounds one file. Zero keeps the built-in 100 MiB.
+	MaxUploadBytes int64 `yaml:"max_upload_bytes"`
+	// Craft is the set of external editors a file can be opened with.
+	Craft Craft `yaml:"craft"`
+}
+
+// Craft holds the base URLs of the StoryTold craft apps. A file is opened with
+// one by handing the app the file's download URL; a URL left empty means that
+// app is not configured for this deployment.
+type Craft struct {
+	WordCraftURL  string `yaml:"wordcraft_url"`
+	GridCraftURL  string `yaml:"gridcraft_url"`
+	CADCraftURL   string `yaml:"cadcraft_url"`
+	SolidCraftURL string `yaml:"solidcraft_url"`
 }
 
 // Web holds presentation defaults for the browser UI.

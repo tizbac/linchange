@@ -175,6 +175,10 @@ const (
 	// logon for a mailbox's data, so an account that cannot hold mail has no
 	// address book to sync either.
 	ActionCardDAV Action = "carddav"
+	// ActionWebDAV is the document drive client. Like the other DAV clients
+	// it reads and writes a mailbox owner's data, so an account that cannot
+	// hold mail has no drive to sync.
+	ActionWebDAV Action = "webdav"
 
 	// ActionSendMail may only ever be taken by a principal holding mail.
 	ActionSendMail Action = "send_mail"
@@ -195,7 +199,7 @@ const (
 // principal, so all of them share one "may hold mail" rule.
 var mailLogons = []Action{
 	ActionIMAP, ActionPOP3, ActionSMTP, ActionEWS, ActionEAS, ActionMAPIHTTP,
-	ActionCalDAV, ActionCardDAV,
+	ActionCalDAV, ActionCardDAV, ActionWebDAV,
 	ActionSendMail, ActionReadMailbox, ActionManageMailbox,
 }
 

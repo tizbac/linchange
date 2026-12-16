@@ -389,6 +389,18 @@ func New() *Config {
 		// default; the Health page answers from the latest completed round.
 		Health: Health{DNSBLInterval: 30 * time.Minute},
 		Web:    Web{Theme: "system"},
+		Files: Files{
+			MaxUploadBytes: 100 << 20,
+			// The bundled craft apps are served by linchange under /craft;
+			// when the optional linchange-craft package is not installed the
+			// UI reports it instead of opening a missing page.
+			Craft: Craft{
+				WordCraftURL:  "/craft/wordcraft/",
+				GridCraftURL:  "/craft/gridcraft/",
+				CADCraftURL:   "/craft/cadcraft/",
+				SolidCraftURL: "/craft/solidcraft/",
+			},
+		},
 		Log: Log{
 			Level:       "info",
 			Format:      "json",

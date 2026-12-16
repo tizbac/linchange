@@ -39,6 +39,11 @@ listeners:
     addr: ""
   smtp_inbound_max_bytes: 52428800
 
+webrtc:
+  turn:
+    relay_min_port: 31000
+    relay_max_port: 31100
+
 tls:
   cert_file: ""
   key_file: ""
@@ -49,7 +54,8 @@ tls:
     cache_dir: /var/lib/linchange/acme
 
 auth:
-  # Mail clients use an application password from the account page. The account password stays for the web sign-in.
+  # Mail clients use an application password from the account page. The
+  # account password stays for the web sign-in (with the second factor).
   allow_main_password: false
   local:
     argon2:
@@ -81,10 +87,6 @@ auth:
       max_attempts: 10
       window: 15m
       duration: 15m
-  protocol_lockout:
-    max_attempts: 10
-    window: 5m
-    duration: 5m
   challenge:
     ttl: 5m
   session:
@@ -160,20 +162,6 @@ exchange:
     submission: 5587
     http: 58080
     https: 58443
-
-webrtc:
-  turn:
-    enabled: true
-    realm: linchange
-    # The demo publishes a different host port so it can run beside a
-    # development instance; the container listens on that same port.
-    listen: { addr: ":53478" }
-    relay_min_port: 49252
-    relay_max_port: 49352
-    external_ip: 127.0.0.1
-    host: localhost
-    secret: ""
-    credential_ttl: 1h
 
 logging:
   level: debug
