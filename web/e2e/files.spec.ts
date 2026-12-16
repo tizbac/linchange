@@ -47,7 +47,7 @@ test('the drive panel lists favourites and folders shared with the user', async 
 
   // The file lives inside the folder, so the later share covers it.
   await folderRow.click();
-  await expect(page.getByText('This folder is empty.')).toBeVisible();
+  await expect(page.getByText('Upper level')).toBeVisible();
   // The current folder is the trailing label; it must not repeat in the trail.
   await expect(page.locator('nav').getByText(folderName)).toHaveCount(1);
   // Navigation is a real URL, so reload and back/forward stay in this folder.

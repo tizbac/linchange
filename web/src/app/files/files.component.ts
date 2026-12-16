@@ -1059,7 +1059,8 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!fresh) {
       const link = await this.api.craftLink(file.id);
       params.set('open', link.url);
-      params.set('embed', 'editor');
+      // The full app keeps File › Save available; its edits download locally.
+      // The embed=editor mode has no save UI in SolidCraft's web build.
     }
     const separator = file.craft_url?.includes('?') ? '&' : '?';
     return `${file.craft_url}${separator}${params.toString()}`;
