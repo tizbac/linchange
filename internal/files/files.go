@@ -62,10 +62,23 @@ const defaultQuotaBytes = 10_737_418_240
 // CraftApps maps a file extension to the StoryTold craft app that can edit it.
 // Empty URLs mean that app is not configured for this deployment.
 type CraftApps struct {
-	WordCraftURL  string
-	GridCraftURL  string
-	CADCraftURL   string
-	SolidCraftURL string
+	WordCraftURL     string
+	GridCraftURL     string
+	CADCraftURL      string
+	DeckCraftURL     string
+	PdfCraftURL      string
+	PhotoCraftURL    string
+	VectorCraftURL   string
+	FilmCraftURL     string
+	LightCraftURL    string
+	EffectCraftURL   string
+	DesignCraftURL   string
+	FigCraftURL      string
+	TextureCraftURL  string
+	MaterialCraftURL string
+	SoundCraftURL    string
+	CraftAnythingURL string
+	SolidCraftURL    string
 }
 
 // Service implements the drive over the database and blob store.
@@ -112,10 +125,23 @@ func New(opts Options) (*Service, error) {
 		log:       log,
 		maxUpload: maxUpload,
 		craft: CraftApps{
-			WordCraftURL:  opts.Craft.WordCraftURL,
-			GridCraftURL:  opts.Craft.GridCraftURL,
-			CADCraftURL:   opts.Craft.CADCraftURL,
-			SolidCraftURL: opts.Craft.SolidCraftURL,
+			WordCraftURL:     opts.Craft.WordCraftURL,
+			GridCraftURL:     opts.Craft.GridCraftURL,
+			CADCraftURL:      opts.Craft.CADCraftURL,
+			DeckCraftURL:     opts.Craft.DeckCraftURL,
+			PdfCraftURL:      opts.Craft.PdfCraftURL,
+			PhotoCraftURL:    opts.Craft.PhotoCraftURL,
+			VectorCraftURL:   opts.Craft.VectorCraftURL,
+			FilmCraftURL:     opts.Craft.FilmCraftURL,
+			LightCraftURL:    opts.Craft.LightCraftURL,
+			EffectCraftURL:   opts.Craft.EffectCraftURL,
+			DesignCraftURL:   opts.Craft.DesignCraftURL,
+			FigCraftURL:      opts.Craft.FigCraftURL,
+			TextureCraftURL:  opts.Craft.TextureCraftURL,
+			MaterialCraftURL: opts.Craft.MaterialCraftURL,
+			SoundCraftURL:    opts.Craft.SoundCraftURL,
+			CraftAnythingURL: opts.Craft.CraftAnythingURL,
+			SolidCraftURL:    opts.Craft.SolidCraftURL,
 		},
 		folders: store.NewDriveFolders(),
 		files:   store.NewDriveFiles(),
@@ -140,12 +166,38 @@ func (s *Service) Root(ctx context.Context, owner string) (store.DriveFolder, er
 func (s *Service) CraftAppFor(name string) (app, url string) {
 	ext := strings.ToLower(strings.TrimSpace(filepathExt(name)))
 	switch ext {
-	case ".docx", ".doc", ".md", ".txt":
+	case ".docx", ".doc", ".odt", ".rtf", ".md", ".markdown", ".txt":
 		return "wordcraft", s.craft.WordCraftURL
-	case ".xlsx", ".xls", ".csv", ".tsv":
+	case ".xlsx", ".xls", ".ods", ".csv", ".tsv":
 		return "gridcraft", s.craft.GridCraftURL
 	case ".dxf", ".dwg":
 		return "cadcraft", s.craft.CADCraftURL
+	case ".pptx", ".potx", ".ppsx", ".ppt", ".pot", ".pps", ".deckcraft":
+		return "deckcraft", s.craft.DeckCraftURL
+	case ".pdf":
+		return "pdfcraft", s.craft.PdfCraftURL
+	case ".psd", ".psb", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff":
+		return "photocraft", s.craft.PhotoCraftURL
+	case ".vectorcraft", ".svg", ".svgz", ".ai", ".eps":
+		return "vectorcraft", s.craft.VectorCraftURL
+	case ".fcproj", ".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v", ".mts", ".m2ts":
+		return "filmcraft", s.craft.FilmCraftURL
+	case ".lightcraft", ".cr2", ".cr3", ".nef", ".arw", ".dng", ".orf", ".rw2", ".raf", ".raw":
+		return "lightcraft", s.craft.LightCraftURL
+	case ".ecproj":
+		return "effectcraft", s.craft.EffectCraftURL
+	case ".designcraft", ".idml":
+		return "designcraft", s.craft.DesignCraftURL
+	case ".figcraft", ".fig":
+		return "figcraft", s.craft.FigCraftURL
+	case ".texturecraft", ".obj", ".fbx", ".glb", ".gltf":
+		return "texturecraft", s.craft.TextureCraftURL
+	case ".sbs", ".mtl":
+		return "materialcraft", s.craft.MaterialCraftURL
+	case ".soundcraft", ".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aiff", ".aif", ".mid", ".midi":
+		return "soundcraft", s.craft.SoundCraftURL
+	case ".craftanything":
+		return "craft-anything", s.craft.CraftAnythingURL
 	case ".sc", ".scad", ".stl", ".step", ".solidcraft":
 		return "solidcraft", s.craft.SolidCraftURL
 	}

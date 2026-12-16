@@ -17,9 +17,28 @@ interface FilePreview {
   trustedUrl?: SafeResourceUrl;
 }
 
+type CraftApp =
+  | 'wordcraft'
+  | 'gridcraft'
+  | 'cadcraft'
+  | 'deckcraft'
+  | 'pdfcraft'
+  | 'photocraft'
+  | 'vectorcraft'
+  | 'filmcraft'
+  | 'lightcraft'
+  | 'effectcraft'
+  | 'designcraft'
+  | 'figcraft'
+  | 'texturecraft'
+  | 'materialcraft'
+  | 'soundcraft'
+  | 'craft-anything'
+  | 'solidcraft';
+
 interface CraftEditor {
   file: DriveFile;
-  app: 'wordcraft' | 'gridcraft' | 'cadcraft' | 'solidcraft';
+  app: CraftApp;
   src: string;
   // Sanitized once: binding a fresh SafeResourceUrl on every change-detection
   // cycle reloads the editor iframe and restarts the craft app.
@@ -174,12 +193,11 @@ interface DroppedNode {
                   class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50">New ▾</button>
                 @if (newMenu()) {
                   <div class="fixed inset-0 z-10" (click)="newMenu.set(false)"></div>
-                  <div class="absolute left-0 z-20 mt-1 w-60 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
+                  <div class="absolute left-0 z-20 mt-1 max-h-80 w-60 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
                     <button type="button" (click)="newMenu.set(false); createFolder()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Folder</button>
-                    <button type="button" (click)="newMenu.set(false); createCraft('wordcraft')" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">WordCraft document</button>
-                    <button type="button" (click)="newMenu.set(false); createCraft('gridcraft')" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">GridCraft spreadsheet</button>
-                    <button type="button" (click)="newMenu.set(false); createCraft('cadcraft')" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">CADCraft drawing</button>
-                    <button type="button" (click)="newMenu.set(false); createCraft('solidcraft')" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">SolidCraft model</button>
+                    @for (doc of craftMenu; track doc.app) {
+                      <button type="button" (click)="newMenu.set(false); createCraft(doc.app)" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">{{ doc.label }}</button>
+                    }
                   </div>
                 }
               </div>
@@ -455,6 +473,9 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly dropProgress = signal(0);
   protected readonly dropTotal = signal(0);
   protected readonly newMenu = signal(false);
+  protected readonly craftMenu: Array<{ app: CraftApp; label: string }> = Object.entries(CRAFT_DOCUMENTS).map(
+    ([app, spec]) => ({ app: app as CraftApp, label: spec.label }),
+  );
 
   protected searchText = '';
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -629,7 +650,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   // createCraft creates an empty drive file with the craft app's extension
   // and opens the app on its start screen. The first Save writes the real
   // document back into that file.
-  protected async createCraft(app: CraftEditor['app']): Promise<void> {
+  protected async createCraft(app: CraftApp): Promise<void> {
     const current = this.view();
     if (!current) return;
     const spec = CRAFT_DOCUMENTS[app];
@@ -883,6 +904,19 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'wordcraft': return 'WordCraft';
       case 'gridcraft': return 'GridCraft';
       case 'cadcraft': return 'CADCraft';
+      case 'deckcraft': return 'DeckCraft';
+      case 'pdfcraft': return 'PdfCraft';
+      case 'photocraft': return 'PhotoCraft';
+      case 'vectorcraft': return 'VectorCraft';
+      case 'filmcraft': return 'FilmCraft';
+      case 'lightcraft': return 'LightCraft';
+      case 'effectcraft': return 'EffectCraft';
+      case 'designcraft': return 'DesignCraft';
+      case 'figcraft': return 'FigCraft';
+      case 'texturecraft': return 'TextureCraft';
+      case 'materialcraft': return 'MaterialCraft';
+      case 'soundcraft': return 'SoundCraft';
+      case 'craft-anything': return 'Craft Anything';
       case 'solidcraft': return 'SolidCraft';
     }
     return 'Craft';
@@ -1373,7 +1407,7 @@ function previewKind(file: DriveFile): FilePreview['kind'] {
   return 'other';
 }
 
-const CRAFT_DOCUMENTS: Record<CraftEditor['app'], { label: string; defaultName: string; mime: string }> = {
+const CRAFT_DOCUMENTS: Record<CraftApp, { label: string; defaultName: string; mime: string }> = {
   wordcraft: {
     label: 'WordCraft document',
     defaultName: 'Document.docx',
@@ -1388,6 +1422,71 @@ const CRAFT_DOCUMENTS: Record<CraftEditor['app'], { label: string; defaultName: 
     label: 'CADCraft drawing',
     defaultName: 'Drawing.dxf',
     mime: 'application/dxf',
+  },
+  deckcraft: {
+    label: 'DeckCraft presentation',
+    defaultName: 'Presentation.pptx',
+    mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  },
+  pdfcraft: {
+    label: 'PdfCraft document',
+    defaultName: 'Document.pdf',
+    mime: 'application/pdf',
+  },
+  photocraft: {
+    label: 'PhotoCraft image',
+    defaultName: 'Image.psd',
+    mime: 'image/vnd.adobe.photoshop',
+  },
+  vectorcraft: {
+    label: 'VectorCraft artwork',
+    defaultName: 'Artwork.vectorcraft',
+    mime: 'application/json',
+  },
+  filmcraft: {
+    label: 'FilmCraft project',
+    defaultName: 'Project.fcproj',
+    mime: 'application/json',
+  },
+  lightcraft: {
+    label: 'LightCraft library',
+    defaultName: 'Library.lightcraft',
+    mime: 'application/json',
+  },
+  effectcraft: {
+    label: 'EffectCraft composition',
+    defaultName: 'Composition.ecproj',
+    mime: 'application/json',
+  },
+  designcraft: {
+    label: 'DesignCraft document',
+    defaultName: 'Document.designcraft',
+    mime: 'application/json',
+  },
+  figcraft: {
+    label: 'FigCraft design',
+    defaultName: 'Design.figcraft',
+    mime: 'application/json',
+  },
+  texturecraft: {
+    label: 'TextureCraft texture',
+    defaultName: 'Texture.texturecraft',
+    mime: 'application/octet-stream',
+  },
+  materialcraft: {
+    label: 'MaterialCraft material',
+    defaultName: 'Material.sbs',
+    mime: 'application/json',
+  },
+  soundcraft: {
+    label: 'SoundCraft session',
+    defaultName: 'Session.soundcraft',
+    mime: 'application/octet-stream',
+  },
+  'craft-anything': {
+    label: 'Craft Anything project',
+    defaultName: 'Project.craftanything',
+    mime: 'application/json',
   },
   solidcraft: {
     label: 'SolidCraft model',

@@ -2,7 +2,7 @@
 # fetch-craft.sh fetches the pinned StoryTold craft web builds (WASM) and
 # unpacks them under the output directory as:
 #
-#   <out>/wordcraft/...  <out>/gridcraft/...  <out>/cadcraft/...  <out>/solidcraft/...
+#   <out>/<app>/... for every web build listed at the bottom.
 #
 # They are served by linchange at /craft/<app>/ and embedded by the files
 # editor. The versions are pinned and their release checksums are verified, so
@@ -51,5 +51,31 @@ fetch gridcraft storytold/gridcraft \
     v0.20.0 gridcraft-web-0.20.0.zip
 fetch cadcraft storytold/cadcraft \
     v0.21.0 cadcraft-web-0.21.0.zip
+fetch deckcraft storytold/deckcraft \
+    v0.20.0 deckcraft-web-0.20.0.zip
+fetch pdfcraft storytold/pdfcraft \
+    v0.23.2 pdfcraft-web-0.23.2.zip
+fetch photocraft storytold/photocraft \
+    v0.24.6 photocraft-web-0.24.6.zip
+fetch vectorcraft storytold/vectorcraft \
+    v0.26.0 vectorcraft-web-0.26.0.zip
+fetch filmcraft storytold/filmcraft \
+    v0.21.1 filmcraft-web-0.21.1.zip
+fetch lightcraft storytold/lightcraft \
+    v0.23.0 lightcraft-web-0.23.0.zip
+fetch effectcraft storytold/effectcraft \
+    v0.26.0 effectcraft-web-0.26.0.zip
+fetch designcraft storytold/designcraft \
+    v0.22.0 designcraft-web-0.22.0.zip
+fetch figcraft storytold/figcraft \
+    v0.21.0 figcraft-web-0.21.0.zip
+fetch texturecraft storytold/texturecraft \
+    v0.7.3 texturecraft-web-0.7.3.zip
+fetch materialcraft storytold/materialcraft \
+    v0.5.0 materialcraft-web-0.5.0.zip
+fetch soundcraft storytold/soundcraft \
+    v0.21.0 soundcraft-web-0.21.0.zip
+fetch craft-anything storytold/craft-anything \
+    v0.7.0 craft-anything-web-0.7.0.zip
 fetch solidcraft tangency-labs/solidcraft \
     v0.66.0 solidcraft-web-0.66.0.zip

@@ -59,10 +59,23 @@ type Files struct {
 // one by handing the app the file's download URL; a URL left empty means that
 // app is not configured for this deployment.
 type Craft struct {
-	WordCraftURL  string `yaml:"wordcraft_url"`
-	GridCraftURL  string `yaml:"gridcraft_url"`
-	CADCraftURL   string `yaml:"cadcraft_url"`
-	SolidCraftURL string `yaml:"solidcraft_url"`
+	WordCraftURL     string `yaml:"wordcraft_url"`
+	GridCraftURL     string `yaml:"gridcraft_url"`
+	CADCraftURL      string `yaml:"cadcraft_url"`
+	DeckCraftURL     string `yaml:"deckcraft_url"`
+	PdfCraftURL      string `yaml:"pdfcraft_url"`
+	PhotoCraftURL    string `yaml:"photocraft_url"`
+	VectorCraftURL   string `yaml:"vectorcraft_url"`
+	FilmCraftURL     string `yaml:"filmcraft_url"`
+	LightCraftURL    string `yaml:"lightcraft_url"`
+	EffectCraftURL   string `yaml:"effectcraft_url"`
+	DesignCraftURL   string `yaml:"designcraft_url"`
+	FigCraftURL      string `yaml:"figcraft_url"`
+	TextureCraftURL  string `yaml:"texturecraft_url"`
+	MaterialCraftURL string `yaml:"materialcraft_url"`
+	SoundCraftURL    string `yaml:"soundcraft_url"`
+	CraftAnythingURL string `yaml:"craft_anything_url"`
+	SolidCraftURL    string `yaml:"solidcraft_url"`
 }
 
 // Web holds presentation defaults for the browser UI.

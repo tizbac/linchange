@@ -395,10 +395,23 @@ func New() *Config {
 			// when the optional linchange-craft package is not installed the
 			// UI reports it instead of opening a missing page.
 			Craft: Craft{
-				WordCraftURL:  "/craft/wordcraft/",
-				GridCraftURL:  "/craft/gridcraft/",
-				CADCraftURL:   "/craft/cadcraft/",
-				SolidCraftURL: "/craft/solidcraft/",
+				WordCraftURL:     "/craft/wordcraft/",
+				GridCraftURL:     "/craft/gridcraft/",
+				CADCraftURL:      "/craft/cadcraft/",
+				DeckCraftURL:     "/craft/deckcraft/",
+				PdfCraftURL:      "/craft/pdfcraft/",
+				PhotoCraftURL:    "/craft/photocraft/",
+				VectorCraftURL:   "/craft/vectorcraft/",
+				FilmCraftURL:     "/craft/filmcraft/",
+				LightCraftURL:    "/craft/lightcraft/",
+				EffectCraftURL:   "/craft/effectcraft/",
+				DesignCraftURL:   "/craft/designcraft/",
+				FigCraftURL:      "/craft/figcraft/",
+				TextureCraftURL:  "/craft/texturecraft/",
+				MaterialCraftURL: "/craft/materialcraft/",
+				SoundCraftURL:    "/craft/soundcraft/",
+				CraftAnythingURL: "/craft/craft-anything/",
+				SolidCraftURL:    "/craft/solidcraft/",
 			},
 		},
 		Log: Log{
