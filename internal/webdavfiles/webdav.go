@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"path"
 	"strings"
 
@@ -59,24 +58,13 @@ func NewServer(prefix string, svc *files.Service, auth *mailauth.Verifier) *Serv
 // Handler returns the WebDAV handler. OPTIONS is answered before the login,
 // because a client must be able to discover whether a drive is here; every
 // other method is authenticated.
+//
+// The handler is deliberately not wrapped in http.StripPrefix: the library
+// writes PROPFIND hrefs from the request path, and desktop clients require
+// them to start at the DAV root ("/webdav/..."). The FileSystem below strips
+// the mount itself, so it still sees drive paths rooted at "/".
 func (s *Server) Handler() http.Handler {
-	inner := http.StripPrefix(s.prefix, &webdav.Handler{FileSystem: s.fs})
-	authed := s.authenticate(inner)
-	rewriteDest := func(r *http.Request) {
-		// Destination carries the public path, but the FileSystem works on
-		// paths below the mount. Rewrite the prefix away before the library
-		// reads it, or a MOVE would look for a folder named "webdav".
-		raw := r.Header.Get("Destination")
-		if raw == "" || (r.Method != "MOVE" && r.Method != "COPY") {
-			return
-		}
-		u, err := url.Parse(raw)
-		if err != nil || !strings.HasPrefix(u.Path, s.prefix) {
-			return
-		}
-		u.Path = strings.TrimPrefix(u.Path, s.prefix)
-		r.Header.Set("Destination", u.String())
-	}
+	authed := s.authenticate(&webdav.Handler{FileSystem: prefixed{s.prefix, s.fs}})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodOptions {
 			w.Header().Set("DAV", "1, 2")
@@ -84,9 +72,82 @@ func (s *Server) Handler() http.Handler {
 			w.WriteHeader(http.StatusOK)
 			return
 		}
-		rewriteDest(r)
 		authed.ServeHTTP(w, r)
 	})
+}
+
+// prefixed strips the mount prefix from WebDAV paths before the drive
+// FileSystem reads them. The handler keeps the full paths so the hrefs it
+// writes name the public URL, as the desktop client expects.
+type prefixed struct {
+	prefix string
+	fs     webdav.FileSystem
+}
+
+// public is the inverse of strip: FileInfo paths become hrefs, and the
+// desktop client requires them to name the public DAV root.
+func (p prefixed) public(name string) string {
+	if name == "" || name == "/" {
+		return p.prefix + "/"
+	}
+	return p.prefix + "/" + strings.TrimPrefix(name, "/")
+}
+
+func (p prefixed) strip(name string) string {
+	if name == p.prefix || name == p.prefix+"/" {
+		return "/"
+	}
+	if strings.HasPrefix(name, p.prefix+"/") {
+		return strings.TrimPrefix(name, p.prefix)
+	}
+	return name
+}
+
+func (p prefixed) Open(ctx context.Context, name string) (io.ReadCloser, error) {
+	return p.fs.Open(ctx, p.strip(name))
+}
+
+func (p prefixed) Stat(ctx context.Context, name string) (*webdav.FileInfo, error) {
+	info, err := p.fs.Stat(ctx, p.strip(name))
+	if err == nil && info != nil {
+		info.Path = p.public(info.Path)
+	}
+	return info, err
+}
+
+func (p prefixed) ReadDir(ctx context.Context, name string, recursive bool) ([]webdav.FileInfo, error) {
+	list, err := p.fs.ReadDir(ctx, p.strip(name), recursive)
+	if err != nil {
+		return list, err
+	}
+	for i := range list {
+		list[i].Path = p.public(list[i].Path)
+	}
+	return list, nil
+}
+
+func (p prefixed) Create(ctx context.Context, name string, body io.ReadCloser, opts *webdav.CreateOptions) (*webdav.FileInfo, bool, error) {
+	info, created, err := p.fs.Create(ctx, p.strip(name), body, opts)
+	if err == nil && info != nil {
+		info.Path = p.public(info.Path)
+	}
+	return info, created, err
+}
+
+func (p prefixed) RemoveAll(ctx context.Context, name string, opts *webdav.RemoveAllOptions) error {
+	return p.fs.RemoveAll(ctx, p.strip(name), opts)
+}
+
+func (p prefixed) Mkdir(ctx context.Context, name string) error {
+	return p.fs.Mkdir(ctx, p.strip(name))
+}
+
+func (p prefixed) Copy(ctx context.Context, name, dest string, options *webdav.CopyOptions) (bool, error) {
+	return p.fs.Copy(ctx, p.strip(name), p.strip(dest), options)
+}
+
+func (p prefixed) Move(ctx context.Context, name, dest string, options *webdav.MoveOptions) (bool, error) {
+	return p.fs.Move(ctx, p.strip(name), p.strip(dest), options)
 }
 
 // authenticate resolves the caller's identity from HTTP Basic credentials and
@@ -223,6 +284,13 @@ type readCloser struct{ *bytes.Reader }
 
 func (r *readCloser) Close() error { return nil }
 
+// folderETag gives a collection a stable ETag. RFC 4918 only defines ETags
+// for resources that can be updated as a whole, but desktop clients use the
+// collection ETag to detect changes in the folder itself.
+func folderETag(f store.DriveFolder) string {
+	return fmt.Sprintf("folder-%d-%d", f.ID, f.UpdatedAt.UnixNano())
+}
+
 func (fs *fileSystem) Stat(ctx context.Context, name string) (*webdav.FileInfo, error) {
 	owner, err := caller(ctx)
 	if err != nil {
@@ -235,6 +303,7 @@ func (fs *fileSystem) Stat(ctx context.Context, name string) (*webdav.FileInfo, 
 	if n.folder != nil {
 		return &webdav.FileInfo{
 			Path: path.Clean(name), ModTime: n.folder.UpdatedAt, IsDir: true,
+			ETag: folderETag(*n.folder),
 		}, nil
 	}
 	return &webdav.FileInfo{
@@ -267,6 +336,7 @@ func (fs *fileSystem) ReadDir(ctx context.Context, name string, recursive bool) 
 	for _, f := range folders {
 		out = append(out, webdav.FileInfo{
 			Path: base + "/" + f.Name + "/", ModTime: f.UpdatedAt, IsDir: true,
+			ETag: folderETag(f),
 		})
 	}
 	for _, f := range list {

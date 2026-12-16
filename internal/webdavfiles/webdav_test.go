@@ -111,6 +111,11 @@ func TestWebDAVDrive(t *testing.T) {
 	if code != http.StatusMultiStatus || !strings.Contains(listing, "plan.txt") {
 		t.Fatalf("PROPFIND folder = %d, listing %q", code, listing)
 	}
+	// Hrefs must start at the DAV mount; the desktop client drops any href
+	// that does not begin with "/webdav/".
+	if !strings.Contains(listing, `<href>/webdav/notes/`) {
+		t.Errorf("hrefs do not start at /webdav/: %s", listing)
+	}
 
 	// The upload moved the shared quota counter.
 	var used int64
