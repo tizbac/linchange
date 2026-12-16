@@ -40,6 +40,8 @@ func (s *Server) mountFiles(r chi.Router) {
 		r.Put("/files/{id}/favorite", s.handleFavoriteFile)
 		r.Delete("/files/{id}/favorite", s.handleUnfavoriteFile)
 		r.Get("/files/{id}/download", s.handleDownloadDriveFile)
+		r.Post("/files/{id}/craft-link", s.handleCraftDriveLink)
+		r.Get("/craft/{app}/available", s.handleCraftAvailable)
 		r.Put("/files/{id}/content", s.handleReplaceDriveFile)
 		r.Patch("/files/{id}", s.handleUpdateDriveFile)
 		r.Delete("/files/{id}", s.handleDeleteDriveFile)
@@ -53,6 +55,9 @@ func (s *Server) mountPublicFiles(r chi.Router) {
 	r.Get("/public/files/{token}/folders/{folderID}", s.handlePublicDriveFolder)
 	r.Get("/public/files/{token}/files/{fileID}", s.handlePublicDriveDownload)
 	r.Get("/public/files/{token}/folders/{folderID}/zip", s.handlePublicZipFolder)
+	// Craft apps without a host bridge (SolidCraft) fetch an ?open URL
+	// themselves, so this route is unauthenticated and capability-token based.
+	r.Get("/craft/open/{token}", s.handleCraftOpen)
 }
 
 // mountSharePages serves the plain HTML landing page a public link points a
@@ -472,6 +477,46 @@ func (s *Server) handleUploadDriveFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeJSON(w, http.StatusCreated, s.viewDriveFile(r, stored))
+}
+
+// handleCraftDriveLink returns a short-lived URL the SolidCraft web app can
+// fetch directly, because it cannot use the SPA's bearer token.
+func (s *Server) handleCraftDriveLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	token, err := s.drive.CraftOpenToken(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.writeJSON(w, http.StatusCreated, map[string]string{
+		"url": "/api/v1/craft/open/" + token,
+	})
+}
+
+// handleCraftAvailable reports whether a craft app is installed and its URL,
+// so the New menu can refuse to create a document for an absent app.
+func (s *Server) handleCraftAvailable(w http.ResponseWriter, r *http.Request) {
+	app := chi.URLParam(r, "app")
+	url := s.drive.CraftAppURL(app)
+	w.Header().Set("Cache-Control", "no-store")
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"available": url != "" && s.craftAvailable(app),
+		"url":       url,
+	})
+}
+
+func (s *Server) handleCraftOpen(w http.ResponseWriter, r *http.Request) {
+	token := chi.URLParam(r, "token")
+	file, data, err := s.drive.CraftOpenData(r.Context(), token)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	serveDownload(w, file.MIME, file.Name, data)
 }
 
 func (s *Server) handleDownloadDriveFile(w http.ResponseWriter, r *http.Request) {

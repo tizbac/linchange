@@ -28,6 +28,7 @@ Options:
 
 Environment:
   NO_CACHE=1               Disable Docker layer caching (slower, from scratch)
+  SKIP_CRAFT=1             Build only the main package, not linchange-craft
 EOF
 }
 
@@ -154,3 +155,11 @@ echo "Inspect with:   dpkg-deb --info ${OUTPUT_DEB}"
 echo "Install with:   sudo dpkg -i ${OUTPUT_DEB}"
 echo "Then configure: linchange setup --config /etc/linchange/linchange.yaml"
 echo "Start with:     sudo systemctl start linchange"
+
+# The craft apps live in a separate package. Building it here keeps the main
+# and optional packages from drifting apart; SKIP_CRAFT=1 leaves it out when
+# the extra download and disk use are not wanted.
+if [ -z "${SKIP_CRAFT:-}" ]; then
+    echo "Building the optional linchange-craft package too"
+    "${SCRIPT_DIR}/package-craft-docker.sh" "${VERSION}" --output-dir "${OUTPUT_DIR}"
+fi

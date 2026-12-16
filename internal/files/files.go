@@ -20,6 +20,8 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 
@@ -95,7 +97,21 @@ type Service struct {
 	groups    *store.Groups
 	quotas    *store.Quotas
 	users     *store.Users
+
+	// Craft app open grants: a short-lived capability URL lets a web app that
+	// has no host bridge (SolidCraft) fetch a file without the SPA's bearer
+	// token. The map is per-process, which is enough for one open.
+	mu         sync.Mutex
+	openGrants map[string]openGrant
 }
+
+type openGrant struct {
+	owner   string
+	fileID  int64
+	expires time.Time
+}
+
+const craftOpenTTL = 10 * time.Minute
 
 // Options configures a Service.
 type Options struct {
@@ -143,13 +159,14 @@ func New(opts Options) (*Service, error) {
 			CraftAnythingURL: opts.Craft.CraftAnythingURL,
 			SolidCraftURL:    opts.Craft.SolidCraftURL,
 		},
-		folders: store.NewDriveFolders(),
-		files:   store.NewDriveFiles(),
-		shares:  store.NewDriveShares(),
-		favs:    store.NewDriveFavorites(),
-		groups:  store.NewGroups(),
-		quotas:  store.NewQuotas(),
-		users:   store.NewUsers(),
+		folders:    store.NewDriveFolders(),
+		files:      store.NewDriveFiles(),
+		shares:     store.NewDriveShares(),
+		favs:       store.NewDriveFavorites(),
+		groups:     store.NewGroups(),
+		quotas:     store.NewQuotas(),
+		users:      store.NewUsers(),
+		openGrants: map[string]openGrant{},
 	}, nil
 }
 
@@ -159,6 +176,48 @@ func (s *Service) MaxUploadBytes() int64 { return s.maxUpload }
 // Root returns the caller's drive root.
 func (s *Service) Root(ctx context.Context, owner string) (store.DriveFolder, error) {
 	return s.folders.EnsureRoot(ctx, s.db, owner)
+}
+
+// CraftAppURL returns the configured URL for a craft app id. It is used when
+// creating a new document, which has no file name yet.
+func (s *Service) CraftAppURL(app string) string {
+	switch app {
+	case "wordcraft":
+		return s.craft.WordCraftURL
+	case "gridcraft":
+		return s.craft.GridCraftURL
+	case "cadcraft":
+		return s.craft.CADCraftURL
+	case "deckcraft":
+		return s.craft.DeckCraftURL
+	case "pdfcraft":
+		return s.craft.PdfCraftURL
+	case "photocraft":
+		return s.craft.PhotoCraftURL
+	case "vectorcraft":
+		return s.craft.VectorCraftURL
+	case "filmcraft":
+		return s.craft.FilmCraftURL
+	case "lightcraft":
+		return s.craft.LightCraftURL
+	case "effectcraft":
+		return s.craft.EffectCraftURL
+	case "designcraft":
+		return s.craft.DesignCraftURL
+	case "figcraft":
+		return s.craft.FigCraftURL
+	case "texturecraft":
+		return s.craft.TextureCraftURL
+	case "materialcraft":
+		return s.craft.MaterialCraftURL
+	case "soundcraft":
+		return s.craft.SoundCraftURL
+	case "craft-anything":
+		return s.craft.CraftAnythingURL
+	case "solidcraft":
+		return s.craft.SolidCraftURL
+	}
+	return ""
 }
 
 // CraftAppFor returns the craft app id and URL for a file name. The URL is
@@ -1232,6 +1291,52 @@ func (s *Service) SetFavorite(ctx context.Context, owner, kind string, id int64,
 	default:
 		return fmt.Errorf("%w: a favourite is a folder or a file", ErrInvalid)
 	}
+}
+
+// CraftOpenToken makes one file readable by a craft web app that cannot use
+// the SPA's bearer token (SolidCraft fetches ?open=<url> itself). The token is
+// a capability: anyone holding it can read that file until it expires.
+func (s *Service) CraftOpenToken(ctx context.Context, owner string, fileID int64) (string, error) {
+	file, err := s.files.Get(ctx, s.db, fileID)
+	if err != nil {
+		return "", translate(err)
+	}
+	if err := s.requireRead(ctx, owner, file.FolderID); err != nil {
+		return "", err
+	}
+	token, err := newToken()
+	if err != nil {
+		return "", err
+	}
+	now := time.Now()
+	s.mu.Lock()
+	for key, grant := range s.openGrants {
+		if now.After(grant.expires) {
+			delete(s.openGrants, key)
+		}
+	}
+	s.openGrants[token] = openGrant{owner: owner, fileID: fileID, expires: now.Add(craftOpenTTL)}
+	s.mu.Unlock()
+	return token, nil
+}
+
+// CraftOpenData resolves a craft open token and returns the file's bytes.
+func (s *Service) CraftOpenData(ctx context.Context, token string) (store.DriveFile, []byte, error) {
+	s.mu.Lock()
+	grant, ok := s.openGrants[token]
+	s.mu.Unlock()
+	if !ok || time.Now().After(grant.expires) {
+		return store.DriveFile{}, nil, ErrNotFound
+	}
+	file, err := s.files.Get(ctx, s.db, grant.fileID)
+	if err != nil {
+		return store.DriveFile{}, nil, translate(err)
+	}
+	data, err := s.blobBytes(file)
+	if err != nil {
+		return store.DriveFile{}, nil, err
+	}
+	return file, data, nil
 }
 
 // ZipNameLink validates a folder archive through a public link and returns

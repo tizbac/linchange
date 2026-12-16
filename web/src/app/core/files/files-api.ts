@@ -4,6 +4,25 @@ import { firstValueFrom } from 'rxjs';
 
 const API = '/api/v1';
 
+export type CraftApp =
+  | 'wordcraft'
+  | 'gridcraft'
+  | 'cadcraft'
+  | 'deckcraft'
+  | 'pdfcraft'
+  | 'photocraft'
+  | 'vectorcraft'
+  | 'filmcraft'
+  | 'lightcraft'
+  | 'effectcraft'
+  | 'designcraft'
+  | 'figcraft'
+  | 'texturecraft'
+  | 'materialcraft'
+  | 'soundcraft'
+  | 'craft-anything'
+  | 'solidcraft';
+
 export interface DriveFolder {
   id: number;
   name: string;
@@ -25,7 +44,7 @@ export interface DriveFile {
   created_at: string;
   updated_at: string;
   download_url: string;
-  craft_app?: 'wordcraft' | 'gridcraft' | 'cadcraft' | 'solidcraft';
+  craft_app?: CraftApp;
   craft_url?: string;
   // False when the optional linchange-craft package is not installed.
   craft_available?: boolean;
@@ -172,6 +191,16 @@ export class FilesApi {
     return favorite
       ? this.put(`/files/folders/${folderID}/favorite`)
       : this.request('delete', `/files/folders/${folderID}/favorite`);
+  }
+
+  // craftLink gives a short-lived URL a craft app without a host bridge
+  // (SolidCraft) can fetch directly with ?open=<url>.
+  craftLink(fileID: number): Promise<{ url: string }> {
+    return this.post(`/files/files/${fileID}/craft-link`, {});
+  }
+
+  craftAvailable(app: string): Promise<{ available: boolean; url: string }> {
+    return this.get(`/files/craft/${encodeURIComponent(app)}/available`);
   }
 
   favoriteFile(fileID: number, favorite: boolean): Promise<void> {

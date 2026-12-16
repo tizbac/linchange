@@ -90,6 +90,26 @@ func TestDriveHTTPFlow(t *testing.T) {
 		t.Fatalf("download = %d %q", rr.Code, rr.Body.String())
 	}
 
+	// Craft apps without a host bridge fetch a short-lived capability URL,
+	// which must work without the SPA's bearer token.
+	code, availability := do(t, srv, http.MethodGet,
+		"/api/v1/files/craft/wordcraft/available", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("craft availability = %d %v", code, availability)
+	}
+	if _, ok := availability["available"]; !ok {
+		t.Fatalf("craft availability = %v, want an available flag", availability)
+	}
+	code, craftLink := do(t, srv, http.MethodPost,
+		"/api/v1/files/files/"+itoa(fileID)+"/craft-link", nil, alice)
+	if code != http.StatusCreated || !strings.HasPrefix(str(craftLink, "url"), "/api/v1/craft/open/") {
+		t.Fatalf("craft link = %d %v", code, craftLink)
+	}
+	rr = rawRequest(t, srv, str(craftLink, "url"), nil)
+	if rr.Code != http.StatusOK || rr.Body.String() != "first quarter" {
+		t.Fatalf("craft open = %d %q", rr.Code, rr.Body.String())
+	}
+
 	// Files count against the mailbox quota, the same counter mail reads.
 	var used int64
 	if err := db.Get(&used, `SELECT used_bytes FROM quota_usage WHERE owner = 'alice@example.com'`); err != nil {

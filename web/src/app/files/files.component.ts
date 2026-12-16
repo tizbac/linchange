@@ -311,20 +311,20 @@ interface DroppedNode {
               </tbody>
             </table>
           } @else {
-            <div class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4">
+            <div class="grid grid-cols-3 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-6">
               @for (folder of displayFolders(); track folder.id) {
                 <button type="button" (click)="open(folder.id)" (contextmenu)="openContext($event, folder, undefined)"
-                  class="flex min-h-28 cursor-pointer flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand-300 hover:bg-brand-50/40">
-                  <span class="text-2xl" aria-hidden="true">📁</span>
-                  <span class="text-sm font-medium text-slate-800">{{ folder.name }}</span>
+                  class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40">
+                  <span class="text-xl" aria-hidden="true">📁</span>
+                  <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">{{ folder.name }}</span>
                   <span class="text-xs text-slate-500">Folder</span>
                 </button>
               }
               @for (file of displayFiles(); track file.id) {
                 <button type="button" (click)="openFile(file)" (contextmenu)="openContext($event, undefined, file)"
-                  class="flex min-h-28 cursor-pointer flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand-300 hover:bg-brand-50/40">
-                  <span class="text-2xl" aria-hidden="true">{{ fileIcon(file) }}</span>
-                  <span class="truncate text-sm font-medium text-slate-800">{{ file.name }}</span>
+                  class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40">
+                  <span class="text-xl" aria-hidden="true">{{ fileIcon(file) }}</span>
+                  <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">{{ file.name }}</span>
                   <span class="text-xs text-slate-500">{{ human(file.size) }}</span>
                 </button>
               }
@@ -656,30 +656,40 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     const spec = CRAFT_DOCUMENTS[app];
     const name = window.prompt(`New ${spec.label} name`, spec.defaultName);
     if (!name?.trim()) return;
-    const backend = await this.gpuBackend();
-    if (backend === 'none') {
-      this.error.set(
-        `${spec.label} needs WebGL2 or WebGPU, but this browser refused both. Enable hardware acceleration (or try a browser with WebGL2) first.`,
-      );
-      return;
-    }
     this.busy.set(true);
     this.error.set('');
     try {
-      // The drive refuses empty files; the placeholder is never sent to the
-      // craft app (fresh = true), and the first Save replaces it.
-      const file = new File([' '], name.trim(), { type: spec.mime });
-      const created = await this.api.upload(current.folder.id, file);
-      if (!created.craft_available) {
-        // Do not leave a placeholder behind when the optional package is absent.
-        await this.api.deleteFile(created.id);
+      const backend = await this.gpuBackend();
+      if (backend === 'none') {
+        this.error.set(
+          `${spec.label} needs WebGL2 or WebGPU, but this browser refused both. Enable hardware acceleration (or try a browser with WebGL2) first.`,
+        );
+        return;
+      }
+      const availability = await this.api.craftAvailable(app);
+      if (!availability.available) {
         this.error.set(
           `${spec.label} is not installed. Install the optional linchange-craft package first.`,
         );
         return;
       }
-      await this.refresh();
-      await this.openCraft(created, true);
+      // No placeholder file: the document only reaches the drive when the
+      // craft app saves valid bytes. id 0 marks this unsaved document.
+      const now = new Date().toISOString();
+      const file: DriveFile = {
+        id: 0,
+        folder_id: current.folder.id,
+        name: name.trim(),
+        mime: spec.mime,
+        size: 0,
+        created_at: now,
+        updated_at: now,
+        download_url: '',
+        craft_app: app,
+        craft_url: availability.url,
+        craft_available: true,
+      };
+      await this.openCraft(file, true);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -891,6 +901,27 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected fileIcon(file: DriveFile): string {
+    if (file.craft_app) {
+      switch (file.craft_app) {
+        case 'wordcraft': return '📝';
+        case 'gridcraft': return '📊';
+        case 'cadcraft': return '📐';
+        case 'deckcraft': return '📽️';
+        case 'pdfcraft': return '📕';
+        case 'photocraft': return '🖼️';
+        case 'vectorcraft': return '🎨';
+        case 'filmcraft': return '🎞️';
+        case 'lightcraft': return '📷';
+        case 'effectcraft': return '✨';
+        case 'designcraft': return '📰';
+        case 'figcraft': return '🧩';
+        case 'texturecraft': return '🖌️';
+        case 'materialcraft': return '🧱';
+        case 'soundcraft': return '🎵';
+        case 'craft-anything': return '🛠️';
+        case 'solidcraft': return '🧊';
+      }
+    }
     if (file.mime.startsWith('image/')) return '🖼️';
     if (file.mime.startsWith('video/')) return '🎬';
     if (file.mime.includes('pdf')) return '📕';
@@ -998,9 +1029,24 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // --- craft editors --------------------------------------------------------
 
+  // solidCraftURL is SolidCraft's own opening contract: it has no postMessage
+  // host bridge, but it fetches `?open=<same-origin URL>` itself. A fresh
+  // document starts on its normal page.
+  private async solidCraftURL(file: DriveFile, fresh: boolean): Promise<string> {
+    const params = new URLSearchParams();
+    params.set('webgl', '1');
+    if (!fresh) {
+      const link = await this.api.craftLink(file.id);
+      params.set('open', link.url);
+      params.set('embed', 'editor');
+    }
+    const separator = file.craft_url?.includes('?') ? '&' : '?';
+    return `${file.craft_url}${separator}${params.toString()}`;
+  }
+
   // craftEditorURL builds the craft app address. StoryTold builds take `?webgl=1`
-  // to use WebGL2 instead of the experimental WebGPU backend; SolidCraft's
-  // build does not document that flag.
+  // to use WebGL2 instead of the experimental WebGPU backend. SolidCraft is
+  // handled separately above.
   private craftEditorURL(file: DriveFile, hostMode: 'parent' | 'window', backend: 'webgl2' | 'webgpu'): string {
     const params = new URLSearchParams();
     if (hostMode === 'parent') params.set('host', 'parent');
@@ -1049,7 +1095,12 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       );
       return;
     }
-    const src = this.craftEditorURL(file, 'parent', backend);
+    let src: string;
+    if (file.craft_app === 'solidcraft') {
+      src = await this.solidCraftURL(file, fresh);
+    } else {
+      src = this.craftEditorURL(file, 'parent', backend);
+    }
     this.editor.set({
       file,
       app: file.craft_app as CraftEditor['app'],
@@ -1153,7 +1204,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       const candidates = (current?.files ?? []).filter((f) => f.name.toLowerCase() === name.toLowerCase());
       let saved: DriveFile;
       const sameName = candidates.find((f) => f.id !== ed.file.id);
-      if (!saveAs && name.toLowerCase() === ed.file.name.toLowerCase()) {
+      if (ed.file.id === 0) {
+        const file = new File([blob], name, { type: blob.type });
+        saved = await this.api.upload(ed.file.folder_id, file);
+      } else if (!saveAs && name.toLowerCase() === ed.file.name.toLowerCase()) {
         saved = await this.api.replace(ed.file.id, blob);
       } else if (sameName) {
         saved = await this.api.replace(sameName.id, blob);

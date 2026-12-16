@@ -41,6 +41,11 @@ fetch() {
     rm -rf "$dir"
     mkdir -p "$dir"
     cp -a "$src/." "$dir/"
+    # PhotoCraft's boot glue resolves its eframe snippet through app/, while
+    # the release puts snippets at the site root. Keep both working.
+    if [ -d "$dir/snippets" ] && [ -d "$dir/app" ] && [ ! -d "$dir/app/snippets" ]; then
+        cp -a "$dir/snippets" "$dir/app/snippets"
+    fi
     rm -rf "$tmp"
     echo "craft: $app unpacked into $dir"
 }
