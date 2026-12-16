@@ -219,3 +219,90 @@ func TestDriveUploadRenameDeleteAndNestedAccess(t *testing.T) {
 }
 
 func bytesOf(n int) []byte { return []byte(strings.Repeat("x", n)) }
+
+// A tree somebody else shared appears in the recipient's panel, and favourites
+// are per account: the same shared folder can be starred by the recipient
+// without starring it for the owner.
+func TestDriveSharedFoldersAndFavorites(t *testing.T) {
+	db := testdb.Migrated(t)
+	for _, address := range []string{"alice@example.com", "bob@example.com", "carol@example.com"} {
+		seedUser(t, db, address)
+	}
+	svc := newService(t, db, 0)
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder, err := svc.CreateFolder(ctx, "alice@example.com", root.ID, "Reports")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := svc.Upload(ctx, "alice@example.com", folder.ID, "q1.txt", "text/plain",
+		[]byte("first quarter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ShareUser(ctx, "alice@example.com", folder.ID, "bob@example.com",
+		store.DriveShareRead); err != nil {
+		t.Fatal(err)
+	}
+
+	shared, err := svc.SharedFolders(ctx, "bob@example.com")
+	if err != nil {
+		t.Fatalf("SharedFolders: %v", err)
+	}
+	if len(shared) != 1 || shared[0].Folder.ID != folder.ID ||
+		shared[0].Folder.Owner != "alice@example.com" || shared[0].Level != store.DriveShareRead {
+		t.Fatalf("bob's shared folders = %+v", shared)
+	}
+	own, err := svc.SharedFolders(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(own) != 0 {
+		t.Errorf("own folders must not be listed as shared: %+v", own)
+	}
+
+	if err := svc.SetFavorite(ctx, "bob@example.com", files.FavoriteFolder, folder.ID, true); err != nil {
+		t.Fatalf("starring the shared folder: %v", err)
+	}
+	if err := svc.SetFavorite(ctx, "bob@example.com", files.FavoriteFile, file.ID, true); err != nil {
+		t.Fatalf("starring the shared file: %v", err)
+	}
+	favs, err := svc.Favorites(ctx, "bob@example.com")
+	if err != nil {
+		t.Fatalf("Favorites: %v", err)
+	}
+	if len(favs.Folders) != 1 || favs.Folders[0].ID != folder.ID || len(favs.Files) != 1 ||
+		favs.Files[0].ID != file.ID {
+		t.Fatalf("bob's favourites = %+v", favs)
+	}
+	aliceFavs, err := svc.Favorites(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(aliceFavs.Folders) != 0 || len(aliceFavs.Files) != 0 {
+		t.Errorf("favourites must be per account, alice sees %+v", aliceFavs)
+	}
+
+	// A stranger cannot star a folder no grant reaches.
+	if err := svc.SetFavorite(ctx, "carol@example.com", files.FavoriteFolder, folder.ID, true); !errors.Is(err, files.ErrDenied) {
+		t.Errorf("stranger favourite = %v, want ErrDenied", err)
+	}
+
+	// Unstarring removes both rows.
+	if err := svc.SetFavorite(ctx, "bob@example.com", files.FavoriteFolder, folder.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetFavorite(ctx, "bob@example.com", files.FavoriteFile, file.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	favs, err = svc.Favorites(ctx, "bob@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(favs.Folders) != 0 || len(favs.Files) != 0 {
+		t.Errorf("favourites after unstar = %+v", favs)
+	}
+}

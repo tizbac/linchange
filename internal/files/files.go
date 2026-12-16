@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"sort"
 	"strings"
 
 	"github.com/jmoiron/sqlx"
@@ -77,6 +78,7 @@ type Service struct {
 	folders   *store.DriveFolders
 	files     *store.DriveFiles
 	shares    *store.DriveShares
+	favs      *store.DriveFavorites
 	groups    *store.Groups
 	quotas    *store.Quotas
 	users     *store.Users
@@ -118,6 +120,7 @@ func New(opts Options) (*Service, error) {
 		folders: store.NewDriveFolders(),
 		files:   store.NewDriveFiles(),
 		shares:  store.NewDriveShares(),
+		favs:    store.NewDriveFavorites(),
 		groups:  store.NewGroups(),
 		quotas:  store.NewQuotas(),
 		users:   store.NewUsers(),
@@ -1059,6 +1062,124 @@ func (s *Service) Search(ctx context.Context, owner, query string, limit int) (S
 		return SearchResult{}, fmt.Errorf("files: searching files: %w", err)
 	}
 	return out, nil
+}
+
+// SharedFolder is a folder somebody else opened to the caller, with the grant
+// the share carries.
+type SharedFolder struct {
+	Folder store.DriveFolder
+	Level  string
+}
+
+// SharedFolders returns the trees other accounts have shared with the caller,
+// personally or through one of their groups. The caller's own folders are
+// never part of the list.
+func (s *Service) SharedFolders(ctx context.Context, owner string) ([]SharedFolder, error) {
+	owner = strings.ToLower(strings.TrimSpace(owner))
+	groups, err := s.groups.ForMember(ctx, s.db, owner)
+	if err != nil {
+		return nil, fmt.Errorf("files: reading group membership: %w", err)
+	}
+	groupIDs := make([]int64, 0, len(groups))
+	for _, g := range groups {
+		groupIDs = append(groupIDs, g.ID)
+	}
+	shares, err := s.shares.SharesForSubject(ctx, s.db, owner, groupIDs)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[int64]bool{}
+	out := make([]SharedFolder, 0, len(shares))
+	for _, share := range shares {
+		if seen[share.FolderID] {
+			continue
+		}
+		seen[share.FolderID] = true
+		folder, err := s.folders.Get(ctx, s.db, share.FolderID)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if strings.EqualFold(folder.Owner, owner) {
+			continue
+		}
+		out = append(out, SharedFolder{Folder: folder, Level: share.Level})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return strings.ToLower(out[i].Folder.Name) < strings.ToLower(out[j].Folder.Name)
+	})
+	return out, nil
+}
+
+// Favorites is the folders and files one account has starred. Grants can be
+// revoked later, so a favourite that the caller can no longer read is left
+// out rather than failing the whole sidebar.
+type Favorites struct {
+	Folders []store.DriveFolder
+	Files   []store.DriveFile
+}
+
+// Kind values SetFavorite accepts.
+const (
+	FavoriteFolder = "folder"
+	FavoriteFile   = "file"
+)
+
+// Favorites returns the caller's starred folders and files.
+func (s *Service) Favorites(ctx context.Context, owner string) (Favorites, error) {
+	folders, err := s.favs.FavoriteFolders(ctx, s.db, owner)
+	if err != nil {
+		return Favorites{}, err
+	}
+	var out Favorites
+	for _, folder := range folders {
+		if _, err := s.level(ctx, owner, folder.ID); err != nil {
+			continue
+		}
+		out.Folders = append(out.Folders, folder)
+	}
+	files, err := s.favs.FavoriteFiles(ctx, s.db, owner)
+	if err != nil {
+		return Favorites{}, err
+	}
+	for _, file := range files {
+		if _, err := s.level(ctx, owner, file.FolderID); err != nil {
+			continue
+		}
+		out.Files = append(out.Files, file)
+	}
+	return out, nil
+}
+
+// SetFavorite stars or unstars one folder or file. Starring needs read access,
+// so a stale link cannot add somebody else's tree to a sidebar.
+func (s *Service) SetFavorite(ctx context.Context, owner, kind string, id int64, favorite bool) error {
+	switch kind {
+	case FavoriteFolder:
+		if err := s.requireRead(ctx, owner, id); err != nil {
+			return err
+		}
+		if favorite {
+			return s.favs.AddFolder(ctx, s.db, owner, id)
+		}
+		return s.favs.RemoveFolder(ctx, s.db, owner, id)
+	case FavoriteFile:
+		file, err := s.files.Get(ctx, s.db, id)
+		if err != nil {
+			return translate(err)
+		}
+		if err := s.requireRead(ctx, owner, file.FolderID); err != nil {
+			return err
+		}
+		if favorite {
+			return s.favs.AddFile(ctx, s.db, owner, id)
+		}
+		return s.favs.RemoveFile(ctx, s.db, owner, id)
+	default:
+		return fmt.Errorf("%w: a favourite is a folder or a file", ErrInvalid)
+	}
 }
 
 // ZipNameLink validates a folder archive through a public link and returns

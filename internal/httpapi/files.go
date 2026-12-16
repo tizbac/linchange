@@ -35,6 +35,10 @@ func (s *Server) mountFiles(r chi.Router) {
 		r.Post("/folders/{id}/shares", s.handleShareDriveFolder)
 		r.Post("/folders/{id}/link", s.handleCreateDriveLink)
 		r.Delete("/folders/{id}/shares/{shareID}", s.handleDeleteDriveShare)
+		r.Put("/folders/{id}/favorite", s.handleFavoriteFolder)
+		r.Delete("/folders/{id}/favorite", s.handleUnfavoriteFolder)
+		r.Put("/files/{id}/favorite", s.handleFavoriteFile)
+		r.Delete("/files/{id}/favorite", s.handleUnfavoriteFile)
 		r.Get("/files/{id}/download", s.handleDownloadDriveFile)
 		r.Put("/files/{id}/content", s.handleReplaceDriveFile)
 		r.Patch("/files/{id}", s.handleUpdateDriveFile)
@@ -75,6 +79,8 @@ type driveFileView struct {
 	// CraftAvailable is false when the optional linchange-craft package is not
 	// installed under the web root; the UI warns instead of opening a 404.
 	CraftAvailable bool `json:"craft_available"`
+	// Favorite marks a file the caller has starred.
+	Favorite bool `json:"favorite"`
 }
 
 type driveFolderView struct {
@@ -85,6 +91,9 @@ type driveFolderView struct {
 	Level     string `json:"level,omitempty"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
+	// Favorite marks a folder the caller has starred. It is set on the folder
+	// lists a browse returns, not by the repository.
+	Favorite bool `json:"favorite"`
 }
 
 type driveShareView struct {
@@ -102,9 +111,15 @@ type driveView struct {
 	Folders    []driveFolderView `json:"folders"`
 	Files      []driveFileView   `json:"files"`
 	Shares     []driveShareView  `json:"shares,omitempty"`
-	Level      string            `json:"level"`
-	Owner      string            `json:"owner"`
-	Quota      driveQuotaView    `json:"quota"`
+	// Shared lists folders other accounts opened to the caller; Favourites are
+	// the caller's starred folders and files. Both feed the sidebar and travel
+	// with every browse, so one load keeps the panel in step.
+	Shared          []driveFolderView `json:"shared"`
+	FavoriteFolders []driveFolderView `json:"favorite_folders"`
+	FavoriteFiles   []driveFileView   `json:"favorite_files"`
+	Level           string            `json:"level"`
+	Owner           string            `json:"owner"`
+	Quota           driveQuotaView    `json:"quota"`
 }
 
 type driveQuotaView struct {
@@ -160,6 +175,66 @@ func (s *Server) driveQuota(r *http.Request, owner string) driveQuotaView {
 	return driveQuotaView{UsedBytes: used, LimitBytes: limit}
 }
 
+// driveSidebar is the data behind the Files panel: folders shared with the
+// caller and the caller's favourites, plus the id sets used to star rows.
+type driveSidebar struct {
+	Shared          []driveFolderView
+	FavoriteFolders []driveFolderView
+	FavoriteFiles   []driveFileView
+	folders         map[int64]bool
+	files           map[int64]bool
+}
+
+func (s *Server) loadSidebar(r *http.Request) driveSidebar {
+	owner := Principal(r.Context()).Address
+	sb := driveSidebar{
+		Shared:          []driveFolderView{},
+		FavoriteFolders: []driveFolderView{},
+		FavoriteFiles:   []driveFileView{},
+		folders:         map[int64]bool{},
+		files:           map[int64]bool{},
+	}
+	if shared, err := s.drive.SharedFolders(r.Context(), owner); err == nil {
+		for _, sf := range shared {
+			sb.Shared = append(sb.Shared, viewDriveFolder(sf.Folder, sf.Level))
+		}
+	}
+	if favorites, err := s.drive.Favorites(r.Context(), owner); err == nil {
+		for _, f := range favorites.Folders {
+			sb.FavoriteFolders = append(sb.FavoriteFolders, viewDriveFolder(f, ""))
+			sb.folders[f.ID] = true
+		}
+		for _, f := range favorites.Files {
+			sb.FavoriteFiles = append(sb.FavoriteFiles, s.viewDriveFile(r, f))
+			sb.files[f.ID] = true
+		}
+	}
+	return sb
+}
+
+// applySidebar puts the panel data on the view and stars the rows that are
+// favourites. It keeps the JSON small and the UI free of a second request.
+func (s *Server) applySidebar(out *driveView, sb driveSidebar) {
+	out.Shared = sb.Shared
+	out.FavoriteFolders = sb.FavoriteFolders
+	out.FavoriteFiles = sb.FavoriteFiles
+	for i := range out.Folders {
+		out.Folders[i].Favorite = sb.folders[out.Folders[i].ID]
+	}
+	for i := range out.Files {
+		out.Files[i].Favorite = sb.files[out.Files[i].ID]
+	}
+	for i := range out.Shared {
+		out.Shared[i].Favorite = sb.folders[out.Shared[i].ID]
+	}
+	for i := range out.FavoriteFolders {
+		out.FavoriteFolders[i].Favorite = true
+	}
+	for i := range out.FavoriteFiles {
+		out.FavoriteFiles[i].Favorite = true
+	}
+}
+
 func (s *Server) driveView(r *http.Request, result files.BrowseResult) driveView {
 	out := driveView{
 		Folder:     viewDriveFolder(result.Folder, result.Level),
@@ -186,6 +261,7 @@ func (s *Server) driveView(r *http.Request, result files.BrowseResult) driveView
 		out.Shares = append(out.Shares, viewDriveShare(sh, tokenURL))
 	}
 	out.Quota = s.driveQuota(r, result.Owner)
+	s.applySidebar(&out, s.loadSidebar(r))
 	return out
 }
 
@@ -221,6 +297,7 @@ func (s *Server) handleSearchDrive(w http.ResponseWriter, r *http.Request) {
 		out.Files = append(out.Files, s.viewDriveFile(r, f))
 	}
 	out.Quota = s.driveQuota(r, Principal(r.Context()).Address)
+	s.applySidebar(&out, s.loadSidebar(r))
 	s.writeJSON(w, http.StatusOK, out)
 }
 
@@ -461,6 +538,63 @@ func (s *Server) handleDeleteDriveFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.drive.Delete(r.Context(), Principal(r.Context()).Address, id); err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleFavoriteFolder stars a folder (PUT) or unstars it (DELETE). The UI
+// sends the folder id; the account is always the signed-in caller.
+func (s *Server) handleFavoriteFolder(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	err := s.drive.SetFavorite(r.Context(), Principal(r.Context()).Address,
+		files.FavoriteFolder, id, r.Method == http.MethodPut)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleUnfavoriteFolder(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := s.drive.SetFavorite(r.Context(), Principal(r.Context()).Address,
+		files.FavoriteFolder, id, false); err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleFavoriteFile stars a file (PUT) or unstars it (DELETE).
+func (s *Server) handleFavoriteFile(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	err := s.drive.SetFavorite(r.Context(), Principal(r.Context()).Address,
+		files.FavoriteFile, id, r.Method == http.MethodPut)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleUnfavoriteFile(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := s.drive.SetFavorite(r.Context(), Principal(r.Context()).Address,
+		files.FavoriteFile, id, false); err != nil {
 		s.writeFileError(w, err)
 		return
 	}

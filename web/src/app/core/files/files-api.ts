@@ -12,6 +12,8 @@ export interface DriveFolder {
   level?: string;
   created_at: string;
   updated_at: string;
+  // True when the account has starred this folder.
+  favorite?: boolean;
 }
 
 export interface DriveFile {
@@ -27,6 +29,8 @@ export interface DriveFile {
   craft_url?: string;
   // False when the optional linchange-craft package is not installed.
   craft_available?: boolean;
+  // True when the account has starred this file.
+  favorite?: boolean;
 }
 
 export interface DriveQuota {
@@ -49,6 +53,11 @@ export interface DriveView {
   folders: DriveFolder[];
   files: DriveFile[];
   shares?: DriveShare[];
+  // Folders other accounts opened to the signed-in user, and the user's
+  // starred folders and files. They feed the Files side panel.
+  shared?: DriveFolder[];
+  favorite_folders?: DriveFolder[];
+  favorite_files?: DriveFile[];
   level: 'read' | 'write';
   owner: string;
   quota?: DriveQuota;
@@ -159,6 +168,18 @@ export class FilesApi {
     return this.request('delete', `/files/folders/${folderID}/shares/${shareID}`);
   }
 
+  favoriteFolder(folderID: number, favorite: boolean): Promise<void> {
+    return favorite
+      ? this.put(`/files/folders/${folderID}/favorite`)
+      : this.request('delete', `/files/folders/${folderID}/favorite`);
+  }
+
+  favoriteFile(fileID: number, favorite: boolean): Promise<void> {
+    return favorite
+      ? this.put(`/files/files/${fileID}/favorite`)
+      : this.request('delete', `/files/files/${fileID}/favorite`);
+  }
+
   private get<T>(path: string): Promise<T> {
     return firstValueFrom(this.http.get<T>(`${API}${path}`));
   }
@@ -169,6 +190,10 @@ export class FilesApi {
 
   private patch<T>(path: string, body: unknown): Promise<T> {
     return firstValueFrom(this.http.patch<T>(`${API}${path}`, body));
+  }
+
+  private put(path: string): Promise<void> {
+    return firstValueFrom(this.http.put<void>(`${API}${path}`, {}));
   }
 
   private request(method: 'delete', path: string): Promise<void> {

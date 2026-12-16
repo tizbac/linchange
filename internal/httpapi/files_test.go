@@ -113,6 +113,51 @@ func TestDriveHTTPFlow(t *testing.T) {
 	if code, body := uploadDrive(t, srv, folderID, "x.txt", "x", bob); code != http.StatusForbidden {
 		t.Fatalf("read-share upload = %d %v, want 403", code, body)
 	}
+
+	// The recipient's home carries the tree shared with them, and a favourite
+	// is per account: bob stars the folder and the file, alice does not.
+	code, body = do(t, srv, http.MethodGet, "/api/v1/files/", nil, bob)
+	if code != http.StatusOK {
+		t.Fatalf("bob home = %d %v", code, body)
+	}
+	shared, _ := body["shared"].([]any)
+	if len(shared) != 1 || str(shared[0].(map[string]any), "name") != "Reports" {
+		t.Fatalf("bob shared = %v, want Reports", body["shared"])
+	}
+	if level := str(shared[0].(map[string]any), "level"); level != "read" {
+		t.Errorf("shared level = %q, want read", level)
+	}
+	if code, _ := do(t, srv, http.MethodPut,
+		"/api/v1/files/folders/"+itoa(folderID)+"/favorite", nil, bob); code != http.StatusNoContent {
+		t.Fatalf("star folder = %d", code)
+	}
+	if code, _ := do(t, srv, http.MethodPut,
+		"/api/v1/files/files/"+itoa(fileID)+"/favorite", nil, bob); code != http.StatusNoContent {
+		t.Fatalf("star file = %d", code)
+	}
+	code, body = do(t, srv, http.MethodGet, "/api/v1/files/folders/"+itoa(folderID), nil, bob)
+	if code != http.StatusOK {
+		t.Fatalf("browse after star = %d %v", code, body)
+	}
+	if folders, _ := body["favorite_folders"].([]any); len(folders) != 1 {
+		t.Errorf("favourite folders = %v, want the shared tree", body["favorite_folders"])
+	}
+	files, _ := body["files"].([]any)
+	if len(files) != 1 || !files[0].(map[string]any)["favorite"].(bool) {
+		t.Errorf("files = %v, want q1.txt starred", files)
+	}
+	if code, body := do(t, srv, http.MethodGet, "/api/v1/files/", nil, alice); code != http.StatusOK ||
+		len(body["favorite_folders"].([]any)) != 0 {
+		t.Errorf("alice favourites = %d %v, want none", code, body["favorite_folders"])
+	}
+	if code, _ := do(t, srv, http.MethodDelete,
+		"/api/v1/files/folders/"+itoa(folderID)+"/favorite", nil, bob); code != http.StatusNoContent {
+		t.Fatalf("unstar folder = %d", code)
+	}
+	code, body = do(t, srv, http.MethodGet, "/api/v1/files/", nil, bob)
+	if code != http.StatusOK || len(body["favorite_folders"].([]any)) != 0 {
+		t.Fatalf("unstarred folders = %d %v", code, body["favorite_folders"])
+	}
 	if code, _ := do(t, srv, http.MethodGet,
 		"/api/v1/files/folders/"+itoa(folderID), nil, carol); code != http.StatusForbidden {
 		t.Fatalf("stranger browse = %d, want 403", code)

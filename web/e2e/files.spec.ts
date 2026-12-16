@@ -1,0 +1,115 @@
+import { Page, expect, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+
+const USER = process.env.E2E_USER ?? 'e2e-user@example.com';
+const PASS = process.env.E2E_PASSWORD ?? 'correct horse battery staple';
+const MEMBER = 'e2e-other@example.com';
+const RUN = Date.now().toString(36);
+
+async function signIn(page: Page, address: string): Promise<void> {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(address);
+  await page.getByLabel('Password').fill(PASS);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL(/\/dashboard$/);
+}
+
+test('the drive panel lists favourites and folders shared with the user', async ({ page, browser }) => {
+  const folderName = `Drive ${RUN}`;
+  const fileTerm = `note${RUN}`;
+  const fileName = `${fileTerm}.txt`;
+  const content = `hello ${RUN}`;
+
+  await signIn(page, USER);
+  await page.goto('/files');
+  await expect(page.getByRole('heading', { name: 'Files' })).toBeVisible();
+  await expect(page.getByText('Storage shared with mail')).toBeVisible();
+
+  // The panel starts empty for a fresh account.
+  const panel = page.locator('aside');
+  await expect(panel.getByRole('heading', { name: 'Favorites' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Shared with me' })).toBeVisible();
+  await expect(panel.getByText('Star a folder or file to keep it here.')).toBeVisible();
+
+  // New folder, starred from its row.
+  page.once('dialog', (dialog) => dialog.accept(folderName));
+  await page.getByRole('button', { name: 'New folder' }).click();
+  const folderRow = page.locator('tbody tr').filter({ hasText: folderName });
+  await expect(folderRow).toBeVisible({ timeout: 15000 });
+  await folderRow.getByTitle('Add to favorites').click();
+  await expect(panel.getByRole('button', { name: folderName })).toBeVisible({ timeout: 15000 });
+  await expect(folderRow.getByTitle('Remove from favorites')).toBeVisible();
+
+  // The file lives inside the folder, so the later share covers it.
+  await folderRow.getByRole('button', { name: folderName }).click();
+  await expect(page.getByText('This folder is empty.')).toBeVisible();
+  const uploadPath = path.join(os.tmpdir(), fileName);
+  writeFileSync(uploadPath, content);
+  await page.locator('input[type="file"]').setInputFiles(uploadPath);
+  const fileRow = page.locator('tbody tr').filter({ hasText: fileName });
+  await expect(fileRow).toBeVisible({ timeout: 15000 });
+
+  // Preview shows the text, then closes.
+  await fileRow.getByRole('button', { name: fileName }).click();
+  await expect(page.getByRole('heading', { name: fileName })).toBeVisible();
+  await expect(page.getByText(content)).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  // Search is drive-wide and the panel stays in step; clear returns home.
+  await page.locator('input[name="driveSearch"]').fill(fileTerm);
+  await expect(page.getByText(`Search results for “${fileTerm}”`)).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('tbody tr').filter({ hasText: fileName })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(page.getByText('Search results for')).toHaveCount(0);
+
+  // Grid and list views both show the folder.
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  await expect(page.locator('div.grid').getByText(folderName)).toBeVisible();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(folderRow).toBeVisible();
+
+  // Right-click a file: the menu offers craft editing and favourites. The
+  // optional craft package is not installed in this stack, so the UI explains
+  // that instead of opening a broken editor.
+  await folderRow.getByRole('button', { name: folderName }).click();
+  await fileRow.click({ button: 'right' });
+  const menu = page.locator('div.fixed.z-50');
+  await expect(menu.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Add to favorites', exact: true })).toBeVisible();
+  await menu.getByRole('button', { name: 'Open in WordCraft', exact: true }).click();
+  await expect(page.getByText(/is not installed/)).toBeVisible();
+  await fileRow.click({ button: 'right' });
+  await menu.getByRole('button', { name: 'Add to favorites', exact: true }).click();
+  await expect(panel.getByRole('button', { name: fileName })).toBeVisible({ timeout: 15000 });
+
+  // Back at the root the folder is still a row: ZIP downloads one archive and
+  // the folder is shared read-only with another account.
+  await page.locator('nav').getByRole('button', { name: 'My files' }).click();
+  await expect(folderRow).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await folderRow.getByRole('button', { name: 'ZIP' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe(`${folderName}.zip`);
+
+  await folderRow.click({ button: 'right' });
+  await menu.getByRole('button', { name: 'Share', exact: true }).click();
+  await expect(page.getByRole('heading', { name: `Share “${folderName}”` })).toBeVisible();
+  await page.locator('input[name="shareAddress"]').fill(MEMBER);
+  await page.getByRole('button', { name: 'Share with person' }).click();
+  await expect(page.getByText(MEMBER)).toBeVisible({ timeout: 15000 });
+
+  // The other side sees the tree under "Shared with me", opens it and reads
+  // the file. The panel names the owner so two same-named trees can differ.
+  const other = await browser.newPage();
+  await signIn(other, MEMBER);
+  await other.goto('/files');
+  const otherPanel = other.locator('aside');
+  await expect(otherPanel.getByRole('heading', { name: 'Shared with me' })).toBeVisible();
+  await expect(otherPanel.getByRole('button', { name: folderName })).toBeVisible({ timeout: 15000 });
+  await expect(otherPanel.getByText(USER)).toBeVisible();
+  await otherPanel.getByRole('button', { name: folderName }).click();
+  await expect(other.getByRole('button', { name: fileName })).toBeVisible({ timeout: 15000 });
+  await other.close();
+});

@@ -54,7 +54,53 @@ interface ContextMenu {
         </p>
       }
 
-      @if (loading()) {
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <aside class="w-full shrink-0 rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 lg:w-64">
+          <div class="px-3 py-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Favorites</h2>
+            <ul class="mt-1 space-y-0.5">
+              @for (folder of (view()?.favorite_folders ?? []); track folder.id) {
+                <li class="flex items-center justify-between gap-1 rounded px-1 py-1 hover:bg-slate-50">
+                  <button type="button" (click)="open(folder.id)" class="flex min-w-0 items-center gap-1 text-left text-sm text-slate-700">
+                    <span aria-hidden="true">📁</span>
+                    <span class="truncate">{{ folder.name }}</span>
+                  </button>
+                  <button type="button" (click)="toggleFavoriteFolder(folder)" title="Remove from favorites"
+                    class="rounded px-1 text-slate-400 hover:text-slate-700">★</button>
+                </li>
+              }
+              @for (file of (view()?.favorite_files ?? []); track file.id) {
+                <li class="flex items-center justify-between gap-1 rounded px-1 py-1 hover:bg-slate-50">
+                  <button type="button" (click)="preview(file)" class="flex min-w-0 items-center gap-1 text-left text-sm text-slate-700">
+                    <span aria-hidden="true">{{ fileIcon(file) }}</span>
+                    <span class="truncate">{{ file.name }}</span>
+                  </button>
+                  <button type="button" (click)="toggleFavoriteFile(file)" title="Remove from favorites"
+                    class="rounded px-1 text-slate-400 hover:text-slate-700">★</button>
+                </li>
+              }
+              @if (favoritesEmpty()) { <li class="px-1 py-1 text-xs text-slate-400">Star a folder or file to keep it here.</li> }
+            </ul>
+          </div>
+          <div class="border-t border-slate-100 px-3 py-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Shared with me</h2>
+            <ul class="mt-1 space-y-1">
+              @for (folder of (view()?.shared ?? []); track folder.id) {
+                <li class="rounded px-1 py-1 hover:bg-slate-50">
+                  <button type="button" (click)="open(folder.id)" class="flex w-full min-w-0 items-center gap-1 text-left text-sm text-slate-700">
+                    <span aria-hidden="true">📁</span>
+                    <span class="min-w-0 flex-1 truncate">{{ folder.name }}</span>
+                    <span class="rounded bg-slate-100 px-1 text-[10px] uppercase text-slate-500">{{ folder.level }}</span>
+                  </button>
+                  <p class="ml-5 truncate text-xs text-slate-400">{{ folder.owner }}</p>
+                </li>
+              }
+              @if (sharedEmpty()) { <li class="px-1 py-1 text-xs text-slate-400">Nothing shared with you yet.</li> }
+            </ul>
+          </div>
+        </aside>
+        <div class="min-w-0 flex-1">
+          @if (loading()) {
         <p class="text-sm text-slate-500">Loading files…</p>
       } @else if (view(); as v) {
         <section class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
@@ -172,6 +218,7 @@ interface ContextMenu {
                     <td class="px-4 py-2 text-sm text-slate-500">Folder</td>
                     <td class="px-4 py-2 text-sm text-slate-400">—</td>
                     <td class="px-4 py-2 text-right text-sm">
+                      <button type="button" (click)="toggleFavoriteFolder(folder)" title="{{ folder.favorite ? 'Remove from favorites' : 'Add to favorites' }}" class="mr-3 text-slate-500 hover:text-slate-900">{{ folder.favorite ? '★' : '☆' }}</button>
                       <button type="button" (click)="zipFolder(folder)" class="mr-3 text-slate-500 hover:text-slate-900">ZIP</button>
                       <button type="button" (click)="renameFolder(folder)" [disabled]="busy() || v.level !== 'write'" class="mr-3 text-slate-500 hover:text-slate-900 disabled:opacity-40">Rename</button>
                       <button type="button" (click)="deleteFolder(folder)" [disabled]="busy() || v.level !== 'write'" class="text-rose-600 hover:underline disabled:opacity-40">Delete</button>
@@ -188,6 +235,7 @@ interface ContextMenu {
                     <td class="px-4 py-2 text-sm text-slate-500">{{ file.mime }}</td>
                     <td class="px-4 py-2 text-sm text-slate-500">{{ human(file.size) }}</td>
                     <td class="px-4 py-2 text-right text-sm">
+                      <button type="button" (click)="toggleFavoriteFile(file)" title="{{ file.favorite ? 'Remove from favorites' : 'Add to favorites' }}" class="mr-3 text-slate-500 hover:text-slate-900">{{ file.favorite ? '★' : '☆' }}</button>
                       <button type="button" (click)="download(file)" class="mr-3 text-slate-500 hover:text-slate-900">Download</button>
                       @if (file.craft_app) {
                         <button type="button" (click)="openCraft(file)" class="mr-3 text-slate-500 hover:text-slate-900">{{ craftLabel(file) }}</button>
@@ -240,7 +288,9 @@ interface ContextMenu {
             </p>
           </div>
         </section>
-      }
+          }
+        </div>
+      </div>
 
       @if (contextMenu(); as menu) {
         <div class="fixed inset-0 z-40" (click)="closeContext()" (contextmenu)="closeContext()">
@@ -249,6 +299,9 @@ interface ContextMenu {
             @if (menu.folder) {
               <button type="button" (click)="open(menu.folder.id); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open</button>
               <button type="button" (click)="zipFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download as ZIP</button>
+              <button type="button" (click)="toggleFavoriteFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">
+                {{ menu.folder.favorite ? 'Remove from favorites' : 'Add to favorites' }}
+              </button>
               <button type="button" (click)="shareFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Share</button>
               <button type="button" (click)="renameFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Rename</button>
               <button type="button" (click)="deleteFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50">Delete</button>
@@ -256,6 +309,9 @@ interface ContextMenu {
             @if (menu.file) {
               <button type="button" (click)="preview(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Preview</button>
               <button type="button" (click)="download(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download</button>
+              <button type="button" (click)="toggleFavoriteFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">
+                {{ menu.file.favorite ? 'Remove from favorites' : 'Add to favorites' }}
+              </button>
               @if (menu.file.craft_app) {
                 <button type="button" (click)="openCraft(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craftLabel(menu.file) }}</button>
                 <button type="button" (click)="openCraftNewWindow(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craftLabel(menu.file) }} in new window</button>
@@ -803,6 +859,43 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       await this.api.removeShare(target.id, share.id);
       await this.loadShares(target.id);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // --- favourites -----------------------------------------------------------
+
+  protected favoritesEmpty(): boolean {
+    const v = this.view();
+    return !(v?.favorite_folders?.length) && !(v?.favorite_files?.length);
+  }
+
+  protected sharedEmpty(): boolean {
+    return !(this.view()?.shared?.length);
+  }
+
+  protected async toggleFavoriteFolder(folder: DriveFolder): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await this.api.favoriteFolder(folder.id, !folder.favorite);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async toggleFavoriteFile(file: DriveFile): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await this.api.favoriteFile(file.id, !file.favorite);
+      await this.refresh();
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {

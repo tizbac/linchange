@@ -442,3 +442,114 @@ func (s *DriveShares) ByToken(ctx context.Context, q Querier, token string) (Dri
 	}
 	return out, nil
 }
+
+// DriveFavorites reads and writes drive_favorites. It is stateless.
+type DriveFavorites struct{}
+
+// NewDriveFavorites returns the repository.
+func NewDriveFavorites() *DriveFavorites { return &DriveFavorites{} }
+
+// FolderIDs returns the folders one account has starred.
+func (f *DriveFavorites) FolderIDs(ctx context.Context, q Querier, owner string) ([]int64, error) {
+	var out []int64
+	err := q.SelectContext(ctx, &out, `
+		SELECT folder_id FROM drive_favorites
+		WHERE owner = $1 AND folder_id IS NOT NULL
+		ORDER BY folder_id`, strings.ToLower(strings.TrimSpace(owner)))
+	if err != nil {
+		return nil, fmt.Errorf("store: listing favourite folders: %w", err)
+	}
+	return out, nil
+}
+
+// FileIDs returns the files one account has starred.
+func (f *DriveFavorites) FileIDs(ctx context.Context, q Querier, owner string) ([]int64, error) {
+	var out []int64
+	err := q.SelectContext(ctx, &out, `
+		SELECT file_id FROM drive_favorites
+		WHERE owner = $1 AND file_id IS NOT NULL
+		ORDER BY file_id`, strings.ToLower(strings.TrimSpace(owner)))
+	if err != nil {
+		return nil, fmt.Errorf("store: listing favourite files: %w", err)
+	}
+	return out, nil
+}
+
+// FavoriteFolders returns the starred folders that still exist.
+func (f *DriveFavorites) FavoriteFolders(ctx context.Context, q Querier, owner string) ([]DriveFolder, error) {
+	var out []DriveFolder
+	err := q.SelectContext(ctx, &out, `
+		SELECT `+driveFolderColumns+`
+		FROM drive_folders
+		WHERE id IN (SELECT folder_id FROM drive_favorites
+		             WHERE owner = $1 AND folder_id IS NOT NULL)
+		ORDER BY lower(name)`, strings.ToLower(strings.TrimSpace(owner)))
+	if err != nil {
+		return nil, fmt.Errorf("store: reading favourite folders: %w", err)
+	}
+	return out, nil
+}
+
+// FavoriteFiles returns the starred files that still exist.
+func (f *DriveFavorites) FavoriteFiles(ctx context.Context, q Querier, owner string) ([]DriveFile, error) {
+	var out []DriveFile
+	err := q.SelectContext(ctx, &out, `
+		SELECT f.id, f.folder_id, f.name, f.mime, f.size, f.blob_sha256,
+		       f.created_by, f.created_at, f.updated_at
+		FROM drive_files f
+		WHERE f.id IN (SELECT file_id FROM drive_favorites
+		               WHERE owner = $1 AND file_id IS NOT NULL)
+		ORDER BY lower(f.name)`, strings.ToLower(strings.TrimSpace(owner)))
+	if err != nil {
+		return nil, fmt.Errorf("store: reading favourite files: %w", err)
+	}
+	return out, nil
+}
+
+// AddFolder stars a folder. Starring twice keeps one row.
+func (f *DriveFavorites) AddFolder(ctx context.Context, q Querier, owner string, folderID int64) error {
+	_, err := q.ExecContext(ctx, `
+		INSERT INTO drive_favorites (owner, folder_id)
+		VALUES ($1, $2)
+		ON CONFLICT (owner, folder_id) WHERE folder_id IS NOT NULL DO NOTHING`,
+		strings.ToLower(strings.TrimSpace(owner)), folderID)
+	if err != nil {
+		return fmt.Errorf("store: adding a favourite folder: %w", err)
+	}
+	return nil
+}
+
+// RemoveFolder unstars a folder. Removing one that was never starred is fine.
+func (f *DriveFavorites) RemoveFolder(ctx context.Context, q Querier, owner string, folderID int64) error {
+	_, err := q.ExecContext(ctx, `
+		DELETE FROM drive_favorites WHERE owner = $1 AND folder_id = $2`,
+		strings.ToLower(strings.TrimSpace(owner)), folderID)
+	if err != nil {
+		return fmt.Errorf("store: removing a favourite folder: %w", err)
+	}
+	return nil
+}
+
+// AddFile stars a file. Starring twice keeps one row.
+func (f *DriveFavorites) AddFile(ctx context.Context, q Querier, owner string, fileID int64) error {
+	_, err := q.ExecContext(ctx, `
+		INSERT INTO drive_favorites (owner, file_id)
+		VALUES ($1, $2)
+		ON CONFLICT (owner, file_id) WHERE file_id IS NOT NULL DO NOTHING`,
+		strings.ToLower(strings.TrimSpace(owner)), fileID)
+	if err != nil {
+		return fmt.Errorf("store: adding a favourite file: %w", err)
+	}
+	return nil
+}
+
+// RemoveFile unstars a file. Removing one that was never starred is fine.
+func (f *DriveFavorites) RemoveFile(ctx context.Context, q Querier, owner string, fileID int64) error {
+	_, err := q.ExecContext(ctx, `
+		DELETE FROM drive_favorites WHERE owner = $1 AND file_id = $2`,
+		strings.ToLower(strings.TrimSpace(owner)), fileID)
+	if err != nil {
+		return fmt.Errorf("store: removing a favourite file: %w", err)
+	}
+	return nil
+}
