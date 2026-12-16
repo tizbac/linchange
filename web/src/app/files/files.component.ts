@@ -1,4 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, inject, signal, viewChild } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth/auth.service';
@@ -33,6 +35,14 @@ interface ContextMenu {
   file?: DriveFile;
 }
 
+// A file or folder read from a drag-and-drop FileSystemEntry, kept as a tree
+// so a dropped folder can be recreated before its contents are uploaded.
+interface DroppedNode {
+  name: string;
+  file?: File;
+  children?: DroppedNode[];
+}
+
 @Component({
   selector: 'app-files',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,7 +58,7 @@ interface ContextMenu {
           </p>
         </div>
         <span class="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
-          Right-click any folder or file for actions
+          Right-click for actions · drag files or folders here to upload
         </span>
       </header>
 
@@ -65,9 +75,14 @@ interface ContextMenu {
           <div class="px-3 py-3">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Favorites</h2>
             <ul class="mt-1 space-y-0.5">
+              <li class="rounded px-1 py-1 hover:bg-slate-50">
+                <button type="button" (click)="goHome()" class="flex w-full min-w-0 cursor-pointer items-center gap-1 text-left text-sm text-slate-700">
+                  <span aria-hidden="true">🏠</span><span class="truncate">Home</span>
+                </button>
+              </li>
               @for (folder of (view()?.favorite_folders ?? []); track folder.id) {
                 <li class="flex items-center justify-between gap-1 rounded px-1 py-1 hover:bg-slate-50">
-                  <button type="button" (click)="open(folder.id)" class="flex min-w-0 items-center gap-1 text-left text-sm text-slate-700">
+                  <button type="button" (click)="open(folder.id)" class="flex min-w-0 cursor-pointer items-center gap-1 text-left text-sm text-slate-700">
                     <span aria-hidden="true">📁</span>
                     <span class="truncate">{{ folder.name }}</span>
                   </button>
@@ -93,7 +108,7 @@ interface ContextMenu {
             <ul class="mt-1 space-y-1">
               @for (folder of (view()?.shared ?? []); track folder.id) {
                 <li class="rounded px-1 py-1 hover:bg-slate-50">
-                  <button type="button" (click)="open(folder.id)" class="flex w-full min-w-0 items-center gap-1 text-left text-sm text-slate-700">
+                  <button type="button" (click)="open(folder.id)" class="flex w-full min-w-0 cursor-pointer items-center gap-1 text-left text-sm text-slate-700">
                     <span aria-hidden="true">📁</span>
                     <span class="min-w-0 flex-1 truncate">{{ folder.name }}</span>
                     <span class="rounded bg-slate-100 px-1 text-[10px] uppercase text-slate-500">{{ folder.level }}</span>
@@ -109,7 +124,23 @@ interface ContextMenu {
           @if (loading()) {
         <p class="text-sm text-slate-500">Loading files…</p>
       } @else if (view(); as v) {
-        <section class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+        <section
+          class="relative rounded-2xl bg-white shadow-sm ring-1 ring-slate-200"
+          (dragover)="onDragOver($event)"
+          (dragenter)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onDrop($event)">
+          @if (dropActive()) {
+            <div class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand-500 bg-brand-50/85">
+              <span class="text-3xl" aria-hidden="true">📥</span>
+              <p class="text-sm font-medium text-brand-800">Drop files or folders to upload</p>
+            </div>
+          }
+          @if (dropBusy()) {
+            <p class="border-b border-slate-100 bg-brand-50 px-4 py-2 text-xs text-brand-800">
+              Uploading {{ dropProgress() }} of {{ dropTotal() }} files…
+            </p>
+          }
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
             <nav class="flex flex-wrap items-center gap-1 text-sm text-slate-600">
               @if (searchQuery()) {
@@ -215,17 +246,17 @@ interface ContextMenu {
               </thead>
               <tbody class="divide-y divide-slate-100">
                 @for (folder of displayFolders(); track folder.id) {
-                  <tr class="hover:bg-slate-50" (contextmenu)="openContext($event, folder, undefined)">
+                  <tr class="cursor-pointer hover:bg-slate-50" (click)="open(folder.id)" (contextmenu)="openContext($event, folder, undefined)">
                     <td class="px-4 py-2">
-                      <button type="button" (click)="open(folder.id)" class="flex items-center gap-2 text-left text-sm font-medium text-slate-800 hover:text-brand-700">
+                      <span class="flex items-center gap-2 text-left text-sm font-medium text-slate-800">
                         <span aria-hidden="true">📁</span> {{ folder.name }}
-                      </button>
+                      </span>
                     </td>
                     <td class="px-4 py-2 text-sm text-slate-500">Folder</td>
                     <td class="px-4 py-2 text-sm text-slate-400">—</td>
                     <td class="px-4 py-2 text-right text-sm">
-                      <button type="button" (click)="openActionMenu($event, folder, undefined)"
-                        class="rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600 hover:bg-slate-50">Actions ▾</button>
+                      <button type="button" (click)="$event.stopPropagation(); openActionMenu($event, folder, undefined)"
+                        class="cursor-pointer rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600 hover:bg-slate-50">Actions ▾</button>
                     </td>
                   </tr>
                 }
@@ -250,7 +281,7 @@ interface ContextMenu {
             <div class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4">
               @for (folder of displayFolders(); track folder.id) {
                 <button type="button" (click)="open(folder.id)" (contextmenu)="openContext($event, folder, undefined)"
-                  class="flex min-h-28 flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand-300 hover:bg-brand-50/40">
+                  class="flex min-h-28 cursor-pointer flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand-300 hover:bg-brand-50/40">
                   <span class="text-2xl" aria-hidden="true">📁</span>
                   <span class="text-sm font-medium text-slate-800">{{ folder.name }}</span>
                   <span class="text-xs text-slate-500">Folder</span>
@@ -258,7 +289,7 @@ interface ContextMenu {
               }
               @for (file of displayFiles(); track file.id) {
                 <button type="button" (click)="openFile(file)" (contextmenu)="openContext($event, undefined, file)"
-                  class="flex min-h-28 flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand-300 hover:bg-brand-50/40">
+                  class="flex min-h-28 cursor-pointer flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand-300 hover:bg-brand-50/40">
                   <span class="text-2xl" aria-hidden="true">{{ fileIcon(file) }}</span>
                   <span class="truncate text-sm font-medium text-slate-800">{{ file.name }}</span>
                   <span class="text-xs text-slate-500">{{ human(file.size) }}</span>
@@ -385,6 +416,8 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly craftFrame = viewChild<ElementRef<HTMLIFrameElement>>('craftFrame');
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly view = signal<DriveView | null>(null);
   protected readonly searchView = signal<DriveView | null>(null);
@@ -402,16 +435,31 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly editor = signal<CraftEditor | null>(null);
   protected readonly contextMenu = signal<ContextMenu | null>(null);
   protected readonly viewMode = signal<'list' | 'grid'>('list');
+  protected readonly dropActive = signal(false);
+  protected readonly dropBusy = signal(false);
+  protected readonly dropProgress = signal(0);
+  protected readonly dropTotal = signal(0);
 
   protected searchText = '';
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private routeSub?: Subscription;
+  // -1 forces the first query-param emission to load the route folder.
+  private currentFolderID = -1;
 
   protected shareAddress = '';
   protected shareLevel: 'read' | 'write' = 'read';
   protected shareGroupID = 0;
 
   async ngOnInit(): Promise<void> {
-    await this.loadHome();
+    // The folder is in the URL (?folder=ID), so reload, back/forward and a
+    // shared link all land on the same folder. The subscription is the only
+    // loader, which avoids loading twice on the first emission.
+    this.routeSub = this.route.queryParamMap.subscribe((params) => {
+      const folderID = Number(params.get('folder') ?? 0);
+      if (folderID === this.currentFolderID) return;
+      this.currentFolderID = folderID;
+      void this.applyFolder(folderID);
+    });
     void this.orgApi
       .groups()
       .then((res) => this.groups.set(res.groups ?? []))
@@ -426,7 +474,16 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('message', this.onEditorMessage);
+    this.routeSub?.unsubscribe();
     if (this.searchTimer) clearTimeout(this.searchTimer);
+  }
+
+  private async applyFolder(folderID: number): Promise<void> {
+    if (folderID > 0) {
+      await this.run(() => this.api.browse(folderID));
+      return;
+    }
+    await this.loadHome();
   }
 
   protected async loadHome(): Promise<void> {
@@ -458,9 +515,21 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     await this.run(() => this.api.browse(current.folder.id));
   }
 
+  // open navigates rather than loading directly: the URL becomes the folder
+  // and the query subscription performs the load. The root has no query so
+  // /files stays the clean home address.
   protected async open(folderID: number): Promise<void> {
     this.shareOpen.set(false);
-    await this.run(() => this.api.browse(folderID));
+    const rootID = this.view()?.breadcrumb?.[0]?.id;
+    if (rootID === folderID) {
+      await this.router.navigate(['/files']);
+      return;
+    }
+    await this.router.navigate(['/files'], { queryParams: { folder: folderID } });
+  }
+
+  protected async goHome(): Promise<void> {
+    await this.router.navigate(['/files']);
   }
 
   // --- search ---------------------------------------------------------------
@@ -497,6 +566,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.searchTimer) {
       clearTimeout(this.searchTimer);
       this.searchTimer = null;
+    }
+    if (this.route.snapshot.queryParamMap.has('folder')) {
+      void this.router.navigate(['/files']);
+      return;
     }
     void this.loadHome();
   }
@@ -572,6 +645,144 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       this.error.set(errorMessage(err));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  // --- drag and drop --------------------------------------------------------
+
+  protected onDragOver(event: DragEvent): void {
+    if (!this.currentFolderWritable()) return;
+    const types = event.dataTransfer?.types;
+    if (!types || !Array.from(types).includes('Files')) return;
+    event.preventDefault();
+    this.dropActive.set(true);
+  }
+
+  protected onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.dropActive.set(false);
+  }
+
+  protected async onDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    this.dropActive.set(false);
+    const current = this.view();
+    const transfer = event.dataTransfer;
+    if (!current || !transfer) return;
+    if (current.level !== 'write') {
+      this.error.set('This folder is read-only; you cannot upload here.');
+      return;
+    }
+    const roots: DroppedNode[] = [];
+    const items = Array.from(transfer.items).filter((item) => item.kind === 'file');
+    if (items.length > 0) {
+      for (const item of items) {
+        const withEntry = item as DataTransferItem & {
+          webkitGetAsEntry?: () => FileSystemEntry | null;
+        };
+        const entry = withEntry.webkitGetAsEntry?.();
+        if (entry) {
+          const node = await this.readDropEntry(entry);
+          if (node) roots.push(node);
+        } else {
+          const file = item.getAsFile();
+          if (file) roots.push({ name: file.name, file });
+        }
+      }
+    } else {
+      for (const file of Array.from(transfer.files)) {
+        roots.push({ name: file.name, file });
+      }
+    }
+    if (roots.length === 0) return;
+
+    const total = this.countDropFiles(roots);
+    this.error.set('');
+    this.ok.set('');
+    this.busy.set(true);
+    this.dropBusy.set(true);
+    this.dropProgress.set(0);
+    this.dropTotal.set(total);
+    try {
+      for (const node of roots) {
+        await this.uploadDropNode(node, current.folder.id);
+      }
+      this.ok.set(`Uploaded ${total} file${total === 1 ? '' : 's'} and their folders to “${current.folder.name}”.`);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+      this.dropBusy.set(false);
+    }
+  }
+
+  private currentFolderWritable(): boolean {
+    return this.view()?.level === 'write';
+  }
+
+  private async readDropEntry(entry: FileSystemEntry): Promise<DroppedNode | null> {
+    if (entry.isFile) {
+      const fileEntry = entry as FileSystemFileEntry;
+      return new Promise((resolve) => {
+        fileEntry.file(
+          (file) => resolve({ name: file.name || entry.name, file }),
+          () => resolve(null),
+        );
+      });
+    }
+    if (entry.isDirectory) {
+      const dir = entry as FileSystemDirectoryEntry;
+      const children: DroppedNode[] = [];
+      const reader = dir.createReader();
+      const readBatch = () =>
+        new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+      for (;;) {
+        const batch = await readBatch();
+        if (batch.length === 0) break;
+        for (const child of batch) {
+          const node = await this.readDropEntry(child);
+          if (node) children.push(node);
+        }
+      }
+      return { name: entry.name, children };
+    }
+    return null;
+  }
+
+  private countDropFiles(nodes: DroppedNode[]): number {
+    return nodes.reduce(
+      (count, node) => count + (node.file ? 1 : this.countDropFiles(node.children ?? [])),
+      0,
+    );
+  }
+
+  private async uploadDropNode(node: DroppedNode, parentID: number): Promise<void> {
+    if (node.file) {
+      await this.api.upload(parentID, node.file);
+      this.dropProgress.update((n) => n + 1);
+      return;
+    }
+    if (!node.children) return;
+    const folderID = await this.ensureDropFolder(parentID, node.name);
+    for (const child of node.children) {
+      await this.uploadDropNode(child, folderID);
+    }
+  }
+
+  // ensureDropFolder reuses a folder of that name already in the target
+  // instead of failing the whole drop on a duplicate.
+  private async ensureDropFolder(parentID: number, name: string): Promise<number> {
+    try {
+      const folder = await this.api.createFolder(parentID, name);
+      return folder.id;
+    } catch (err) {
+      const parent = await this.api.browse(parentID);
+      const existing = parent.folders.find(
+        (folder) => folder.name.toLowerCase() === name.toLowerCase(),
+      );
+      if (existing) return existing.id;
+      throw err;
     }
   }
 

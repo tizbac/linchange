@@ -45,15 +45,38 @@ test('the drive panel lists favourites and folders shared with the user', async 
   await expect(panel.getByTitle('Remove from favorites')).toBeVisible();
 
   // The file lives inside the folder, so the later share covers it.
-  await folderRow.getByRole('button', { name: folderName }).click();
+  await folderRow.click();
   await expect(page.getByText('This folder is empty.')).toBeVisible();
   // The current folder is the trailing label; it must not repeat in the trail.
   await expect(page.locator('nav').getByText(folderName)).toHaveCount(1);
+  // Navigation is a real URL, so reload and back/forward stay in this folder.
+  expect(page.url()).toContain('folder=');
+  await expect(panel.getByRole('button', { name: 'Home' })).toBeVisible();
   const uploadPath = path.join(os.tmpdir(), fileName);
   writeFileSync(uploadPath, content);
   await page.locator('input[type="file"]').setInputFiles(uploadPath);
   const fileRow = page.locator('tbody tr').filter({ hasText: fileName });
   await expect(fileRow).toBeVisible({ timeout: 15000 });
+
+  // Dropping a file on the table uploads it into the open folder.
+  const droppedName = `dropped-${RUN}.txt`;
+  await page.evaluate((name) => {
+    const section = document.querySelector('section');
+    if (!section) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([name], name, { type: 'text/plain' }));
+    section.dispatchEvent(
+      new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true }),
+    );
+  }, droppedName);
+  await expect(page.locator('tbody tr').filter({ hasText: droppedName })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/^Uploaded 1 file/)).toBeVisible();
+
+  // A reload keeps the folder from the URL and shows the uploaded files.
+  await page.reload();
+  await expect(page.locator('nav').getByText(folderName)).toHaveCount(1);
+  await expect(page.locator('tbody tr').filter({ hasText: fileName })).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('tbody tr').filter({ hasText: droppedName })).toBeVisible();
 
   // Preview shows the text, then closes.
   await fileRow.getByRole('button', { name: fileName }).click();
@@ -77,7 +100,7 @@ test('the drive panel lists favourites and folders shared with the user', async 
   // Right-click a file: the menu offers craft editing and favourites. The
   // optional craft package is not installed in this stack, so the UI explains
   // that instead of opening a broken editor.
-  await folderRow.getByRole('button', { name: folderName }).click();
+  await folderRow.click();
   await fileRow.click({ button: 'right' });
   await expect(menu.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Add to favorites', exact: true })).toBeVisible();
