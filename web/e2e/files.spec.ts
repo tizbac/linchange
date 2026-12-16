@@ -32,19 +32,23 @@ test('the drive panel lists favourites and folders shared with the user', async 
   await expect(panel.getByRole('heading', { name: 'Favorites' })).toBeVisible();
   await expect(panel.getByRole('heading', { name: 'Shared with me' })).toBeVisible();
   await expect(panel.getByText('Star a folder or file to keep it here.')).toBeVisible();
+  const menu = page.locator('div.fixed.z-50');
 
   // New folder, starred from its row.
   page.once('dialog', (dialog) => dialog.accept(folderName));
   await page.getByRole('button', { name: 'New folder' }).click();
   const folderRow = page.locator('tbody tr').filter({ hasText: folderName });
   await expect(folderRow).toBeVisible({ timeout: 15000 });
-  await folderRow.getByTitle('Add to favorites').click();
+  await folderRow.getByRole('button', { name: 'Actions' }).click();
+  await menu.getByRole('button', { name: 'Add to favorites', exact: true }).click();
   await expect(panel.getByRole('button', { name: folderName })).toBeVisible({ timeout: 15000 });
-  await expect(folderRow.getByTitle('Remove from favorites')).toBeVisible();
+  await expect(panel.getByTitle('Remove from favorites')).toBeVisible();
 
   // The file lives inside the folder, so the later share covers it.
   await folderRow.getByRole('button', { name: folderName }).click();
   await expect(page.getByText('This folder is empty.')).toBeVisible();
+  // The current folder is the trailing label; it must not repeat in the trail.
+  await expect(page.locator('nav').getByText(folderName)).toHaveCount(1);
   const uploadPath = path.join(os.tmpdir(), fileName);
   writeFileSync(uploadPath, content);
   await page.locator('input[type="file"]').setInputFiles(uploadPath);
@@ -75,7 +79,6 @@ test('the drive panel lists favourites and folders shared with the user', async 
   // that instead of opening a broken editor.
   await folderRow.getByRole('button', { name: folderName }).click();
   await fileRow.click({ button: 'right' });
-  const menu = page.locator('div.fixed.z-50');
   await expect(menu.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Add to favorites', exact: true })).toBeVisible();
   await menu.getByRole('button', { name: 'Open in WordCraft', exact: true }).click();
@@ -88,8 +91,10 @@ test('the drive panel lists favourites and folders shared with the user', async 
   // the folder is shared read-only with another account.
   await page.locator('nav').getByRole('button', { name: 'My files' }).click();
   await expect(folderRow).toBeVisible();
+  // The row's actions live in one dropdown button, not a row of tiny buttons.
+  await folderRow.getByRole('button', { name: 'Actions' }).click();
   const downloadPromise = page.waitForEvent('download');
-  await folderRow.getByRole('button', { name: 'ZIP' }).click();
+  await menu.getByRole('button', { name: 'Download as ZIP', exact: true }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe(`${folderName}.zip`);
 

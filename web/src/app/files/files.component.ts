@@ -71,7 +71,7 @@ interface ContextMenu {
               }
               @for (file of (view()?.favorite_files ?? []); track file.id) {
                 <li class="flex items-center justify-between gap-1 rounded px-1 py-1 hover:bg-slate-50">
-                  <button type="button" (click)="preview(file)" class="flex min-w-0 items-center gap-1 text-left text-sm text-slate-700">
+                  <button type="button" (click)="openFile(file)" class="flex min-w-0 items-center gap-1 text-left text-sm text-slate-700">
                     <span aria-hidden="true">{{ fileIcon(file) }}</span>
                     <span class="truncate">{{ file.name }}</span>
                   </button>
@@ -110,7 +110,7 @@ interface ContextMenu {
                 <span class="px-2 py-1 font-medium text-slate-900">Search results for “{{ searchQuery() }}”</span>
                 <button type="button" (click)="clearSearch()" class="rounded px-2 py-1 text-brand-700 hover:bg-slate-100">Clear</button>
               } @else {
-                @for (crumb of v.breadcrumb; track crumb.id) {
+                @for (crumb of parentCrumbs(v.breadcrumb); track crumb.id) {
                   <button type="button" (click)="open(crumb.id)" class="rounded px-2 py-1 hover:bg-slate-100">{{ crumb.name }}</button>
                   <span class="text-slate-300">/</span>
                 }
@@ -218,30 +218,23 @@ interface ContextMenu {
                     <td class="px-4 py-2 text-sm text-slate-500">Folder</td>
                     <td class="px-4 py-2 text-sm text-slate-400">—</td>
                     <td class="px-4 py-2 text-right text-sm">
-                      <button type="button" (click)="toggleFavoriteFolder(folder)" title="{{ folder.favorite ? 'Remove from favorites' : 'Add to favorites' }}" class="mr-3 text-slate-500 hover:text-slate-900">{{ folder.favorite ? '★' : '☆' }}</button>
-                      <button type="button" (click)="zipFolder(folder)" class="mr-3 text-slate-500 hover:text-slate-900">ZIP</button>
-                      <button type="button" (click)="renameFolder(folder)" [disabled]="busy() || v.level !== 'write'" class="mr-3 text-slate-500 hover:text-slate-900 disabled:opacity-40">Rename</button>
-                      <button type="button" (click)="deleteFolder(folder)" [disabled]="busy() || v.level !== 'write'" class="text-rose-600 hover:underline disabled:opacity-40">Delete</button>
+                      <button type="button" (click)="openActionMenu($event, folder, undefined)"
+                        class="rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600 hover:bg-slate-50">Actions ▾</button>
                     </td>
                   </tr>
                 }
                 @for (file of displayFiles(); track file.id) {
                   <tr class="hover:bg-slate-50" (contextmenu)="openContext($event, undefined, file)">
                     <td class="px-4 py-2">
-                      <button type="button" (click)="preview(file)" class="flex items-center gap-2 text-left text-sm text-slate-800 hover:text-brand-700">
+                      <button type="button" (click)="openFile(file)" class="flex items-center gap-2 text-left text-sm text-slate-800 hover:text-brand-700">
                         <span aria-hidden="true">{{ fileIcon(file) }}</span> {{ file.name }}
                       </button>
                     </td>
                     <td class="px-4 py-2 text-sm text-slate-500">{{ file.mime }}</td>
                     <td class="px-4 py-2 text-sm text-slate-500">{{ human(file.size) }}</td>
                     <td class="px-4 py-2 text-right text-sm">
-                      <button type="button" (click)="toggleFavoriteFile(file)" title="{{ file.favorite ? 'Remove from favorites' : 'Add to favorites' }}" class="mr-3 text-slate-500 hover:text-slate-900">{{ file.favorite ? '★' : '☆' }}</button>
-                      <button type="button" (click)="download(file)" class="mr-3 text-slate-500 hover:text-slate-900">Download</button>
-                      @if (file.craft_app) {
-                        <button type="button" (click)="openCraft(file)" class="mr-3 text-slate-500 hover:text-slate-900">{{ craftLabel(file) }}</button>
-                      }
-                      <button type="button" (click)="renameFile(file)" [disabled]="busy() || v.level !== 'write'" class="mr-3 text-slate-500 hover:text-slate-900 disabled:opacity-40">Rename</button>
-                      <button type="button" (click)="deleteFile(file)" [disabled]="busy() || v.level !== 'write'" class="text-rose-600 hover:underline disabled:opacity-40">Delete</button>
+                      <button type="button" (click)="openActionMenu($event, undefined, file)"
+                        class="rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600 hover:bg-slate-50">Actions ▾</button>
                     </td>
                   </tr>
                 }
@@ -258,7 +251,7 @@ interface ContextMenu {
                 </button>
               }
               @for (file of displayFiles(); track file.id) {
-                <button type="button" (click)="preview(file)" (contextmenu)="openContext($event, undefined, file)"
+                <button type="button" (click)="openFile(file)" (contextmenu)="openContext($event, undefined, file)"
                   class="flex min-h-28 flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand-300 hover:bg-brand-50/40">
                   <span class="text-2xl" aria-hidden="true">{{ fileIcon(file) }}</span>
                   <span class="truncate text-sm font-medium text-slate-800">{{ file.name }}</span>
@@ -274,11 +267,12 @@ interface ContextMenu {
                 <span>Storage shared with mail</span>
                 <span>
                   {{ human(q.used_bytes) }} of {{ q.limit_bytes > 0 ? human(q.limit_bytes) : 'unlimited' }}
+                  @if (q.limit_bytes > 0) { <span class="ml-1 font-medium text-slate-700">{{ quotaPercent(q) }}%</span> }
                 </span>
               </div>
               @if (q.limit_bytes > 0) {
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                  <div class="h-full rounded-full transition-all" [class]="quotaClass(q)" [style.width.%]="quotaPercent(q)"></div>
+                <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-200 ring-1 ring-inset ring-slate-300/60">
+                  <div class="h-full rounded-full transition-all" [class]="quotaClass(q)" [style.width.%]="quotaBarWidth(q)"></div>
                 </div>
               }
             }
@@ -327,14 +321,26 @@ interface ContextMenu {
       @if (previewFile(); as preview) {
         <div class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" (click)="previewFile.set(null)">
           <div class="max-h-[85vh] w-full max-w-4xl overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
-            <div class="mb-3 flex items-center justify-between">
+            <div class="mb-3 flex items-center justify-between gap-3">
               <h2 class="text-base font-semibold text-slate-900">{{ preview.file.name }}</h2>
-              <button type="button" (click)="previewFile.set(null)" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+              <div class="flex items-center gap-2">
+                @if (preview.file.craft_app && preview.file.craft_available) {
+                  <button type="button" (click)="openCraftFromPreview(preview.file)"
+                    class="rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800">Open in {{ craftLabel(preview.file) }}</button>
+                }
+                <button type="button" (click)="previewFile.set(null)" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+              </div>
             </div>
             @if (preview.kind === 'text') { <pre class="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{{ preview.text }}</pre> }
             @else if (preview.kind === 'image') { <img [src]="preview.url" alt="{{ preview.file.name }}" class="mx-auto max-h-[70vh] object-contain" /> }
             @else if (preview.kind === 'pdf') { <iframe [src]="preview.url" title="{{ preview.file.name }}" class="h-[70vh] w-full rounded-lg border border-slate-200"></iframe> }
-            @else { <p class="text-sm text-slate-500">No inline preview for this file. Download it to open it.</p> }
+            @else {
+              <p class="text-sm text-slate-500">No inline preview for this file. Download it@if (preview.file.craft_app) {, or edit it in {{ craftLabel(preview.file) }} }.</p>
+              @if (preview.file.craft_app && preview.file.craft_available) {
+                <button type="button" (click)="openCraftFromPreview(preview.file)"
+                  class="mt-3 rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800">Open in {{ craftLabel(preview.file) }}</button>
+              }
+            }
           </div>
         </div>
       }
@@ -500,6 +506,18 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     return Math.min(100, Math.round((q.used_bytes / q.limit_bytes) * 100));
   }
 
+  // quotaBarWidth keeps a used quota visible even when it is only a tiny
+  // share of a large limit: a 0% bar looked like no quota at all.
+  protected quotaBarWidth(q: { used_bytes: number; limit_bytes: number }): number {
+    if (q.used_bytes <= 0 || q.limit_bytes <= 0) return 0;
+    return Math.max(3, this.quotaPercent(q));
+  }
+
+  protected parentCrumbs(crumbs: DriveFolder[]): DriveFolder[] {
+    // The breadcrumb includes the folder being shown; it is the trailing label.
+    return crumbs.slice(0, -1);
+  }
+
   protected quotaClass(q: { used_bytes: number; limit_bytes: number }): string {
     const pct = this.quotaPercent(q);
     if (pct >= 90) return 'bg-rose-600';
@@ -573,6 +591,21 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'solidcraft': return 'SolidCraft';
     }
     return 'Craft';
+  }
+
+  // openFile opens a craft document in its editor when the optional package
+  // is installed, and falls back to the inline preview for everything else.
+  protected openFile(file: DriveFile): void {
+    if (file.craft_app && file.craft_available) {
+      this.openCraft(file);
+      return;
+    }
+    void this.preview(file);
+  }
+
+  protected openCraftFromPreview(file: DriveFile): void {
+    this.previewFile.set(null);
+    this.openCraft(file);
   }
 
   protected async download(file: DriveFile): Promise<void> {
@@ -753,6 +786,19 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected openContext(event: MouseEvent, folder?: DriveFolder, file?: DriveFile): void {
     event.preventDefault();
     this.contextMenu.set({ x: event.clientX, y: event.clientY, folder, file });
+  }
+
+  // openActionMenu anchors the same menu below an Actions button, so a row
+  // has one tidy dropdown instead of a line of small buttons.
+  protected openActionMenu(event: MouseEvent, folder?: DriveFolder, file?: DriveFile): void {
+    event.preventDefault();
+    const button = event.currentTarget as HTMLElement;
+    const rect = button.getBoundingClientRect();
+    const width = 220;
+    const height = 320;
+    const x = Math.max(8, Math.min(rect.left, window.innerWidth - width));
+    const y = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - height));
+    this.contextMenu.set({ x, y, folder, file });
   }
 
   protected closeContext(): void {
