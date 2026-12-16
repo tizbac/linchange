@@ -203,6 +203,10 @@ export class FilesApi {
     return this.get(`/files/craft/${encodeURIComponent(app)}/available`);
   }
 
+  template(path: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(path, { responseType: 'blob' }));
+  }
+
   favoriteFile(fileID: number, favorite: boolean): Promise<void> {
     return favorite
       ? this.put(`/files/files/${fileID}/favorite`)

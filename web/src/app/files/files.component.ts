@@ -194,9 +194,9 @@ interface DroppedNode {
                 @if (newMenu()) {
                   <div class="fixed inset-0 z-10" (click)="newMenu.set(false)"></div>
                   <div class="absolute left-0 z-20 mt-1 max-h-80 w-60 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
-                    <button type="button" (click)="newMenu.set(false); createFolder()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Folder</button>
+                    <button type="button" (click)="newMenu.set(false); createFolder()" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50"><span aria-hidden="true">📁</span> Folder</button>
                     @for (doc of craftMenu; track doc.app) {
-                      <button type="button" (click)="newMenu.set(false); createCraft(doc.app)" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">{{ doc.label }}</button>
+                      <button type="button" (click)="newMenu.set(false); createCraft(doc.app)" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50"><span aria-hidden="true">{{ doc.icon }}</span> {{ doc.label }}</button>
                     }
                   </div>
                 }
@@ -278,6 +278,18 @@ interface DroppedNode {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
+                @if (parentFolder(v); as up) {
+                  <tr class="cursor-pointer hover:bg-slate-50" (click)="open(up.id)">
+                    <td class="px-4 py-2">
+                      <span class="flex items-center gap-2 text-left text-sm font-medium text-slate-800">
+                        <span aria-hidden="true">⬆️</span> ..
+                      </span>
+                    </td>
+                    <td class="px-4 py-2 text-sm text-slate-500">Upper level</td>
+                    <td class="px-4 py-2 text-sm text-slate-400">—</td>
+                    <td class="px-4 py-2 text-sm text-slate-400">{{ up.name }}</td>
+                  </tr>
+                }
                 @for (folder of displayFolders(); track folder.id) {
                   <tr class="cursor-pointer hover:bg-slate-50" (click)="open(folder.id)" (contextmenu)="openContext($event, folder, undefined)">
                     <td class="px-4 py-2">
@@ -312,6 +324,14 @@ interface DroppedNode {
             </table>
           } @else {
             <div class="grid grid-cols-3 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-6">
+              @if (parentFolder(v); as up) {
+                <button type="button" (click)="open(up.id)"
+                  class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40">
+                  <span class="text-xl" aria-hidden="true">⬆️</span>
+                  <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">..</span>
+                  <span class="text-xs text-slate-500">Upper level</span>
+                </button>
+              }
               @for (folder of displayFolders(); track folder.id) {
                 <button type="button" (click)="open(folder.id)" (contextmenu)="openContext($event, folder, undefined)"
                   class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40">
@@ -473,8 +493,8 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly dropProgress = signal(0);
   protected readonly dropTotal = signal(0);
   protected readonly newMenu = signal(false);
-  protected readonly craftMenu: Array<{ app: CraftApp; label: string }> = Object.entries(CRAFT_DOCUMENTS).map(
-    ([app, spec]) => ({ app: app as CraftApp, label: spec.label }),
+  protected readonly craftMenu: Array<{ app: CraftApp; label: string; icon: string }> = Object.entries(CRAFT_DOCUMENTS).map(
+    ([app, spec]) => ({ app: app as CraftApp, label: spec.label, icon: craftAppIcon(app as CraftApp) }),
   );
 
   protected searchText = '';
@@ -638,6 +658,15 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     return crumbs.slice(0, -1);
   }
 
+  // parentFolder is the "Upper level" row in the list: the folder above this
+  // one. It is hidden in search and on a tree shared from another drive, where
+  // the parent is not necessarily reachable.
+  protected parentFolder(v: DriveView): DriveFolder | null {
+    if (this.searchQuery() || v.breadcrumb.length < 2) return null;
+    if ((this.auth.user() ?? '').toLowerCase() !== v.owner.toLowerCase()) return null;
+    return v.breadcrumb[v.breadcrumb.length - 2] ?? null;
+  }
+
   protected quotaClass(q: { used_bytes: number; limit_bytes: number }): string {
     const pct = this.quotaPercent(q);
     if (pct >= 90) return 'bg-rose-600';
@@ -671,6 +700,16 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         this.error.set(
           `${spec.label} is not installed. Install the optional linchange-craft package first.`,
         );
+        return;
+      }
+      if (spec.template) {
+        // A valid blank document ships with linchange; the app opens it as a
+        // real file, so its first Save keeps the name the user chose.
+        const blob = await this.api.template(spec.template);
+        const file = new File([blob], name.trim(), { type: spec.mime });
+        const created = await this.api.upload(current.folder.id, file);
+        await this.refresh();
+        await this.openCraft(created, false);
         return;
       }
       // No placeholder file: the document only reaches the drive when the
@@ -901,27 +940,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected fileIcon(file: DriveFile): string {
-    if (file.craft_app) {
-      switch (file.craft_app) {
-        case 'wordcraft': return '📝';
-        case 'gridcraft': return '📊';
-        case 'cadcraft': return '📐';
-        case 'deckcraft': return '📽️';
-        case 'pdfcraft': return '📕';
-        case 'photocraft': return '🖼️';
-        case 'vectorcraft': return '🎨';
-        case 'filmcraft': return '🎞️';
-        case 'lightcraft': return '📷';
-        case 'effectcraft': return '✨';
-        case 'designcraft': return '📰';
-        case 'figcraft': return '🧩';
-        case 'texturecraft': return '🖌️';
-        case 'materialcraft': return '🧱';
-        case 'soundcraft': return '🎵';
-        case 'craft-anything': return '🛠️';
-        case 'solidcraft': return '🧊';
-      }
-    }
+    if (file.craft_app) return craftAppIcon(file.craft_app);
     if (file.mime.startsWith('image/')) return '🖼️';
     if (file.mime.startsWith('video/')) return '🎬';
     if (file.mime.includes('pdf')) return '📕';
@@ -1196,7 +1215,11 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     const bytes = data?.['bytes'] as ArrayBuffer | undefined;
     const saveAs = Boolean(data?.['saveAs']);
     if (!bytes) return;
-    const blob = new Blob([bytes], { type: mimeFor(name) });
+    // A Save keeps the drive file's name, including a document created in the
+    // New menu; only Save As takes the app's new name. The app's default name
+    // (Untitled, Design.figcraft…) must not rename the document otherwise.
+    const storedName = ed.file.id === 0 || !saveAs ? ed.file.name : name;
+    const blob = new Blob([bytes], { type: mimeFor(storedName) });
     this.busy.set(true);
     this.error.set('');
     try {
@@ -1205,9 +1228,9 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       let saved: DriveFile;
       const sameName = candidates.find((f) => f.id !== ed.file.id);
       if (ed.file.id === 0) {
-        const file = new File([blob], name, { type: blob.type });
+        const file = new File([blob], storedName, { type: blob.type });
         saved = await this.api.upload(ed.file.folder_id, file);
-      } else if (!saveAs && name.toLowerCase() === ed.file.name.toLowerCase()) {
+      } else if (!saveAs && storedName.toLowerCase() === ed.file.name.toLowerCase()) {
         saved = await this.api.replace(ed.file.id, blob);
       } else if (sameName) {
         saved = await this.api.replace(sameName.id, blob);
@@ -1216,7 +1239,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         saved = await this.api.upload(ed.file.folder_id, file);
       }
       const updated = this.editor();
-      if (updated) this.editor.set({ ...updated, file: saved, dirty: false });
+      if (updated) this.editor.set({ ...updated, file: { ...saved, name: storedName }, dirty: false });
       this.ok.set(`“${saved.name}” saved to the drive.`);
       await this.refresh();
     } catch (err) {
@@ -1463,21 +1486,24 @@ function previewKind(file: DriveFile): FilePreview['kind'] {
   return 'other';
 }
 
-const CRAFT_DOCUMENTS: Record<CraftApp, { label: string; defaultName: string; mime: string }> = {
+const CRAFT_DOCUMENTS: Record<CraftApp, { label: string; defaultName: string; mime: string; template?: string }> = {
   wordcraft: {
     label: 'WordCraft document',
     defaultName: 'Document.docx',
     mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    template: 'craft-templates/wordcraft.docx',
   },
   gridcraft: {
     label: 'GridCraft spreadsheet',
     defaultName: 'Spreadsheet.xlsx',
     mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    template: 'craft-templates/gridcraft.xlsx',
   },
   cadcraft: {
     label: 'CADCraft drawing',
     defaultName: 'Drawing.dxf',
     mime: 'application/dxf',
+    template: 'craft-templates/cadcraft.dxf',
   },
   deckcraft: {
     label: 'DeckCraft presentation',
@@ -1488,6 +1514,7 @@ const CRAFT_DOCUMENTS: Record<CraftApp, { label: string; defaultName: string; mi
     label: 'PdfCraft document',
     defaultName: 'Document.pdf',
     mime: 'application/pdf',
+    template: 'craft-templates/pdfcraft.pdf',
   },
   photocraft: {
     label: 'PhotoCraft image',
@@ -1659,6 +1686,30 @@ const MIME_TYPES: Record<string, string> = {
   'text/calendar': 'Calendar',
   'text/vcard': 'Contact card',
 };
+
+const CRAFT_ICONS: Record<CraftApp, string> = {
+  wordcraft: '📝',
+  gridcraft: '📊',
+  cadcraft: '📐',
+  deckcraft: '📽️',
+  pdfcraft: '📕',
+  photocraft: '🖼️',
+  vectorcraft: '🎨',
+  filmcraft: '🎞️',
+  lightcraft: '📷',
+  effectcraft: '✨',
+  designcraft: '📰',
+  figcraft: '🧩',
+  texturecraft: '🖌️',
+  materialcraft: '🧱',
+  soundcraft: '🎵',
+  'craft-anything': '🛠️',
+  solidcraft: '🧊',
+};
+
+function craftAppIcon(app: CraftApp): string {
+  return CRAFT_ICONS[app] ?? '📄';
+}
 
 function mimeFor(name: string): string {
   const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
