@@ -666,7 +666,9 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.busy.set(true);
     this.error.set('');
     try {
-      const file = new File([], name.trim(), { type: spec.mime });
+      // The drive refuses empty files; the placeholder is never sent to the
+      // craft app (fresh = true), and the first Save replaces it.
+      const file = new File([' '], name.trim(), { type: spec.mime });
       const created = await this.api.upload(current.folder.id, file);
       if (!created.craft_available) {
         // Do not leave a placeholder behind when the optional package is absent.
