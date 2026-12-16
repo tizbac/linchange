@@ -263,7 +263,7 @@ interface DroppedNode {
             </div>
           }
 
-          @if (displayFolders().length === 0 && displayFiles().length === 0) {
+          @if (displayFolders().length === 0 && displayFiles().length === 0 && !parentFolder(v)) {
             <p class="px-4 py-8 text-center text-sm text-slate-400">
               {{ searchQuery() ? 'No match in this drive.' : 'This folder is empty. Upload a file or create a folder.' }}
             </p>
@@ -499,6 +499,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   protected searchText = '';
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private autosaveTimer: ReturnType<typeof setInterval> | null = null;
   private routeSub?: Subscription;
   // -1 forces the first query-param emission to load the route folder.
   private currentFolderID = -1;
@@ -532,6 +533,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     window.removeEventListener('message', this.onEditorMessage);
     this.routeSub?.unsubscribe();
+    this.stopAutosave();
     if (this.searchTimer) clearTimeout(this.searchTimer);
   }
 
@@ -709,7 +711,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         const file = new File([blob], name.trim(), { type: spec.mime });
         const created = await this.api.upload(current.folder.id, file);
         await this.refresh();
-        await this.openCraft(created, false);
+        this.ok.set(`“${created.name}” created. Open it to edit.`);
         return;
       }
       // No placeholder file: the document only reaches the drive when the
@@ -1129,6 +1131,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       ready: false,
       fresh,
     });
+    this.startAutosave();
   }
 
   protected openCraftNewWindow(file: DriveFile): void {
@@ -1149,12 +1152,52 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     window.open(ed.src.replace('host=parent&', ''), '_blank', 'noopener');
   }
 
-  protected closeEditor(): void {
+  protected async closeEditor(): Promise<void> {
     const ed = this.editor();
-    if (ed?.dirty && !window.confirm('The editor reports unsaved changes. Close anyway?')) {
-      return;
+    if (!ed) return;
+    if (ed.dirty) {
+      // Closing with unsaved changes saves them into the drive first.
+      const requested = await this.requestCraftSave(ed);
+      if (requested) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+      } else if (!window.confirm('The editor reports unsaved changes. Close anyway?')) {
+        return;
+      }
     }
+    this.stopAutosave();
     this.editor.set(null);
+  }
+
+  private startAutosave(): void {
+    this.stopAutosave();
+    // The craft app's own control channel saves the active document; the host
+    // bridge then writes the bytes back into the drive.
+    this.autosaveTimer = setInterval(() => {
+      const ed = this.editor();
+      if (ed && ed.dirty && ed.app !== 'solidcraft') void this.requestCraftSave(ed);
+    }, 30_000);
+  }
+
+  private stopAutosave(): void {
+    if (this.autosaveTimer) {
+      clearInterval(this.autosaveTimer);
+      this.autosaveTimer = null;
+    }
+  }
+
+  // requestCraftSave asks the app to save through its control channel. The
+  // save message then reaches saveFromEditor, which stores it in the drive.
+  private async requestCraftSave(ed: CraftEditor): Promise<boolean> {
+    const frame = this.craftFrame()?.nativeElement;
+    if (!frame?.contentWindow || ed.app === 'solidcraft') return false;
+    const api = (frame.contentWindow as unknown as Record<string, { execute?: (command: string, params: object) => Promise<unknown> } | undefined>)[ed.app];
+    if (!api?.execute) return false;
+    try {
+      await api.execute('file.save', {});
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private readonly onEditorMessage = (event: MessageEvent): void => {
