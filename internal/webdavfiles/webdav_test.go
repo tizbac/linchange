@@ -87,6 +87,10 @@ func TestWebDAVDrive(t *testing.T) {
 	if code, _ := dav(t, srv, "OPTIONS", "/webdav/", "", false); code != http.StatusOK {
 		t.Fatalf("OPTIONS = %d, want 200", code)
 	}
+	// Mobile clients use HEAD on the drive root as an existence check.
+	if code, _ := dav(t, srv, "HEAD", "/webdav/", "", true); code != http.StatusOK {
+		t.Fatalf("HEAD root = %d, want 200", code)
+	}
 	if code, _ := dav(t, srv, "PROPFIND", "/webdav/", "", false); code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated PROPFIND = %d, want 401", code)
 	}

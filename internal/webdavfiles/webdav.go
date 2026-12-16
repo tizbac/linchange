@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"path"
 	"strings"
 
@@ -64,7 +65,8 @@ func NewServer(prefix string, svc *files.Service, auth *mailauth.Verifier) *Serv
 // them to start at the DAV root ("/webdav/..."). The FileSystem below strips
 // the mount itself, so it still sees drive paths rooted at "/".
 func (s *Server) Handler() http.Handler {
-	authed := s.authenticate(&webdav.Handler{FileSystem: prefixed{s.prefix, s.fs}})
+	handler := &webdav.Handler{FileSystem: prefixed{s.prefix, s.fs}}
+	authed := s.authenticate(headAsExistence(handler))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodOptions {
 			w.Header().Set("DAV", "1, 2")
@@ -148,6 +150,32 @@ func (p prefixed) Copy(ctx context.Context, name, dest string, options *webdav.C
 
 func (p prefixed) Move(ctx context.Context, name, dest string, options *webdav.MoveOptions) (bool, error) {
 	return p.fs.Move(ctx, p.strip(name), p.strip(dest), options)
+}
+
+// headAsExistence answers HEAD on a collection with 200. RFC 4918 only defines
+// HEAD for resources, but desktop and mobile clients use HEAD on the drive root
+// as an existence check, and linchange's WebDAV handler would answer 405. A
+// PROPFIND at depth 0 is the same check without a body.
+func headAsExistence(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead {
+			next.ServeHTTP(w, r)
+			return
+		}
+		probe := r.Clone(r.Context())
+		probe.Method = "PROPFIND"
+		probe.Body = http.NoBody
+		probe.Header = r.Header.Clone()
+		probe.Header.Del("Content-Type")
+		probe.Header.Set("Depth", "0")
+		recorder := httptest.NewRecorder()
+		next.ServeHTTP(recorder, probe)
+		if recorder.Code == http.StatusMultiStatus || recorder.Code == http.StatusOK || recorder.Code == http.StatusMethodNotAllowed {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		w.WriteHeader(recorder.Code)
+	})
 }
 
 // authenticate resolves the caller's identity from HTTP Basic credentials and
