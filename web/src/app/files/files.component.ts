@@ -378,8 +378,9 @@ interface DroppedNode {
                         class="drive-select" />
                     </td>
                     <td class="px-4 py-2">
-                      <span class="flex items-center gap-2 text-left text-sm font-medium text-slate-800">
-                        <span aria-hidden="true">📁</span> {{ folder.name }}
+                      <span class="flex items-center gap-2 overflow-hidden text-left text-sm font-medium text-slate-800">
+                        <span aria-hidden="true">📁</span>
+                        <span class="min-w-0 flex-1 truncate" (mouseenter)="nameHover($event, folder.name)" (mouseleave)="nameLeave()">{{ folder.name }}</span>
                       </span>
                     </td>
                     <td class="px-4 py-2 text-sm text-slate-500">Folder</td>
@@ -402,8 +403,9 @@ interface DroppedNode {
                         class="drive-select" />
                     </td>
                     <td class="px-4 py-2">
-                      <span class="flex items-center gap-2 text-left text-sm text-slate-800">
-                        <span aria-hidden="true">{{ fileIcon(file) }}</span> {{ file.name }}
+                      <span class="flex items-center gap-2 overflow-hidden text-left text-sm text-slate-800">
+                        <span aria-hidden="true">{{ fileIcon(file) }}</span>
+                        <span class="min-w-0 flex-1 truncate" (mouseenter)="nameHover($event, file.name)" (mouseleave)="nameLeave()">{{ file.name }}</span>
                       </span>
                     </td>
                     <td class="px-4 py-2 text-sm text-slate-500">{{ fileTypeLabel(file) }}</td>
@@ -443,7 +445,7 @@ interface DroppedNode {
                     (click)="$event.stopPropagation()" (change)="toggleFolderSelection(folder)"
                     class="drive-select absolute right-2 top-2" />
                   <span class="text-2xl" aria-hidden="true">📁</span>
-                  <span class="line-clamp-2 w-full max-w-full break-words text-sm font-medium leading-tight text-slate-800 [overflow-wrap:anywhere]">{{ folder.name }}</span>
+                  <span class="line-clamp-2 w-full max-w-full break-words text-sm font-medium leading-tight text-slate-800 [overflow-wrap:anywhere]" (mouseenter)="nameHover($event, folder.name)" (mouseleave)="nameLeave()">{{ folder.name }}</span>
                   <span class="w-full max-w-full text-xs text-slate-500 [overflow-wrap:anywhere]">Folder · {{ modifiedLabel(folder.updated_at) }}</span>
                 </div>
               }
@@ -457,13 +459,17 @@ interface DroppedNode {
                     (click)="$event.stopPropagation()" (change)="toggleFileSelection(file)"
                     class="drive-select absolute right-2 top-2" />
                   <span class="text-2xl" aria-hidden="true">{{ fileIcon(file) }}</span>
-                  <span class="line-clamp-2 w-full max-w-full break-words text-sm font-medium leading-tight text-slate-800 [overflow-wrap:anywhere]">{{ file.name }}</span>
+                  <span class="line-clamp-2 w-full max-w-full break-words text-sm font-medium leading-tight text-slate-800 [overflow-wrap:anywhere]" (mouseenter)="nameHover($event, file.name)" (mouseleave)="nameLeave()">{{ file.name }}</span>
                   <span class="w-full max-w-full text-xs text-slate-500 [overflow-wrap:anywhere]">{{ human(file.size) }} · {{ modifiedLabel(file.updated_at) }}</span>
                 </div>
               }
             </div>
           }
 
+          @if (nameTooltip(); as tip) {
+            <div class="pointer-events-none fixed z-50 max-w-80 break-words rounded-lg bg-slate-900 px-3 py-2 text-xs text-white shadow-lg"
+              [style.left.px]="tip.x" [style.top.px]="tip.y">{{ tip.text }}</div>
+          }
           @if (dragRect(); as r) {
             <div class="pointer-events-none fixed z-50 rounded border border-brand-500 bg-brand-500/10"
               [style.left.px]="r.x" [style.top.px]="r.y" [style.width.px]="r.w" [style.height.px]="r.h"></div>
@@ -734,6 +740,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   // download after that setup is the setup's own save and is suppressed.
   private solidPathReady = false;
   private suppressSolidDownload = false;
+  // nameTooltip is the delayed hover tooltip for a truncated file or folder
+  // name; the timer keeps a short hover from flashing it.
+  protected readonly nameTooltip = signal<{ x: number; y: number; text: string } | null>(null);
+  private nameTooltipTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly dropActive = signal(false);
   protected readonly dropBusy = signal(false);
   protected readonly dropProgress = signal(0);
@@ -785,6 +795,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.routeSub?.unsubscribe();
     this.stopAutosave();
     window.removeEventListener('scroll', this.onWindowScroll);
+    if (this.nameTooltipTimer) clearTimeout(this.nameTooltipTimer);
     if (this.searchTimer) clearTimeout(this.searchTimer);
   }
 
@@ -2111,6 +2122,34 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     const target = event.target as HTMLElement | null;
     if (target?.closest('input, button')) return;
     this.openFile(file);
+  }
+
+  // nameHover shows the full name after a one-second hover, but only when the
+  // rendered name is actually truncated; a short name gets no tooltip.
+  protected nameHover(event: MouseEvent, name: string): void {
+    const el = event.currentTarget as HTMLElement | null;
+    if (!el) return;
+    const x = event.clientX;
+    const y = event.clientY;
+    if (this.nameTooltipTimer) clearTimeout(this.nameTooltipTimer);
+    this.nameTooltipTimer = setTimeout(() => {
+      const truncated =
+        el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+      if (!truncated) return;
+      this.nameTooltip.set({
+        x: Math.max(8, Math.min(x + 12, window.innerWidth - 340)),
+        y: Math.max(8, Math.min(y + 12, window.innerHeight - 64)),
+        text: name,
+      });
+    }, 1_000);
+  }
+
+  protected nameLeave(): void {
+    if (this.nameTooltipTimer) {
+      clearTimeout(this.nameTooltipTimer);
+      this.nameTooltipTimer = null;
+    }
+    this.nameTooltip.set(null);
   }
 
   // clearSelectionFromSurface lets an empty click in the table or grid drop the
