@@ -18,6 +18,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path"
 	"strings"
 
@@ -595,8 +596,15 @@ func (fs *fileSystem) propfind(w http.ResponseWriter, r *http.Request, prefix st
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="utf-8"?><multistatus xmlns="DAV:">`)
 	for _, fi := range infos {
+		href := davHref(prefix, fi.Path)
+		// A collection href must end in a slash: desktop clients match the
+		// self-href of a listing against the path they requested, which they
+		// send with a trailing slash.
+		if fi.IsDir && !strings.HasSuffix(href, "/") {
+			href += "/"
+		}
 		b.WriteString("<response><href>")
-		b.WriteString(xmlEscape(prefix + fi.Path))
+		b.WriteString(href)
 		b.WriteString("</href><propstat><prop>")
 		if fi.IsDir {
 			b.WriteString("<resourcetype><collection/></resourcetype>")
@@ -626,6 +634,21 @@ func (fs *fileSystem) propfind(w http.ResponseWriter, r *http.Request, prefix st
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.WriteHeader(http.StatusMultiStatus)
 	_, _ = w.Write([]byte(b.String()))
+}
+
+// davHref writes a collection or file href with each path segment percent
+// encoded, the way a WebDAV client expects: a literal space in "/webdav/Mail
+// attachments/" would not match the request the client sends back.
+func davHref(prefix, path string) string {
+	segments := strings.Split(strings.Trim(path, "/"), "/")
+	encoded := make([]string, 0, len(segments))
+	for _, seg := range segments {
+		if seg == "" {
+			continue
+		}
+		encoded = append(encoded, url.PathEscape(seg))
+	}
+	return prefix + "/" + strings.Join(encoded, "/")
 }
 
 func xmlEscape(s string) string {
