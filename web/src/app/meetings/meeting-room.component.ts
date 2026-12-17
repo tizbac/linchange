@@ -111,6 +111,12 @@ interface CallParticipant {
                 }
               </dd>
             </div>
+            @if (m.oneWay && m.host) {
+              <div class="flex gap-3">
+                <dt class="w-24 shrink-0 text-slate-400" i18n="@@meeting.host">Host</dt>
+                <dd class="text-slate-800">{{ m.host }}</dd>
+              </div>
+            }
             @if (m.description) {
               <div class="flex gap-3">
                 <dt class="w-24 shrink-0 text-slate-400" i18n="@@meeting.about">About</dt>

@@ -2171,6 +2171,10 @@
       
         <target>Organizator</target>
       </trans-unit>
+<trans-unit id="meeting.host" datatype="html">
+        <source>Host</source>
+      <target>Prowadzący</target></trans-unit>
+
       <trans-unit id="meeting.about" datatype="html">
         <source>About</source>
         <context-group purpose="location">
@@ -2541,6 +2545,25 @@ carol@outside.example</source>
       
         <target>Tylko Ty mówisz. Goście są wyciszeni i mogą podnieść ręce, aby poprosić o prawo do mówienia.</target>
       </trans-unit>
+<trans-unit id="meetings.hostLabel" datatype="html">
+        <source> Host — the webinar's speaker; left empty, you host </source>
+      <target>Prowadzący — prelegent webinarium; jeśli pozostawione puste, prowadzisz Ty</target></trans-unit>
+<trans-unit id="meetings.hostPlaceholder" datatype="html">
+        <source>host@your-org.example or an external address</source>
+      <target>prowadzacy@twoja-organizacja.example lub adres zewnętrzny</target></trans-unit>
+<trans-unit id="meetings.hostExternalHint" datatype="html">
+        <source> An external host is mailed the invitation and gets a dedicated link to join as the presenter. </source>
+      <target>Zewnętrzny prowadzący otrzyma zaproszenie e-mailem i dedykowany link do dołączenia jako prelegent.</target></trans-unit>
+<trans-unit id="meetings.hostLinkBody" datatype="html">
+        <source> Webinar created. Send this dedicated link to the host so they can open the room as the presenter: </source>
+      <target>Webinarium utworzone. Wyślij ten dedykowany link prowadzącemu, aby mógł otworzyć salę jako prelegent:</target></trans-unit>
+<trans-unit id="meetings.hostLinkDismiss" datatype="html">
+        <source> Dismiss </source>
+      <target>Zamknij</target></trans-unit>
+<trans-unit id="meetings.hostLinkCopy" datatype="html">
+        <source> Copy link </source>
+      <target>Kopiuj link</target></trans-unit>
+
       <trans-unit id="meetings.expiryLabel" datatype="html">
         <source>Room available for (hours)</source>
         <context-group purpose="location">

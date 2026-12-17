@@ -92,6 +92,12 @@ type Draft struct {
 	// OneWay makes this a webinar: the organiser is the only speaker, and a
 	// guest asks for the floor by raising a hand.
 	OneWay bool `json:"oneWay,omitempty"`
+	// Host names the webinar's presenter explicitly. It may be any address —
+	// a user of this server or an external presenter — and is empty when the
+	// organiser hosts, which is the default. An explicitly named host is
+	// invited like any guest, so the dedicated link that admits an external
+	// host comes back in the create result.
+	Host string `json:"host,omitempty"`
 	// ExpiryHours is how long the join link and the room stay usable after the
 	// meeting ends. Zero means the default of 12; the maximum is 24.
 	ExpiryHours int `json:"expiryHours,omitempty"`
@@ -132,6 +138,9 @@ type Meeting struct {
 	// OneWay marks a webinar: only the presenter speaks unless the presenter
 	// grants a guest the floor.
 	OneWay bool `json:"oneWay,omitempty"`
+	// Host is the explicitly named presenter of a webinar. Empty means the
+	// organiser hosts.
+	Host string `json:"host,omitempty"`
 	// OrganizationLogo is the public image path of the organizer's
 	// organization, shown at the top of the call room. Empty when the
 	// organization has no logo.
@@ -159,15 +168,18 @@ type MeetingListItem struct {
 	Location  string    `json:"location,omitempty"`
 	// Role is "organizer" or "attendee": what the caller is to this meeting,
 	// which is what decides which controls the row shows.
-	Role             string    `json:"role"`
-	ChatConversation string    `json:"chatConversation,omitempty"`
-	OneWay           bool      `json:"oneWay,omitempty"`
-	AttendeeCount    int       `json:"attendeeCount"`
-	AcceptedCount    int       `json:"acceptedCount"`
-	MyPartStat       string    `json:"myPartStat,omitempty"`
-	CreatedAt        time.Time `json:"createdAt"`
-	ExpiresAt        time.Time `json:"expiresAt"`
-	Expired          bool      `json:"expired"`
+	Role             string `json:"role"`
+	ChatConversation string `json:"chatConversation,omitempty"`
+	OneWay           bool   `json:"oneWay,omitempty"`
+	// Host is the explicitly named presenter of a webinar; empty means the
+	// organiser hosts.
+	Host          string    `json:"host,omitempty"`
+	AttendeeCount int       `json:"attendeeCount"`
+	AcceptedCount int       `json:"acceptedCount"`
+	MyPartStat    string    `json:"myPartStat,omitempty"`
+	CreatedAt     time.Time `json:"createdAt"`
+	ExpiresAt     time.Time `json:"expiresAt"`
+	Expired       bool      `json:"expired"`
 }
 
 // CreateResult reports what creating a meeting did, including which guests
@@ -177,6 +189,11 @@ type MeetingListItem struct {
 type CreateResult struct {
 	Meeting
 	InviteFailures []string `json:"inviteFailures,omitempty"`
+	// HostLink is the dedicated link for an explicitly named external host:
+	// the invitation URL that admits that address to the room as the webinar's
+	// presenter. Empty when the organiser hosts or the host is a user of this
+	// server, who joins by signing in.
+	HostLink string `json:"hostLink,omitempty"`
 }
 
 // ResendResult reports an invitation resend.
@@ -302,6 +319,34 @@ func (s *Service) Create(ctx context.Context, who policy.Principal, d Draft) (*C
 		return nil, err
 	}
 
+	// The host is the webinar's presenter. An explicitly named host who is not
+	// already a guest is invited like one, so the room admits them and an
+	// external host gets the dedicated link that comes back in the result.
+	host := strings.ToLower(strings.TrimSpace(d.Host))
+	if host != "" {
+		parsed, err := mail.ParseAddress(host)
+		if err != nil || parsed.Address == "" {
+			return nil, fmt.Errorf("%w: %q is not a mail address", ErrInvalid, d.Host)
+		}
+		host = strings.ToLower(parsed.Address)
+	}
+	if host == organizer {
+		// The organiser hosting is the default, not a named host.
+		host = ""
+	}
+	if host != "" {
+		known := false
+		for _, g := range guests {
+			if g.Address == host {
+				known = true
+				break
+			}
+		}
+		if !known {
+			guests = append(guests, Attendee{Address: host})
+		}
+	}
+
 	// The organiser's own profile decides the display zone when the client
 	// did not say, because the zone the organiser works in is the one their
 	// guests were probably told about too.
@@ -408,6 +453,7 @@ func (s *Service) Create(ctx context.Context, who policy.Principal, d Draft) (*C
 			EventID:   row.ID,
 			Organizer: organizer,
 			OneWay:    d.OneWay,
+			Host:      host,
 			ExpiresAt: expiresAt,
 		}, invitees)
 		return err
@@ -423,11 +469,24 @@ func (s *Service) Create(ctx context.Context, who policy.Principal, d Draft) (*C
 
 	s.openChatRoomBestEffort(ctx, &meeting, organizer, invitees, title)
 
+	// An external host has no account to sign in with, so the dedicated link is
+	// their invitation URL: it carries the address and token that admit them to
+	// the room as the presenter.
+	hostLink := ""
+	if host != "" {
+		for _, inv := range invitees {
+			if strings.EqualFold(inv.Address, host) && !inv.IsLocal {
+				hostLink = s.inviteURL(uid, inv)
+				break
+			}
+		}
+	}
+
 	view, err := s.view(ctx, meeting, invitees)
 	if err != nil {
 		return nil, err
 	}
-	return &CreateResult{Meeting: *view, InviteFailures: failures}, nil
+	return &CreateResult{Meeting: *view, InviteFailures: failures, HostLink: hostLink}, nil
 }
 
 // List returns every meeting the caller organises or is invited to, nearest
@@ -465,6 +524,7 @@ func (s *Service) List(ctx context.Context, who policy.Principal, includeExpired
 			Role:             role,
 			ChatConversation: row.ChatConversation,
 			OneWay:           row.OneWay,
+			Host:             row.Host,
 			AttendeeCount:    row.AttendeeCount,
 			AcceptedCount:    row.AcceptedCount,
 			MyPartStat:       row.MyPartStat,
@@ -923,6 +983,12 @@ func (s *Service) openChatRoomBestEffort(ctx context.Context, meeting *store.Mee
 		return
 	}
 	organizer = strings.ToLower(strings.TrimSpace(organizer))
+	// The presenter of a webinar is its named host when there is one; the
+	// organiser hosts by default.
+	presenter := strings.ToLower(strings.TrimSpace(meeting.Host))
+	if presenter == "" {
+		presenter = organizer
+	}
 	members := []string{organizer}
 	for _, inv := range invitees {
 		// Every guest is a room member, including an external guest with no
@@ -943,7 +1009,7 @@ func (s *Service) openChatRoomBestEffort(ctx context.Context, meeting *store.Mee
 		CreatedBy:  organizer,
 		MeetingUID: meeting.UID,
 		OneWay:     meeting.OneWay,
-		Presenter:  organizer,
+		Presenter:  presenter,
 	})
 	if err != nil {
 		s.log.Warn("meeting chat: opening the room failed",
@@ -997,6 +1063,7 @@ func (s *Service) view(ctx context.Context, meeting store.Meeting, invitees []st
 		JoinURL:          s.JoinURL(meeting.UID),
 		ChatConversation: meeting.ChatConversation,
 		OneWay:           meeting.OneWay,
+		Host:             meeting.Host,
 		Attendees:        attendees,
 		CreatedAt:        meeting.CreatedAt,
 		ExpiresAt:        meeting.ExpiresAt,

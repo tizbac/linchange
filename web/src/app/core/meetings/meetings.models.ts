@@ -40,6 +40,10 @@ export interface MeetingDraft {
   // oneWay makes the meeting a webinar: only the organiser speaks, and a
   // guest asks for the floor by raising a hand.
   oneWay?: boolean;
+  // host names the webinar's presenter explicitly: any address, an organisation
+  // user or an external presenter. Omitted means the organiser hosts. An
+  // external host comes back with a dedicated link in the create result.
+  host?: string;
   // expiryHours is how long the join link and room stay usable after the
   // meeting ends. Omitted means the server's default of 12; the maximum is 24.
   expiryHours?: number;
@@ -65,6 +69,9 @@ export interface Meeting {
   // oneWay marks a webinar: only the presenter speaks unless a guest is
   // granted the floor.
   oneWay?: boolean;
+  // host is the explicitly named presenter of a webinar; absent means the
+  // organiser hosts.
+  host?: string;
   // organizationLogo is the organizer's organization logo, shown at the top
   // of the call room. Empty when the organization has none.
   organizationLogo?: string;
@@ -76,6 +83,9 @@ export interface Meeting {
 
 export interface CreateMeetingResult extends Meeting {
   inviteFailures?: string[];
+  // hostLink is the dedicated link for an explicitly named external host: the
+  // invitation URL that admits that address to the room as the presenter.
+  hostLink?: string;
 }
 
 // MeetingListItem is one row of the list page: no guest list, but the
@@ -93,6 +103,9 @@ export interface MeetingListItem {
   role: string;
   chatConversation?: string;
   oneWay?: boolean;
+  // host is the explicitly named presenter of a webinar; absent means the
+  // organiser hosts.
+  host?: string;
   attendeeCount: number;
   acceptedCount: number;
   myPartStat?: string;

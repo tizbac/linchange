@@ -25,6 +25,12 @@ type Meeting struct {
 	// OneWay marks a webinar: only the presenter speaks until the presenter
 	// grants somebody the floor.
 	OneWay bool `db:"one_way"`
+	// Host is the address of an explicitly named webinar host. Empty means the
+	// organiser hosts, which is the default. The host may be a user of this
+	// server or an external address; an explicitly named host is invited like
+	// any guest, and the invitation token is the dedicated link that admits an
+	// external host to the room.
+	Host string `db:"host"`
 	// ExpiresAt is when the join link and the room stop working.
 	ExpiresAt time.Time `db:"expires_at"`
 	CreatedAt time.Time `db:"created_at"`
@@ -60,10 +66,10 @@ func NewMeetings() *Meetings { return &Meetings{} }
 // answered by anybody - worse than having no meeting at all.
 func (m *Meetings) Create(ctx context.Context, q Querier, meeting Meeting, invites []MeetingInvite) (Meeting, error) {
 	err := q.QueryRowxContext(ctx, `
-		INSERT INTO meetings (uid, event_id, organizer, chat_conversation, one_way, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO meetings (uid, event_id, organizer, chat_conversation, one_way, host, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING id, created_at, expires_at`,
-		meeting.UID, meeting.EventID, meeting.Organizer, meeting.ChatConversation, meeting.OneWay, meeting.ExpiresAt,
+		meeting.UID, meeting.EventID, meeting.Organizer, meeting.ChatConversation, meeting.OneWay, meeting.Host, meeting.ExpiresAt,
 	).Scan(&meeting.ID, &meeting.CreatedAt, &meeting.ExpiresAt)
 	if err != nil {
 		return Meeting{}, fmt.Errorf("store: recording the meeting: %w", err)
@@ -95,7 +101,7 @@ func (m *Meetings) ActiveCountFor(ctx context.Context, q Querier, organizer stri
 func (m *Meetings) ByUID(ctx context.Context, q Querier, uid string) (Meeting, error) {
 	var out Meeting
 	err := q.GetContext(ctx, &out, `
-		SELECT id, uid, event_id, organizer, chat_conversation, one_way, expires_at, created_at
+		SELECT id, uid, event_id, organizer, chat_conversation, one_way, host, expires_at, created_at
 		FROM meetings WHERE uid = $1`, uid)
 	if IsNotFound(err) {
 		return Meeting{}, ErrNotFound
@@ -188,7 +194,7 @@ func (m *Meetings) ListFor(ctx context.Context, q Querier, address string, inclu
 	}
 	var out []MeetingListRow
 	err := q.SelectContext(ctx, &out, `
-		SELECT m.id, m.uid, m.event_id, m.organizer, m.chat_conversation, m.one_way, m.expires_at, m.created_at,
+		SELECT m.id, m.uid, m.event_id, m.organizer, m.chat_conversation, m.one_way, m.host, m.expires_at, m.created_at,
 		       e.summary, e.location, e.dtstart, e.dtend, e.timezone,
 		       e.status, e.cancelled,
 		       (SELECT count(*) FROM attendees a WHERE a.event_id = e.id)

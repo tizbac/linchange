@@ -67,6 +67,45 @@ function defaults() {
         </button>
       </header>
 
+      @if (hostLink()) {
+        <!-- The created webinar's external host needs this link to join as the
+             presenter. It is a capability, so it is shown here once and copied
+             or mailed from here, never carried in a page URL. -->
+        <section class="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+          <div class="flex items-start justify-between gap-3">
+            <p class="text-sm text-emerald-800" i18n="@@meetings.hostLinkBody">
+              <span class="font-medium">Webinar created.</span>
+              Send this dedicated link to the host so they can open the room as the presenter:
+            </p>
+            <button
+              type="button"
+              class="shrink-0 rounded px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-100"
+              (click)="dismissHostLink()"
+              i18n="@@meetings.hostLinkDismiss"
+            >
+              Dismiss
+            </button>
+          </div>
+          @if (hostLinkAddress()) {
+            <p class="mt-1 text-xs text-emerald-700">Host: {{ hostLinkAddress() }}</p>
+          }
+          <div class="mt-2 flex items-center gap-2">
+            <code
+              class="min-w-0 flex-1 truncate rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-700"
+              >{{ hostLink() }}</code
+            >
+            <button
+              type="button"
+              class="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-700"
+              (click)="copyHostLink()"
+              i18n="@@meetings.hostLinkCopy"
+            >
+              Copy link
+            </button>
+          </div>
+        </section>
+      }
+
       @if (creating()) {
         <section class="mt-6 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
           <h2 class="text-lg font-semibold text-slate-900" i18n="@@meetings.newTitle">
@@ -250,6 +289,62 @@ function defaults() {
                 </span>
               </span>
             </label>
+
+            @if (oneWay) {
+              <!-- The webinar's host is named explicitly: any user of the
+                   organization from the contact search, or an external
+                   presenter typed as an address, who then gets a dedicated
+                   link to open the room with. -->
+              <div class="relative sm:col-span-2">
+                <span class="text-sm font-medium text-slate-700" i18n="@@meetings.hostLabel">
+                  Host
+                  <span class="font-normal text-slate-400">
+                    — the webinar's speaker; left empty, you host
+                  </span>
+                </span>
+                <input
+                  type="text"
+                  name="host"
+                  autocomplete="off"
+                  [(ngModel)]="hostAddress"
+                  (ngModelChange)="searchHostContacts()"
+                  placeholder="host@your-org.example or an external address"
+                  i18n-placeholder="@@meetings.hostPlaceholder"
+                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                />
+                @if (hostSuggestions().length > 0) {
+                  <ul
+                    class="absolute z-10 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg"
+                  >
+                    @for (s of hostSuggestions(); track s.address) {
+                      <li>
+                        <button
+                          type="button"
+                          class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
+                          (click)="pickHost(s)"
+                        >
+                          <span class="min-w-0 flex-1">
+                            <span class="block truncate font-medium text-slate-800">
+                              {{ s.displayName || s.address }}
+                            </span>
+                            <span class="block truncate text-xs text-slate-500">{{ s.address }}</span>
+                          </span>
+                          <span
+                            class="shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-700"
+                          >
+                            {{ s.source }}
+                          </span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                }
+                <span class="mt-1 block text-xs text-slate-400" i18n="@@meetings.hostExternalHint">
+                  An external host is mailed the invitation and gets a dedicated link to join as the
+                  presenter.
+                </span>
+              </div>
+            }
 
             <label class="block">
               <span class="text-sm font-medium text-slate-700" i18n="@@meetings.expiryLabel"
@@ -521,6 +616,16 @@ export class MeetingsComponent {
   readonly suggestions = signal<Suggestion[]>([]);
   private searchTimer?: ReturnType<typeof setTimeout>;
   oneWay = false;
+  // hostAddress names the webinar's presenter: an organisation user picked from
+  // the same contact search, or any external address typed in. Empty means the
+  // organiser hosts.
+  hostAddress = '';
+  readonly hostSuggestions = signal<Suggestion[]>([]);
+  private hostSearchTimer?: ReturnType<typeof setTimeout>;
+  // hostLink is the dedicated link a created webinar's external host joins
+  // with. It is a capability, so it is shown once here and never put in a URL.
+  readonly hostLink = signal('');
+  readonly hostLinkAddress = signal('');
   timezone = browserZone();
   date = defaults().date;
   startTime = defaults().start;
@@ -656,6 +761,9 @@ export class MeetingsComponent {
       // than when the form was filled in.
       groups: groups.length > 0 ? groups : undefined,
       oneWay: this.oneWay || undefined,
+      // The host is only meaningful for a webinar; an empty field leaves the
+      // organiser as the presenter, which is what the server does too.
+      host: this.oneWay && this.hostAddress.trim() ? this.hostAddress.trim() : undefined,
       expiryHours: this.expiryHours,
     };
 
@@ -670,12 +778,41 @@ export class MeetingsComponent {
         await this.load();
         return;
       }
+      if (result.hostLink) {
+        // The webinar has an external host: the dedicated link is their
+        // admission to the room, so it is shown here once for the organiser to
+        // pass on, instead of navigating away from it.
+        this.hostLink.set(result.hostLink);
+        this.hostLinkAddress.set(result.host || '');
+        this.resetCreateForm();
+        await this.load();
+        return;
+      }
       await this.router.navigate(['/meetings', result.uid]);
     } catch (err) {
       this.formError = errorMessage(err);
     } finally {
       this.saving.set(false);
     }
+  }
+
+  // resetCreateForm clears the meeting form after a successful create, so the
+  // next booking starts from the defaults rather than the last meeting.
+  private resetCreateForm(): void {
+    this.title = '';
+    this.description = '';
+    this.location = '';
+    this.attendeesText = '';
+    this.contactQuery = '';
+    this.suggestions.set([]);
+    this.oneWay = false;
+    this.hostAddress = '';
+    this.hostSuggestions.set([]);
+    this.invitedGroups.set([]);
+    const d = defaults();
+    this.date = d.date;
+    this.startTime = d.start;
+    this.endTime = d.end;
   }
 
   // toggleGroup adds or drops a whole group from the invitation. It sets a new
@@ -718,6 +855,47 @@ export class MeetingsComponent {
     }
     this.contactQuery = '';
     this.suggestions.set([]);
+  }
+
+  // searchHostContacts is the contact search behind the webinar's host field:
+  // picking an organisation user fills the address, and any other address can
+  // simply be typed, which is how an external presenter is named.
+  protected searchHostContacts(): void {
+    const query = this.hostAddress.trim();
+    if (this.hostSearchTimer) {
+      clearTimeout(this.hostSearchTimer);
+    }
+    if (!query || !query.includes('@')) {
+      this.hostSuggestions.set([]);
+      return;
+    }
+    this.hostSearchTimer = setTimeout(() => {
+      void this.contactsApi
+        .search(query, 8)
+        .then((res) => this.hostSuggestions.set(res.suggestions ?? []))
+        .catch(() => this.hostSuggestions.set([]));
+    }, 180);
+  }
+
+  protected pickHost(suggestion: Suggestion): void {
+    this.hostAddress = suggestion.address;
+    this.hostSuggestions.set([]);
+  }
+
+  // copyHostLink puts the dedicated host link on the clipboard. The link is the
+  // external host's admission to the room, so it travels by mail or message,
+  // never by URL.
+  protected async copyHostLink(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.hostLink());
+    } catch {
+      // a browser without clipboard access leaves the link on screen to copy
+    }
+  }
+
+  protected dismissHostLink(): void {
+    this.hostLink.set('');
+    this.hostLinkAddress.set('');
   }
 
   // parseAttendees reads the textarea: one guest per line, with the

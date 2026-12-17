@@ -695,6 +695,10 @@
           <context context-type="linenumber">103,104</context>
         </context-group>
       <target>Organizzatore</target></trans-unit>
+<trans-unit id="meeting.host" datatype="html">
+        <source>Host</source>
+      <target>Conduttore</target></trans-unit>
+
       <trans-unit id="meeting.about" datatype="html">
         <source>About</source>
         <context-group purpose="location">
@@ -1980,6 +1984,25 @@ carol@esterno.example</target></trans-unit>
           <context context-type="linenumber">218,219</context>
         </context-group>
       <target>Parli solo tu. Gli invitati restano muti e possono alzare la mano per chiedere la parola.</target></trans-unit>
+<trans-unit id="meetings.hostLabel" datatype="html">
+        <source> Host — il relatore del webinar; se lasciato vuoto conduci tu </source>
+      <target>Conduttore — il relatore del webinar; se lasciato vuoto conduci tu</target></trans-unit>
+<trans-unit id="meetings.hostPlaceholder" datatype="html">
+        <source>host@your-org.example or an external address</source>
+      <target>host@tua-organizzazione.example o un indirizzo esterno</target></trans-unit>
+<trans-unit id="meetings.hostExternalHint" datatype="html">
+        <source> An external host is mailed the invitation and gets a dedicated link to join as the presenter. </source>
+      <target>Un conduttore esterno riceve l'invito via email e un link dedicato per entrare come relatore.</target></trans-unit>
+<trans-unit id="meetings.hostLinkBody" datatype="html">
+        <source> Webinar created. Send this dedicated link to the host so they can open the room as the presenter: </source>
+      <target>Webinar creato. Invia questo link dedicato al conduttore così possa aprire la sala come relatore:</target></trans-unit>
+<trans-unit id="meetings.hostLinkDismiss" datatype="html">
+        <source> Dismiss </source>
+      <target>Chiudi</target></trans-unit>
+<trans-unit id="meetings.hostLinkCopy" datatype="html">
+        <source> Copy link </source>
+      <target>Copia link</target></trans-unit>
+
 <trans-unit id="meetings.expiryLabel" datatype="html">
         <source>Room available for (hours)</source>
         <context-group purpose="location">
