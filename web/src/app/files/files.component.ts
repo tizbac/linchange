@@ -8,6 +8,8 @@ import { errorMessage } from '../core/http-error';
 import { DriveFile, DriveFolder, DriveShare, DriveView, DriveVersion, DriveVersions, DriveTrash, FilesApi } from '../core/files/files-api';
 import { OrganizationApi, OrganizationGroup } from '../core/organization/organization-api';
 import { ProfileApi } from '../core/profile/profile-api';
+import { ContactsApi } from '../core/contacts/contacts-api';
+import { Suggestion } from '../core/contacts/contacts.models';
 import { VideoPlayerComponent } from './video-player.component';
 
 interface FilePreview {
@@ -17,6 +19,12 @@ interface FilePreview {
   url?: string;
   // PDFs run in an iframe, a resource URL context Angular insists on trusting.
   trustedUrl?: SafeResourceUrl;
+}
+
+// SharePerson is one recipient picked in the share tag input.
+interface SharePerson {
+  address: string;
+  name: string;
 }
 
 type CraftApp =
@@ -300,19 +308,44 @@ interface DroppedNode {
                 } @empty { <li class="py-2 text-sm text-slate-500">Not shared yet.</li> }
               </ul>
               <div class="mt-3 flex flex-wrap items-end gap-2">
-                <label class="block">
-                  <span class="mb-1 block text-xs font-medium text-slate-600">Person</span>
-                  <input [(ngModel)]="shareAddress" name="shareAddress" placeholder="colleague@example.com"
-                    class="w-72 rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
-                </label>
+                <div class="block">
+                  <span class="mb-1 block text-xs font-medium text-slate-600">People</span>
+                  <div class="relative w-80">
+                    <div class="flex min-h-9 flex-wrap items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1">
+                      @for (p of sharePeople(); track p.address; let i = $index) {
+                        <span class="flex max-w-full items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                          <span class="truncate">{{ p.name || p.address }}</span>
+                          <button type="button" class="text-slate-400 hover:text-rose-600" (click)="removeSharePerson(i)"
+                            [attr.aria-label]="'Remove ' + p.address">×</button>
+                        </span>
+                      }
+                      <input [(ngModel)]="shareDraft" name="shareDraft" placeholder="add a person…"
+                        class="min-w-24 flex-1 border-0 bg-transparent p-0 text-sm outline-none"
+                        (input)="onShareDraft()" (keydown)="onShareDraftKey($event)" />
+                    </div>
+                    @if (shareSuggestions().length) {
+                      <ul class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+                        @for (s of shareSuggestions(); track s.address) {
+                          <li>
+                            <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50"
+                              (click)="pickSuggestion(s)">
+                              <span class="font-medium text-slate-800">{{ s.displayName || s.address }}</span>
+                              <span class="block truncate text-xs text-slate-500">{{ s.address }}</span>
+                            </button>
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                </div>
                 <label class="block">
                   <span class="mb-1 block text-xs font-medium text-slate-600">Access</span>
                   <select [(ngModel)]="shareLevel" name="shareLevel" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
                     <option value="read">Read</option><option value="write">Read and write</option>
                   </select>
                 </label>
-                <button type="button" (click)="sharePerson()" [disabled]="busy() || !shareAddress.trim()"
-                  class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">Share with person</button>
+                <button type="button" (click)="sharePerson()" [disabled]="busy() || !sharePeople().length"
+                  class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">Share with people</button>
                 @if (groups().length) {
                   <label class="block">
                     <span class="mb-1 block text-xs font-medium text-slate-600">Group</span>
@@ -695,6 +728,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly api = inject(FilesApi);
   private readonly orgApi = inject(OrganizationApi);
   private readonly profileApi = inject(ProfileApi);
+  private readonly contacts = inject(ContactsApi);
   private readonly auth = inject(AuthService);
   private readonly craftFrame = viewChild<ElementRef<HTMLIFrameElement>>('craftFrame');
   private readonly sanitizer = inject(DomSanitizer);
@@ -765,7 +799,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   // -1 forces the first query-param emission to load the route folder.
   private currentFolderID = -1;
 
-  protected shareAddress = '';
+  protected sharePeople = signal<SharePerson[]>([]);
+  protected shareDraft = '';
+  protected shareSuggestions = signal<Suggestion[]>([]);
+  private shareSearchTimer: ReturnType<typeof setTimeout> | null = null;
   protected shareLevel: 'read' | 'write' = 'read';
   protected shareGroupID = 0;
 
@@ -1817,6 +1854,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.shareTarget.set(folder);
+    this.clearSharePeople();
     this.shareOpen.set(true);
     await this.loadShares(folder.id);
   }
@@ -1834,6 +1872,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       const res = await this.api.browse(folderID);
       this.shareTarget.set(res.folder);
+      this.clearSharePeople();
       this.shareOpen.set(true);
       await this.loadShares(folderID);
     } catch (err) {
@@ -1851,19 +1890,85 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  // sharePerson shares the folder with every picked person. Internal addresses
+  // become grants; external ones get a link mailed to them (the server decides).
   protected async sharePerson(): Promise<void> {
     const target = this.shareTarget();
-    const address = this.shareAddress.trim();
-    if (!target) return;
+    const people = this.sharePeople();
+    if (!target || people.length === 0) return;
     this.busy.set(true);
+    const shared: string[] = [];
+    const linked: string[] = [];
+    let mailFailed = false;
     try {
-      await this.api.shareUser(target.id, address, this.shareLevel);
-      this.shareAddress = '';
+      for (const person of people) {
+        const res = await this.api.shareUser(target.id, person.address, this.shareLevel);
+        if (res.kind === 'link') {
+          linked.push(person.address);
+          if (!res.mailed) mailFailed = true;
+        } else {
+          shared.push(person.address);
+        }
+      }
+      const parts: string[] = [];
+      if (shared.length) parts.push(`Shared with ${shared.join(', ')}.`);
+      if (linked.length) parts.push(`Sent a link to ${linked.join(', ')} by mail.`);
+      if (parts.length) this.ok.set(parts.join(' '));
+      if (mailFailed) this.error.set('A link was created but its invitation mail could not be sent.');
+      this.clearSharePeople();
       await this.loadShares(target.id);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  private clearSharePeople(): void {
+    this.sharePeople.set([]);
+    this.shareDraft = '';
+    this.shareSuggestions.set([]);
+  }
+
+  private addSharePerson(address: string, name?: string): void {
+    const trimmed = address.trim();
+    if (!trimmed) return;
+    if (this.sharePeople().some((p) => p.address.toLowerCase() === trimmed.toLowerCase())) return;
+    this.sharePeople.update((list) => [...list, { address: trimmed, name: (name ?? '').trim() }]);
+    this.shareDraft = '';
+    this.shareSuggestions.set([]);
+  }
+
+  protected removeSharePerson(index: number): void {
+    this.sharePeople.update((list) => list.filter((_, i) => i !== index));
+  }
+
+  // onShareDraft debounces a contacts search so typing does not spam the API.
+  protected onShareDraft(): void {
+    const query = this.shareDraft.trim();
+    if (this.shareSearchTimer) clearTimeout(this.shareSearchTimer);
+    if (query.length < 2) {
+      this.shareSuggestions.set([]);
+      return;
+    }
+    this.shareSearchTimer = setTimeout(() => {
+      this.contacts
+        .search(query, 8)
+        .then((res) => this.shareSuggestions.set(res.suggestions ?? []))
+        .catch(() => this.shareSuggestions.set([]));
+    }, 250);
+  }
+
+  protected pickSuggestion(suggestion: Suggestion): void {
+    this.addSharePerson(suggestion.address, suggestion.displayName);
+  }
+
+  protected onShareDraftKey(event: KeyboardEvent): void {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      this.addSharePerson(this.shareDraft);
+    } else if (event.key === 'Backspace' && !this.shareDraft && this.sharePeople().length) {
+      this.removeSharePerson(this.sharePeople().length - 1);
     }
   }
 

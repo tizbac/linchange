@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -777,13 +778,47 @@ func (s *Server) handleShareDriveFolder(w http.ResponseWriter, r *http.Request) 
 	}
 	switch in.SubjectKind {
 	case "user":
-		share, err := s.drive.ShareUser(r.Context(), Principal(r.Context()).Address, id,
-			in.SubjectAddress, in.Level)
+		address := strings.TrimSpace(in.SubjectAddress)
+		if address == "" {
+			s.writeError(w, http.StatusBadRequest, "an address is required")
+			return
+		}
+		owner := Principal(r.Context()).Address
+		internal, err := s.drive.IsLocalAddress(r.Context(), address)
 		if err != nil {
 			s.writeFileError(w, err)
 			return
 		}
-		s.writeJSON(w, http.StatusCreated, viewDriveShare(share, ""))
+		if internal {
+			share, err := s.drive.ShareUser(r.Context(), owner, id, address, in.Level)
+			if err != nil {
+				s.writeFileError(w, err)
+				return
+			}
+			s.writeJSON(w, http.StatusCreated, map[string]any{
+				"kind":  "user",
+				"share": viewDriveShare(share, ""),
+			})
+			return
+		}
+		// An external address has no account to grant, so create a link and mail
+		// it to them instead of a grant they could never use.
+		link, err := s.drive.ShareLink(r.Context(), owner, id)
+		if err != nil {
+			s.writeFileError(w, err)
+			return
+		}
+		linkURL := s.publicURL + "/share/" + link.Token
+		mailed := true
+		if err := s.mailShareLink(r.Context(), owner, address, linkURL); err != nil {
+			s.log.Error("mailing a share link failed", "to", address, "error", err)
+			mailed = false
+		}
+		s.writeJSON(w, http.StatusCreated, map[string]any{
+			"kind":   "link",
+			"url":    "/share/" + link.Token,
+			"mailed": mailed,
+		})
 	case "group":
 		share, err := s.drive.ShareGroup(r.Context(), Principal(r.Context()).Address, id,
 			in.SubjectGroupID, in.Level)
@@ -795,6 +830,16 @@ func (s *Server) handleShareDriveFolder(w http.ResponseWriter, r *http.Request) 
 	default:
 		s.writeError(w, http.StatusBadRequest, "subject kind must be user or group")
 	}
+}
+
+// mailShareLink mails an external person the public link to a shared folder.
+func (s *Server) mailShareLink(ctx context.Context, owner, to, linkURL string) error {
+	subject := fmt.Sprintf("%s shared a folder with you", owner)
+	body := fmt.Sprintf(
+		"%s shared a folder with you.\n\nOpen it here: %s\n\nIf you were not expecting this, you can ignore this message.\n",
+		owner, linkURL)
+	_, err := s.mail.SendExternal(ctx, owner, to, subject, body)
+	return err
 }
 
 func (s *Server) handleCreateDriveLink(w http.ResponseWriter, r *http.Request) {

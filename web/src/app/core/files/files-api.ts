@@ -61,6 +61,15 @@ export interface DriveQuota {
   limit_bytes: number;
 }
 
+// ShareResult is what a person-share returns: an internal address becomes a
+// real grant (share), an external one becomes a mailed link (url).
+export interface ShareResult {
+  kind: 'user' | 'link';
+  share?: DriveShare;
+  url?: string;
+  mailed?: boolean;
+}
+
 export interface DriveShare {
   id: number;
   subject_kind: 'user' | 'group' | 'link';
@@ -204,7 +213,7 @@ export class FilesApi {
     return this.get(`/files/folders/${folderID}/shares`);
   }
 
-  shareUser(folderID: number, address: string, level: 'read' | 'write'): Promise<DriveShare> {
+  shareUser(folderID: number, address: string, level: 'read' | 'write'): Promise<ShareResult> {
     return this.post(`/files/folders/${folderID}/shares`, {
       subject_kind: 'user',
       subject_address: address,

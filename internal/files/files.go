@@ -1007,6 +1007,34 @@ func (s *Service) canShare(ctx context.Context, owner string, folderID int64) er
 	return nil
 }
 
+// IsLocalAddress reports whether an address belongs to one of this server's
+// local domains. A share uses it to decide between granting access to an
+// internal colleague and mailing an external person a link instead.
+func (s *Service) IsLocalAddress(ctx context.Context, address string) (bool, error) {
+	domain := addressDomain(address)
+	if domain == "" {
+		return false, nil
+	}
+	var isLocal bool
+	err := s.db.GetContext(ctx, &isLocal, `SELECT is_local FROM domains WHERE name = $1`, domain)
+	if err != nil {
+		if store.IsNotFound(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("files: checking a domain: %w", err)
+	}
+	return isLocal, nil
+}
+
+// addressDomain returns the lowercased part of an address after the '@'.
+func addressDomain(address string) string {
+	at := strings.LastIndexByte(address, '@')
+	if at < 0 || at == len(address)-1 {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(address[at+1:]))
+}
+
 // DeleteShare removes one grant.
 func (s *Service) DeleteShare(ctx context.Context, owner string, folderID, shareID int64) error {
 	if err := s.canShare(ctx, owner, folderID); err != nil {
