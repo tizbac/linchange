@@ -98,7 +98,15 @@ interface DroppedNode {
       </header>
 
       @if (error()) { <p class="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error() }}</p> }
-      @if (ok()) { <p class="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ ok() }}</p> }
+      @if (ok()) {
+        <div class="mb-4 flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          <span>{{ ok() }}</span>
+          @if (okEditFile()) {
+            <button type="button" class="shrink-0 rounded bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+              (click)="editNotedFile()">Edit</button>
+          }
+        </div>
+      }
       @if (warnCraft()) {
         <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
           {{ warnCraft() }}
@@ -291,9 +299,13 @@ interface DroppedNode {
           </div>
 
           @if (shareOpen() && shareTarget()) {
-            <div class="border-b border-slate-100 bg-slate-50/60 px-4 py-4">
-              <h2 class="text-sm font-semibold text-slate-800">Share “{{ shareTarget()!.name }}”</h2>
-              <p class="mt-1 text-xs text-slate-500">A share covers this folder and everything under it. Public links are read-only.</p>
+            <div class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" (click)="closeShareModal()">
+              <div class="max-h-[85vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
+                <div class="mb-2 flex items-start justify-between gap-3">
+                  <h2 class="text-sm font-semibold text-slate-800">Share “{{ shareTarget()!.name }}”</h2>
+                  <button type="button" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100" (click)="closeShareModal()">Close</button>
+                </div>
+                <p class="mt-1 text-xs text-slate-500">A share covers this folder and everything under it. Public links are read-only.</p>
               <ul class="mt-3 divide-y divide-slate-200">
                 @for (share of shares(); track share.id) {
                   <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -362,6 +374,7 @@ interface DroppedNode {
                 }
                 <button type="button" (click)="createLink()" [disabled]="busy()"
                   class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-white disabled:opacity-50">Create public link</button>
+              </div>
               </div>
             </div>
           }
@@ -824,6 +837,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   private shareSearchTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly sortKey = signal<SortKey>('name');
   protected readonly sortDir = signal<'asc' | 'desc'>('asc');
+  protected readonly okEditFile = signal<DriveFile | null>(null);
   protected shareLevel: 'read' | 'write' = 'read';
   protected shareGroupID = 0;
 
@@ -937,6 +951,18 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected sortIndicator(key: SortKey): string {
     if (this.sortKey() !== key) return '';
     return this.sortDir() === 'asc' ? '▲' : '▼';
+  }
+
+  // setOk shows the green notification; passing a file adds an Edit button that
+  // opens it, so a freshly created file can be edited straight from the toast.
+  private setOk(message: string, file?: DriveFile): void {
+    this.ok.set(message);
+    this.okEditFile.set(file ?? null);
+  }
+
+  protected editNotedFile(): void {
+    const file = this.okEditFile();
+    if (file) this.openFile(file);
   }
 
   // open navigates rather than loading directly: the URL becomes the folder
@@ -1076,7 +1102,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         const file = new File([blob], name.trim(), { type: spec.mime });
         const created = await this.api.upload(current.folder.id, file);
         await this.refresh();
-        this.ok.set(`“${created.name}” created. Open it to edit.`);
+        this.setOk(`“${created.name}” created.`, created);
         return;
       }
       // No placeholder file: the document only reaches the drive when the
@@ -1112,7 +1138,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.error.set('');
     try {
       await this.api.createFolder(current.folder.id, name.trim());
-      this.ok.set(`Folder “${name.trim()}” created.`);
+      this.setOk(`Folder “${name.trim()}” created.`);
       await this.refresh();
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -1129,10 +1155,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!current || !file) return;
     this.busy.set(true);
     this.error.set('');
-    this.ok.set('');
+    this.setOk('');
     try {
-      await this.api.upload(current.folder.id, file);
-      this.ok.set(`“${file.name}” uploaded.`);
+      const created = await this.api.upload(current.folder.id, file);
+      this.setOk(`“${file.name}” uploaded.`, created);
       await this.refresh();
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -1201,7 +1227,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const total = this.countDropFiles(roots);
     this.error.set('');
-    this.ok.set('');
+    this.setOk('');
     this.busy.set(true);
     this.dropBusy.set(true);
     this.dropProgress.set(0);
@@ -1210,7 +1236,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       for (const node of roots) {
         await this.uploadDropNode(node, current.folder.id);
       }
-      this.ok.set(`Uploaded ${total} file${total === 1 ? '' : 's'} and their folders to “${current.folder.name}”.`);
+      this.setOk(`Uploaded ${total} file${total === 1 ? '' : 's'} and their folders to “${current.folder.name}”.`);
       await this.refresh();
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -1397,11 +1423,11 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected async zipFolder(folder: DriveFolder): Promise<void> {
     this.busy.set(true);
     this.error.set('');
-    this.ok.set('');
+    this.setOk('');
     try {
       const blob = await this.api.folderZip(folder.id);
       this.saveBlob(blob, `${folder.name}.zip`);
-      this.ok.set(`“${folder.name}.zip” downloaded.`);
+      this.setOk(`“${folder.name}.zip” downloaded.`);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -1770,7 +1796,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       const created = await this.api.upload(ed.file.folder_id, file);
       const current = this.editor();
       if (current) this.editor.set({ ...current, file: created, dirty: false });
-      this.ok.set(`“${created.name}” saved to the drive.`);
+      this.setOk(`“${created.name}” saved to the drive.`);
       await this.refresh();
     }
     const frame = this.craftFrame()?.nativeElement;
@@ -1871,7 +1897,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       const updated = this.editor();
       if (updated) this.editor.set({ ...updated, file: { ...saved, name: storedName }, dirty: false });
-      this.ok.set(`“${saved.name}” saved to the drive.`);
+      this.setOk(`“${saved.name}” saved to the drive.`);
       await this.refresh();
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -1919,6 +1945,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   protected async shareFolder(folder: DriveFolder): Promise<void> {
     await this.toggleShare(folder);
+  }
+
+  protected closeShareModal(): void {
+    this.shareOpen.set(false);
   }
 
   protected async shareFolderFor(folderID: number): Promise<void> {
@@ -1971,7 +2001,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       const parts: string[] = [];
       if (shared.length) parts.push(`Shared with ${shared.join(', ')}.`);
       if (linked.length) parts.push(`Sent a link to ${linked.join(', ')} by mail.`);
-      if (parts.length) this.ok.set(parts.join(' '));
+      if (parts.length) this.setOk(parts.join(' '));
       if (mailFailed) this.error.set('A link was created but its invitation mail could not be sent.');
       this.clearSharePeople();
       await this.loadShares(target.id);
@@ -2052,7 +2082,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       await this.api.createLink(target.id);
       await this.loadShares(target.id);
-      this.ok.set('Public link created. Anyone holding it can browse and download.');
+      this.setOk('Public link created. Anyone holding it can browse and download.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -2062,7 +2092,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   protected copyLink(url: string): void {
     void navigator.clipboard.writeText(new URL(url, window.location.origin).toString());
-    this.ok.set('Public link copied.');
+    this.setOk('Public link copied.');
   }
 
   protected async removeShare(share: DriveShare): Promise<void> {
@@ -2137,7 +2167,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.busy.set(true);
     try {
       await this.api.deleteFolder(folder.id);
-      this.ok.set(`Folder “${folder.name}” deleted.`);
+      this.setOk(`Folder “${folder.name}” deleted.`);
       await this.refresh();
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -2164,7 +2194,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.busy.set(true);
     try {
       const copy = await this.api.duplicate(file.id);
-      this.ok.set(`Created “${copy.name}”.`);
+      this.setOk(`Created “${copy.name}”.`);
       await this.refresh();
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -2178,7 +2208,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.busy.set(true);
     try {
       await this.api.deleteFile(file.id);
-      this.ok.set(`“${file.name}” moved to the trash.`);
+      this.setOk(`“${file.name}” moved to the trash.`);
       await this.refresh();
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -2381,7 +2411,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         // accepts a file delete.
         for (const id of files) await this.api.deleteFile(id);
         for (const id of folders) await this.api.deleteFolder(id);
-        this.ok.set(`Moved ${files.length + folders.length} item${files.length + folders.length === 1 ? '' : 's'} to the trash.`);
+        this.setOk(`Moved ${files.length + folders.length} item${files.length + folders.length === 1 ? '' : 's'} to the trash.`);
         this.clearSelection();
         await this.refresh();
       } catch (err) {
@@ -2401,7 +2431,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       const blob = await this.api.zipSelection(folders, files);
       this.saveBlob(blob, 'selection.zip');
-      this.ok.set(`Downloaded ${folders.length + files.length} selected items as selection.zip.`);
+      this.setOk(`Downloaded ${folders.length + files.length} selected items as selection.zip.`);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -2545,7 +2575,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       await this.api.restoreFolder(folder.id);
       await this.showTrash();
-      this.ok.set(`Folder “${folder.name}” restored.`);
+      this.setOk(`Folder “${folder.name}” restored.`);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -2558,7 +2588,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       await this.api.restoreFile(file.id);
       await this.showTrash();
-      this.ok.set(`“${file.name}” restored.`);
+      this.setOk(`“${file.name}” restored.`);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -2572,7 +2602,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       await this.api.purgeFolder(folder.id);
       await this.showTrash();
-      this.ok.set(`Folder “${folder.name}” permanently deleted.`);
+      this.setOk(`Folder “${folder.name}” permanently deleted.`);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -2586,7 +2616,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       await this.api.purgeFile(file.id);
       await this.showTrash();
-      this.ok.set(`“${file.name}” permanently deleted.`);
+      this.setOk(`“${file.name}” permanently deleted.`);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -2604,7 +2634,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       for (const file of t.files ?? []) await this.api.purgeFile(file.id);
       for (const folder of t.folders ?? []) await this.api.purgeFolder(folder.id);
       await this.showTrash();
-      this.ok.set('Trash emptied.');
+      this.setOk('Trash emptied.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -2652,7 +2682,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.error.set('');
     try {
       await this.api.restoreVersion(file.id, version.id);
-      this.ok.set(`“${file.name}” restored to the version from ${this.modifiedLabel(version.created_at)}.`);
+      this.setOk(`“${file.name}” restored to the version from ${this.modifiedLabel(version.created_at)}.`);
       await this.showVersions(file);
       await this.refresh();
     } catch (err) {
