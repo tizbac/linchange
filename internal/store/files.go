@@ -172,6 +172,20 @@ func (d *DriveFolders) CreateFolder(ctx context.Context, q Querier, owner string
 	return out, nil
 }
 
+// Touch bumps a folder's updated_at so its collection ETag changes when its
+// contents change. WebDAV clients watch the folder ETag to know when to re-read
+// it, and linchange folders have no content hash of their own.
+func (d *DriveFolders) Touch(ctx context.Context, q Querier, id int64) error {
+	res, err := q.ExecContext(ctx, `UPDATE drive_folders SET updated_at = now() WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("store: touching a drive folder: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // UpdateFolder renames and/or moves a folder. A nil parent leaves the parent
 // unchanged when name is the only change; callers pass a concrete parent when
 // moving.

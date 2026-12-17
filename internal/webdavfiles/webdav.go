@@ -66,7 +66,17 @@ func NewServer(prefix string, svc *files.Service, auth *mailauth.Verifier) *Serv
 // the mount itself, so it still sees drive paths rooted at "/".
 func (s *Server) Handler() http.Handler {
 	handler := &webdav.Handler{FileSystem: prefixed{s.prefix, s.fs}}
-	authed := s.authenticate(headAsExistence(handler))
+	// PROPFIND is answered here so collections carry an ETag too; go-webdav only
+	// publishes one for files, and desktop clients watch the folder ETag to know
+	// when to re-read a directory.
+	combined := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "PROPFIND" {
+			s.fs.propfind(w, r, s.prefix)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})
+	authed := s.authenticate(headAsExistence(combined))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodOptions {
 			w.Header().Set("DAV", "1, 2")
@@ -537,3 +547,87 @@ func (fs *fileSystem) Move(ctx context.Context, name, dest string, opts *webdav.
 
 // Ensure the FileSystem interface is implemented.
 var _ webdav.FileSystem = (*fileSystem)(nil)
+
+// propfind writes a multi-status body for one resource and, unless Depth is 0,
+// its children. Every entry carries an ETag, including collections, so desktop
+// clients can track a folder by its ETag instead of by name.
+func (fs *fileSystem) propfind(w http.ResponseWriter, r *http.Request, prefix string) {
+	ctx := r.Context()
+	owner, err := caller(ctx)
+	if err != nil {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	name := strings.TrimPrefix(r.URL.Path, prefix)
+	if name == "" {
+		name = "/"
+	}
+	depth := strings.ToLower(strings.TrimSpace(r.Header.Get("Depth")))
+	if depth == "" {
+		depth = "infinity"
+	}
+	root, err := fs.resolve(ctx, owner, name)
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+
+	type info = webdav.FileInfo
+	infos := []info{}
+	if root.folder != nil {
+		infos = append(infos, info{Path: path.Clean(name), ModTime: root.folder.UpdatedAt, IsDir: true, ETag: folderETag(*root.folder)})
+	} else {
+		infos = append(infos, info{Path: path.Clean(name), Size: root.file.Size, ModTime: root.file.UpdatedAt, MIMEType: root.file.MIME, ETag: digestETag(root.file.BlobSHA256)})
+	}
+	if depth != "0" && root.folder != nil {
+		folders, files, err := fs.svc.List(ctx, root.folder.ID, depth == "infinity")
+		if err == nil {
+			base := strings.TrimSuffix(path.Clean(name), "/")
+			for _, f := range folders {
+				infos = append(infos, info{Path: base + "/" + f.Name + "/", ModTime: f.UpdatedAt, IsDir: true, ETag: folderETag(f)})
+			}
+			for _, f := range files {
+				infos = append(infos, info{Path: base + "/" + f.Name, Size: f.Size, ModTime: f.UpdatedAt, MIMEType: f.MIME, ETag: digestETag(f.BlobSHA256)})
+			}
+		}
+	}
+
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="utf-8"?><multistatus xmlns="DAV:">`)
+	for _, fi := range infos {
+		b.WriteString("<response><href>")
+		b.WriteString(xmlEscape(prefix + fi.Path))
+		b.WriteString("</href><propstat><prop>")
+		if fi.IsDir {
+			b.WriteString("<resourcetype><collection/></resourcetype>")
+		} else {
+			b.WriteString("<resourcetype/>")
+			fmt.Fprintf(&b, "<getcontentlength>%d</getcontentlength>", fi.Size)
+			if fi.MIMEType != "" {
+				b.WriteString("<getcontenttype>")
+				b.WriteString(xmlEscape(fi.MIMEType))
+				b.WriteString("</getcontenttype>")
+			}
+		}
+		if !fi.ModTime.IsZero() {
+			b.WriteString("<getlastmodified>")
+			b.WriteString(fi.ModTime.UTC().Format(http.TimeFormat))
+			b.WriteString("</getlastmodified>")
+		}
+		if fi.ETag != "" {
+			b.WriteString("<getetag>\"")
+			b.WriteString(xmlEscape(fi.ETag))
+			b.WriteString("\"</getetag>")
+		}
+		b.WriteString("</prop><status>HTTP/1.1 200 OK</status></propstat></response>")
+	}
+	b.WriteString("</multistatus>")
+
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.WriteHeader(http.StatusMultiStatus)
+	_, _ = w.Write([]byte(b.String()))
+}
+
+func xmlEscape(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\"", "&quot;").Replace(s)
+}

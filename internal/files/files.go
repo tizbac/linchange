@@ -490,6 +490,17 @@ func (s *Service) BrowsePage(ctx context.Context, owner string, folderID int64, 
 // CreateFolder adds a child folder. A share with write access may add folders
 // to somebody else's drive; the folder still belongs to the drive's owner, so
 // the tree cannot end up with two owners.
+// touchFolder bumps a folder's timestamp so its collection ETag changes when
+// its contents change; WebDAV clients re-read a folder when its ETag moves.
+func (s *Service) touchFolder(ctx context.Context, folderID int64) {
+	if folderID == 0 {
+		return
+	}
+	if err := s.folders.Touch(ctx, s.db, folderID); err != nil {
+		s.log.Debug("touching a drive folder", "folder", folderID, "error", err)
+	}
+}
+
 func (s *Service) CreateFolder(ctx context.Context, owner string, parentID int64, name string) (store.DriveFolder, error) {
 	if err := s.requireWrite(ctx, owner, parentID); err != nil {
 		return store.DriveFolder{}, err
@@ -509,6 +520,7 @@ func (s *Service) CreateFolder(ctx context.Context, owner string, parentID int64
 	if err != nil {
 		return store.DriveFolder{}, translate(err)
 	}
+	s.touchFolder(ctx, parentID)
 	return folder, nil
 }
 
@@ -574,7 +586,11 @@ func (s *Service) DeleteFolder(ctx context.Context, owner string, folderID int64
 	if folder.ParentID == nil {
 		return fmt.Errorf("%w: the drive root cannot be deleted", ErrInvalid)
 	}
-	return translate(s.folders.TrashFolder(ctx, s.db, folderID))
+	if err := translate(s.folders.TrashFolder(ctx, s.db, folderID)); err != nil {
+		return err
+	}
+	s.touchFolder(ctx, *folder.ParentID)
+	return nil
 }
 
 // subtreeBytes sums the file sizes under a folder, including descendants. With
@@ -658,6 +674,7 @@ func (s *Service) Upload(ctx context.Context, owner string, folderID int64, name
 	if err != nil {
 		return store.DriveFile{}, translate(err)
 	}
+	s.touchFolder(ctx, folderID)
 	return out, nil
 }
 
@@ -776,6 +793,10 @@ func (s *Service) UpdateFile(ctx context.Context, owner string, fileID int64, na
 	if err := s.files.UpdateFile(ctx, s.db, fileID, name, folderID, "", 0, nil); err != nil {
 		return store.DriveFile{}, translate(err)
 	}
+	s.touchFolder(ctx, file.FolderID)
+	if folderID != nil {
+		s.touchFolder(ctx, *folderID)
+	}
 	return s.files.Get(ctx, s.db, fileID)
 }
 
@@ -792,7 +813,11 @@ func (s *Service) Delete(ctx context.Context, owner string, fileID int64) error 
 	if err := s.requireWrite(ctx, owner, file.FolderID); err != nil {
 		return err
 	}
-	return translate(s.files.TrashFile(ctx, s.db, fileID))
+	if err := translate(s.files.TrashFile(ctx, s.db, fileID)); err != nil {
+		return err
+	}
+	s.touchFolder(ctx, file.FolderID)
+	return nil
 }
 
 // Get returns a file and its bytes if the caller may read its folder.
