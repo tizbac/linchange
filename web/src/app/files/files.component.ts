@@ -11,7 +11,7 @@ import { ProfileApi } from '../core/profile/profile-api';
 
 interface FilePreview {
   file: DriveFile;
-  kind: 'text' | 'image' | 'pdf' | 'other';
+  kind: 'text' | 'image' | 'video' | 'pdf' | 'other';
   text?: string;
   url?: string;
   // PDFs run in an iframe, a resource URL context Angular insists on trusting.
@@ -566,6 +566,7 @@ interface DroppedNode {
             </div>
             @if (preview.kind === 'text') { <pre class="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{{ preview.text }}</pre> }
             @else if (preview.kind === 'image') { <img [src]="preview.url" alt="{{ preview.file.name }}" class="mx-auto max-h-[70vh] object-contain" /> }
+            @else if (preview.kind === 'video') { <video [src]="preview.url" controls preload="metadata" class="mx-auto max-h-[70vh] w-full rounded-lg bg-black"></video> }
             @else if (preview.kind === 'pdf') { <iframe [src]="preview.trustedUrl" title="{{ preview.file.name }}" class="h-[70vh] w-full rounded-lg border border-slate-200"></iframe> }
             @else {
               <p class="text-sm text-slate-500">No inline preview for this file. Download it@if (preview.file.craft_app) {, or edit it in {{ craftLabel(preview.file) }} }.</p>
@@ -1243,9 +1244,16 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     return 'Craft';
   }
 
-  // openFile opens a craft document in its editor when the optional package
-  // is installed, and falls back to the inline preview for everything else.
+  // openFile previews videos, photos and PDFs inline in the browser by default;
+  // their craft editors stay one explicit right-click ("Open in …") away. Every
+  // other craft document opens in its editor when the optional package is
+  // installed, and everything else falls back to the inline preview.
   protected openFile(file: DriveFile): void {
+    const kind = previewKind(file);
+    if (kind === 'image' || kind === 'video' || kind === 'pdf') {
+      void this.preview(file);
+      return;
+    }
     if (file.craft_app && file.craft_available) {
       this.openCraft(file);
       return;
@@ -2481,6 +2489,12 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 function previewKind(file: DriveFile): FilePreview['kind'] {
   if (file.mime === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) return 'pdf';
   if (file.mime.startsWith('image/')) return 'image';
+  // Videos preview in a <video> element; match by mime and by extension because
+  // a server may store a generic mime for a container the browser still plays.
+  const videoExtensions = ['.mp4', '.m4v', '.mov', '.webm', '.ogv', '.mkv', '.avi', '.mts', '.m2ts', '.mpg', '.mpeg'];
+  if (file.mime.startsWith('video/') || videoExtensions.some((ext) => file.name.toLowerCase().endsWith(ext))) {
+    return 'video';
+  }
   const textExtensions = ['.txt', '.md', '.csv', '.tsv', '.json', '.xml', '.yaml', '.yml', '.log', '.svg'];
   if (file.mime.startsWith('text/') || textExtensions.some((ext) => file.name.toLowerCase().endsWith(ext))) {
     return 'text';
