@@ -479,41 +479,106 @@ function inviteFileName(summary: string): string {
                 class="text-sm font-medium text-blue-600 hover:underline"
                 (click)="openInvitePicker()"
               >
-                {{ showInvite() ? 'Close invites' : 'Insert invite' }}
+                Insert invite
               </button>
             </div>
             @if (showInvite()) {
-              <div class="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                @if (inviteLoading()) {
-                  <p class="text-sm text-slate-500">
-                    {{ inviteEvents().length ? 'Preparing the invitation…' : 'Loading your upcoming events…' }}
-                  </p>
-                } @else if (inviteEvents().length === 0) {
-                  <p class="text-sm text-slate-500">
-                    Nothing is coming up in the next two months. Create the event in your calendar
-                    first, then insert the invitation here.
-                  </p>
-                } @else {
-                  <p class="mb-2 text-xs font-medium text-slate-500">
-                    Attach an event as an invitation. Recipients whose mail client understands it
-                    will be able to accept.
-                  </p>
-                  <ul class="max-h-64 space-y-1 overflow-auto">
-                    @for (ev of inviteEvents(); track ev.eventId) {
-                      <li>
-                        <button
-                          type="button"
-                          class="flex w-full items-center gap-3 rounded px-2 py-1.5 text-left text-sm text-slate-700 transition hover:bg-white"
-                          (click)="insertInvite(ev)"
-                        >
-                          <span class="w-40 shrink-0 text-xs text-slate-500">{{ formatWhen(ev.start) }}</span>
-                          <span class="min-w-0 flex-1 truncate">{{ ev.summary }}</span>
-                          <span class="shrink-0 text-xs text-slate-400">{{ ev.attendees.length }} invited</span>
-                        </button>
-                      </li>
+              <!-- The picker is a modal with two ways to an invitation: pick one of
+                   the upcoming appointments, or write a new event here and have it
+                   created in the calendar and attached as the invitation. -->
+              <div class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" (click)="closeInvitePicker()">
+                <div class="max-h-[85vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
+                  <div class="mb-3 flex items-start justify-between gap-3">
+                    <h2 class="text-sm font-semibold text-slate-800">Insert invitation</h2>
+                    <button type="button" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100" (click)="closeInvitePicker()">Close</button>
+                  </div>
+                  <div class="mb-3 flex gap-1 rounded-lg bg-slate-100 p-1">
+                    <button type="button" class="flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition"
+                      [class.bg-white]="inviteMode() === 'search'" [class.text-slate-800]="inviteMode() === 'search'" [class.text-slate-500]="inviteMode() !== 'search'"
+                      (click)="setInviteMode('search')">Search appointments</button>
+                    <button type="button" class="flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition"
+                      [class.bg-white]="inviteMode() === 'new'" [class.text-slate-800]="inviteMode() === 'new'" [class.text-slate-500]="inviteMode() !== 'new'"
+                      (click)="setInviteMode('new')">Create from scratch</button>
+                  </div>
+                  @if (inviteMode() === 'search') {
+                    <input
+                      type="search"
+                      name="inviteQuery"
+                      [ngModel]="inviteQuery()"
+                      (ngModelChange)="inviteQuery.set($event)"
+                      placeholder="Search upcoming appointments by title or date…"
+                      class="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    @if (inviteLoading()) {
+                      <p class="text-sm text-slate-500">Loading your upcoming events…</p>
+                    } @else if (filteredInviteEvents().length === 0) {
+                      <p class="text-sm text-slate-500">
+                        {{ inviteQuery().trim()
+                          ? 'No upcoming appointment matches that search.'
+                          : 'Nothing is coming up in the next two months. Create one with the other tab, or in your calendar.' }}
+                      </p>
+                    } @else {
+                      <p class="mb-2 text-xs font-medium text-slate-500">
+                        Attach an event as an invitation. Recipients whose mail client understands it
+                        will be able to accept.
+                      </p>
+                      <ul class="max-h-64 space-y-1 overflow-auto">
+                        @for (ev of filteredInviteEvents(); track ev.eventId) {
+                          <li>
+                            <button
+                              type="button"
+                              class="flex w-full items-center gap-3 rounded px-2 py-1.5 text-left text-sm text-slate-700 transition hover:bg-slate-50"
+                              (click)="insertInvite(ev)"
+                            >
+                              <span class="w-40 shrink-0 text-xs text-slate-500">{{ formatWhen(ev.start) }}</span>
+                              <span class="min-w-0 flex-1 truncate">{{ ev.summary }}</span>
+                              <span class="shrink-0 text-xs text-slate-400">{{ ev.attendees.length }} invited</span>
+                            </button>
+                          </li>
+                        }
+                      </ul>
                     }
-                  </ul>
-                }
+                  } @else {
+                    <p class="mb-3 text-xs text-slate-500">
+                      The event is created in your default calendar and attached here as an
+                      invitation, so recipients can accept it.
+                    </p>
+                    <div class="space-y-3">
+                      <label class="block">
+                        <span class="mb-1 block text-xs font-medium text-slate-600">Title</span>
+                        <input type="text" name="inviteTitle" [(ngModel)]="inviteNew.title"
+                          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                      </label>
+                      <div class="grid grid-cols-3 gap-2">
+                        <label class="block">
+                          <span class="mb-1 block text-xs font-medium text-slate-600">Date</span>
+                          <input type="date" name="inviteDate" [(ngModel)]="inviteNew.date"
+                            class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
+                        </label>
+                        <label class="block">
+                          <span class="mb-1 block text-xs font-medium text-slate-600">Starts</span>
+                          <input type="time" name="inviteStart" [(ngModel)]="inviteNew.start"
+                            class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
+                        </label>
+                        <label class="block">
+                          <span class="mb-1 block text-xs font-medium text-slate-600">Ends</span>
+                          <input type="time" name="inviteEnd" [(ngModel)]="inviteNew.end"
+                            class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
+                        </label>
+                      </div>
+                      <label class="block">
+                        <span class="mb-1 block text-xs font-medium text-slate-600">Location (optional)</span>
+                        <input type="text" name="inviteLocation" [(ngModel)]="inviteNew.location"
+                          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                      </label>
+                      <button type="button" [disabled]="inviteCreating() || !inviteNew.title.trim() || !inviteNew.date || !inviteNew.start || !inviteNew.end"
+                        class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+                        (click)="createInviteFromScratch()">
+                        {{ inviteCreating() ? 'Creating…' : 'Create event and insert invitation' }}
+                      </button>
+                    </div>
+                  }
+                </div>
               </div>
             }
             @if (attachments().length > 0) {
@@ -1294,18 +1359,39 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   protected readonly showInvite = signal(false);
   protected readonly inviteLoading = signal(false);
   protected readonly inviteEvents = signal<InviteCandidate[]>([]);
+  // inviteMode picks between the two ways to an invitation in the picker modal:
+  // searching the upcoming appointments, or writing a new event here.
+  protected readonly inviteMode = signal<'search' | 'new'>('search');
+  protected readonly inviteCreating = signal(false);
+  protected readonly inviteQuery = signal('');
+  // inviteNew is the from-scratch event form; it is plain fields because the
+  // modal binds them with ngModel and resets them as a whole.
+  protected inviteNew = { title: '', date: '', start: '', end: '', location: '' };
+
+  // filteredInviteEvents is the search over the upcoming appointments: it
+  // matches the title or the rendered date, so "tomorrow" or a word in the
+  // title both narrow the list without another server round trip.
+  protected readonly filteredInviteEvents = computed(() => {
+    const q = this.inviteQuery().trim().toLowerCase();
+    const all = this.inviteEvents();
+    if (!q) return all;
+    return all.filter(
+      (ev) =>
+        ev.summary.toLowerCase().includes(q) ||
+        formatDateTime(ev.start).toLowerCase().includes(q),
+    );
+  });
 
   protected readonly formatWhen = formatDateTime;
 
-  // openInvitePicker lists what is coming up in the next two months across every
-  // calendar the user has, because an invitation belongs to one event and the
-  // composer has no idea which calendar that event was written in.
+  // openInvitePicker opens the invitation modal and lists what is coming up in
+  // the next two months across every calendar the user has, because an
+  // invitation belongs to one event and the composer has no idea which calendar
+  // that event was written in.
   protected async openInvitePicker(): Promise<void> {
-    if (this.showInvite()) {
-      this.showInvite.set(false);
-      return;
-    }
     this.showInvite.set(true);
+    this.inviteMode.set('search');
+    this.inviteQuery.set('');
     this.inviteLoading.set(true);
     this.error.set('');
     try {
@@ -1331,6 +1417,74 @@ export class MailComposeComponent implements OnInit, OnDestroy {
       this.error.set(errorMessage(err));
     } finally {
       this.inviteLoading.set(false);
+    }
+  }
+
+  protected closeInvitePicker(): void {
+    this.showInvite.set(false);
+  }
+
+  // setInviteMode switches between the two invitation paths and, when moving to
+  // the from-scratch form for the first time, seeds it with a sensible default
+  // (tomorrow at nine) so the fields are not empty.
+  protected setInviteMode(mode: 'search' | 'new'): void {
+    this.inviteMode.set(mode);
+    if (mode === 'new' && !this.inviteNew.date) {
+      const tomorrow = new Date(Date.now() + 24 * 3600 * 1000);
+      const pad = (n: number): string => String(n).padStart(2, '0');
+      this.inviteNew.date = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}`;
+      this.inviteNew.start = '09:00';
+      this.inviteNew.end = '10:00';
+    }
+  }
+
+  // createInviteFromScratch writes a brand-new event into the default calendar
+  // and then attaches its iTIP REQUEST exactly like a picked one, so the two
+  // paths end in the same attachment. The recipients already in To are added as
+  // attendees so the invitation reaches them.
+  protected async createInviteFromScratch(): Promise<void> {
+    const f = this.inviteNew;
+    if (!f.title.trim() || !f.date || !f.start || !f.end) return;
+    this.inviteCreating.set(true);
+    this.error.set('');
+    try {
+      const { calendars } = await this.calendarApi.list();
+      const list = calendars ?? [];
+      const def = list.find((c) => c.is_default) || list[0];
+      const calendarId = def ? def.id : 0; // 0 = the server's default calendar
+      const toRFC = (s: string): string =>
+        new Date(s).toISOString().replace(/\.\d{3}Z$/, 'Z');
+      const attendees = this.to().map((a) => ({
+        address: a.address,
+        role: 'REQ-PARTICIPANT',
+        partStat: 'NEEDS-ACTION',
+        rsvp: true,
+      }));
+      const created = await this.calendarApi.createEvent(calendarId, {
+        event: {
+          summary: f.title.trim(),
+          location: f.location || undefined,
+          start: toRFC(`${f.date}T${f.start}`),
+          end: toRFC(`${f.date}T${f.end}`),
+          timezone: (def && def.timezone) || 'UTC',
+          status: 'CONFIRMED',
+          showAs: 'BUSY',
+          sequence: 1,
+          attendees: attendees.length ? attendees : undefined,
+        },
+      });
+      await this.insertInvite({
+        calendarId: created.calendarId,
+        eventId: created.eventId,
+        summary: created.summary,
+        start: created.start,
+        attendees: attendees.map((a) => a.address),
+      });
+      this.inviteNew = { title: '', date: '', start: '', end: '', location: '' };
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.inviteCreating.set(false);
     }
   }
 
