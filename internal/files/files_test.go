@@ -629,3 +629,53 @@ func TestDriveCraftSettings(t *testing.T) {
 		t.Fatalf("non-object settings = %v, want ErrInvalid", err)
 	}
 }
+
+func TestDrivePurgeTrashRetention(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	blobs, err := blobstore.Open(blobstore.Options{Root: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := files.New(files.Options{DB: db, Blobs: blobs, TrashRetainDays: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := svc.Upload(ctx, "alice@example.com", root.ID, "old.bin", "", bytesOf(128))
+	if err != nil {
+		t.Fatalf("upload: %v", err)
+	}
+	if err := svc.Delete(ctx, "alice@example.com", file.ID); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	// The item is recent enough to stay: the purge must not remove it.
+	if err := svc.PurgeTrash(ctx); err != nil {
+		t.Fatalf("purge recent: %v", err)
+	}
+	if _, err := store.NewDriveFiles().Get(ctx, db, file.ID); err != nil {
+		t.Fatalf("recent trash file was purged: %v", err)
+	}
+	// Move it past the one-day window and purge again.
+	if _, err := db.ExecContext(ctx, `
+		UPDATE drive_files SET trashed_at = now() - interval '2 days' WHERE id = $1`, file.ID); err != nil {
+		t.Fatalf("backdating trash: %v", err)
+	}
+	if err := svc.PurgeTrash(ctx); err != nil {
+		t.Fatalf("purge expired: %v", err)
+	}
+	if _, err := store.NewDriveFiles().Get(ctx, db, file.ID); err == nil {
+		t.Fatal("expired trash file was not purged")
+	}
+	usage, err := store.NewQuotas().Get(ctx, db, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usage.UsedBytes != 0 {
+		t.Errorf("quota after purge = %d, want 0", usage.UsedBytes)
+	}
+}
