@@ -429,8 +429,8 @@ interface DroppedNode {
                 <div role="button" tabindex="0" (click)="open(up.id)"
                   class="flex min-h-28 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white p-2 text-center hover:border-brand-300 hover:bg-brand-50/40">
                   <span class="text-2xl" aria-hidden="true">⬆️</span>
-                  <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">..</span>
-                  <span class="text-xs text-slate-500">Upper level</span>
+                  <span class="line-clamp-2 w-full max-w-full break-words text-sm font-medium leading-tight text-slate-800 [overflow-wrap:anywhere]">..</span>
+                  <span class="w-full max-w-full text-xs text-slate-500 [overflow-wrap:anywhere]">Upper level</span>
                 </div>
               }
               @for (folder of displayFolders(); track folder.id) {
@@ -443,8 +443,8 @@ interface DroppedNode {
                     (click)="$event.stopPropagation()" (change)="toggleFolderSelection(folder)"
                     class="drive-select absolute right-2 top-2" />
                   <span class="text-2xl" aria-hidden="true">📁</span>
-                  <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">{{ folder.name }}</span>
-                  <span class="text-xs text-slate-500">Folder · {{ modifiedLabel(folder.updated_at) }}</span>
+                  <span class="line-clamp-2 w-full max-w-full break-words text-sm font-medium leading-tight text-slate-800 [overflow-wrap:anywhere]">{{ folder.name }}</span>
+                  <span class="w-full max-w-full text-xs text-slate-500 [overflow-wrap:anywhere]">Folder · {{ modifiedLabel(folder.updated_at) }}</span>
                 </div>
               }
               @for (file of displayFiles(); track file.id) {
@@ -457,8 +457,8 @@ interface DroppedNode {
                     (click)="$event.stopPropagation()" (change)="toggleFileSelection(file)"
                     class="drive-select absolute right-2 top-2" />
                   <span class="text-2xl" aria-hidden="true">{{ fileIcon(file) }}</span>
-                  <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">{{ file.name }}</span>
-                  <span class="text-xs text-slate-500">{{ human(file.size) }} · {{ modifiedLabel(file.updated_at) }}</span>
+                  <span class="line-clamp-2 w-full max-w-full break-words text-sm font-medium leading-tight text-slate-800 [overflow-wrap:anywhere]">{{ file.name }}</span>
+                  <span class="w-full max-w-full text-xs text-slate-500 [overflow-wrap:anywhere]">{{ human(file.size) }} · {{ modifiedLabel(file.updated_at) }}</span>
                 </div>
               }
             </div>
@@ -729,6 +729,11 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   // selectionAnchor is the item Shift-click extends from. It follows the last
   // deliberate single selection, not whatever the rectangle happened to touch.
   private selectionAnchor: { kind: 'folder' | 'file'; id: number } | null = null;
+  // solidcraftPathReady marks that the opened design has been given a save
+  // path, so its own Save button writes somewhere we can capture. The first
+  // download after that setup is the setup's own save and is suppressed.
+  private solidPathReady = false;
+  private suppressSolidDownload = false;
   protected readonly dropActive = signal(false);
   protected readonly dropBusy = signal(false);
   protected readonly dropProgress = signal(0);
@@ -1384,7 +1389,11 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       ready: false,
       fresh,
     });
-    if (file.craft_app === 'solidcraft') window.setTimeout(() => this.installSolidBridge(), 800);
+    if (file.craft_app === 'solidcraft') {
+      this.solidPathReady = false;
+      this.suppressSolidDownload = false;
+      window.setTimeout(() => this.installSolidBridge(), 800);
+    }
     this.startAutosave();
   }
 
@@ -1484,19 +1493,22 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     const win = frame?.contentWindow as unknown as Record<string, unknown> | null;
     if (!win || win['__linchangeSolidBridge']) return;
     try {
-      // The bridge must run in the frame's own realm: a function created in the
-      // SPA realm would post from the SPA window and the host would see the
-      // wrong event.source. Injecting a script lets the frame post its Blob
-      // itself. The craft CSP allows inline scripts.
+      // The bridge runs in the frame's own realm. It records the Blob behind
+      // every object URL and forwards design downloads to the host instead of
+      // letting the browser save a second, disconnected copy. The host decides
+      // whether a download replaces the drive file or is an export.
       const code = `(function(){
         if (window.__linchangeSolidBridge) return;
-        var orig = URL.createObjectURL.bind(URL);
-        URL.createObjectURL = function(blob) {
-          if (window.__linchangeSaveCapture) {
-            window.__linchangeSaveCapture = false;
-            window.parent.postMessage({type:'solidcraft:save-bytes', blob: blob}, location.origin);
+        var lastBlob = null;
+        var origCreate = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = function(blob) { lastBlob = blob; return origCreate(blob); };
+        var origClick = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function() {
+          if (this.download && lastBlob) {
+            window.parent.postMessage({type:'solidcraft:download', name:this.download, blob:lastBlob}, location.origin);
+            return;
           }
-          return orig(blob);
+          return origClick.apply(this, arguments);
         };
         window.__linchangeSolidBridge = true;
       })();`;
@@ -1513,13 +1525,25 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private async refreshSolidCraftDirty(ed: CraftEditor): Promise<void> {
     const frame = this.craftFrame()?.nativeElement;
-    const api = (frame?.contentWindow as unknown as { solidcraft?: { inspect?: () => Promise<{ dirty?: boolean }> } } | null)?.solidcraft;
+    const api = (frame?.contentWindow as unknown as { solidcraft?: { inspect?: () => Promise<{ dirty?: boolean }>; execute?: (cmd: string, params: object) => Promise<unknown> } } | null)?.solidcraft;
     if (!api?.inspect) return;
     try {
-      const info = await api.inspect();
+      const info = await api.inspect?.();
       const dirty = Boolean(info.dirty);
       const current = this.editor();
       if (current && current.dirty !== dirty) this.editor.set({ ...current, dirty });
+      // Give the design a concrete save path once, so the app's own Save button
+      // has somewhere to write. The setup save is suppressed below.
+      if (current && current.app === 'solidcraft' && !this.solidPathReady) {
+        this.solidPathReady = true;
+        this.suppressSolidDownload = true;
+        try {
+          await api.execute?.('file.save_as', { path: `/downloads/${current.file.name}`, overwrite: true });
+        } catch {
+          this.solidPathReady = false;
+          this.suppressSolidDownload = false;
+        }
+      }
     } catch {
       // The app may still be loading; the next poll tries again.
     }
@@ -1568,7 +1592,6 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       const win = frame.contentWindow as unknown as { solidcraft?: { execute?: (cmd: string, params: object) => Promise<unknown> }; __linchangeSaveCapture?: boolean };
       if (!win.solidcraft?.execute) return false;
       this.installSolidBridge();
-      win.__linchangeSaveCapture = true;
       try {
         await win.solidcraft.execute('file.save', {
           path: `/downloads/${ed.file.name}`,
@@ -1576,7 +1599,6 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         });
         return true;
       } catch {
-        win.__linchangeSaveCapture = false;
         return false;
       }
     }
@@ -1587,6 +1609,43 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  // handleSolidDownload receives every Blob SolidCraft turns into a download.
+  // A design extension replaces the drive file (or creates one for Save As);
+  // anything else is an export and is handed back to the browser as a normal
+  // download. After a design save the app's own recovery copy is discarded so a
+  // reopen does not offer to restore work that is already in the drive.
+  private async handleSolidDownload(ed: CraftEditor, blob: Blob, name: string): Promise<void> {
+    if (this.suppressSolidDownload) {
+      this.suppressSolidDownload = false;
+      return;
+    }
+    const lower = name.toLowerCase();
+    const isDesign = lower.endsWith('.sc') || lower.endsWith('.scad') || lower.endsWith('.solidcraft');
+    if (!isDesign) {
+      this.saveBlob(blob, name || 'solidcraft-export');
+      return;
+    }
+    const bytes = await blob.arrayBuffer();
+    if (lower === ed.file.name.toLowerCase()) {
+      await this.saveFromEditor(ed, { name, bytes });
+    } else {
+      // Save As with a new name: create a sibling file and follow it.
+      const file = new File([bytes], name, { type: blob.type || 'application/octet-stream' });
+      const created = await this.api.upload(ed.file.folder_id, file);
+      const current = this.editor();
+      if (current) this.editor.set({ ...current, file: created, dirty: false });
+      this.ok.set(`“${created.name}” saved to the drive.`);
+      await this.refresh();
+    }
+    const frame = this.craftFrame()?.nativeElement;
+    const api = (frame?.contentWindow as unknown as { solidcraft?: { execute?: (cmd: string, params: object) => Promise<unknown> } } | null)?.solidcraft;
+    try {
+      await api?.execute?.('doc.recovery_discard', {});
+    } catch {
+      // A missing recovery copy is not an error; the save already succeeded.
     }
   }
 
@@ -1610,11 +1669,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         if (current) this.editor.set({ ...current, dirty: Boolean(event.data?.dirty) });
         break;
       }
-      case 'save-bytes': {
+      case 'download': {
         const blob = event.data?.blob as Blob | undefined;
-        if (blob) {
-          void blob.arrayBuffer().then((bytes) => this.saveFromEditor(ed, { name: ed.file.name, bytes }));
-        }
+        const name = String(event.data?.name ?? '');
+        if (blob) void this.handleSolidDownload(ed, blob, name);
         break;
       }
       case 'failed':
