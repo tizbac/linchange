@@ -676,6 +676,9 @@ func (v *validator) validateFiles() {
 		c.Files.VersionMediumMaxBytes < 0 || c.Files.VersionMediumKeep < 0 {
 		v.addf("files version limits must not be negative")
 	}
+	if c.Files.VersionCoalesceSeconds < 0 {
+		v.addf("files.version_coalesce_seconds must not be negative, got %d", c.Files.VersionCoalesceSeconds)
+	}
 	if c.Files.VersionSmallMaxBytes > c.Files.VersionMediumMaxBytes && c.Files.VersionMediumMaxBytes > 0 {
 		v.addf("files.version_small_max_bytes (%d) must not exceed files.version_medium_max_bytes (%d)",
 			c.Files.VersionSmallMaxBytes, c.Files.VersionMediumMaxBytes)

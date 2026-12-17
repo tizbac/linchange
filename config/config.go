@@ -60,6 +60,11 @@ type Files struct {
 	// medium threshold. The default is 4 versions for files below 20 MiB.
 	VersionMediumMaxBytes int64 `yaml:"version_medium_max_bytes"`
 	VersionMediumKeep     int   `yaml:"version_medium_keep"`
+	// VersionCoalesceSeconds is the window in which a replaced version
+	// overwrites the previous one instead of adding another. Saves closer
+	// together than this collapse into a single version. Zero keeps the
+	// built-in 600 (ten minutes).
+	VersionCoalesceSeconds int `yaml:"version_coalesce_seconds"`
 	// TrashRetainDays is how long a deleted item stays in the trash before it
 	// is permanently removed. The default is 30 days.
 	TrashRetainDays int `yaml:"trash_retain_days"`

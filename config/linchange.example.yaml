@@ -212,6 +212,9 @@ files:
   version_small_keep: 32
   version_medium_max_bytes: 20971520
   version_medium_keep: 4
+  # Consecutive saves within this many seconds overwrite the previous version
+  # instead of adding another, so a burst of edits leaves one restore point.
+  version_coalesce_seconds: 600
   # Deleted files and folders stay in the trash for this many days before they
   # are permanently removed.
   trash_retain_days: 30

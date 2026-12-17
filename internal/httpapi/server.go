@@ -405,16 +405,17 @@ func New(opts Options) (*Server, error) {
 	// The document drive shares the blob store and, through quota_usage, the
 	// same byte quota as mail.
 	driveService, err := files.New(files.Options{
-		DB:                    opts.DB,
-		Blobs:                 opts.Blobs,
-		MaxUploadBytes:        cfg.Files.MaxUploadBytes,
-		Craft:                 cfg.Files.Craft,
-		Logger:                log,
-		VersionSmallMaxBytes:  cfg.Files.VersionSmallMaxBytes,
-		VersionSmallKeep:      cfg.Files.VersionSmallKeep,
-		VersionMediumMaxBytes: cfg.Files.VersionMediumMaxBytes,
-		VersionMediumKeep:     cfg.Files.VersionMediumKeep,
-		TrashRetainDays:       cfg.Files.TrashRetainDays,
+		DB:                     opts.DB,
+		Blobs:                  opts.Blobs,
+		MaxUploadBytes:         cfg.Files.MaxUploadBytes,
+		Craft:                  cfg.Files.Craft,
+		Logger:                 log,
+		VersionSmallMaxBytes:   cfg.Files.VersionSmallMaxBytes,
+		VersionSmallKeep:       cfg.Files.VersionSmallKeep,
+		VersionMediumMaxBytes:  cfg.Files.VersionMediumMaxBytes,
+		VersionMediumKeep:      cfg.Files.VersionMediumKeep,
+		VersionCoalesceSeconds: cfg.Files.VersionCoalesceSeconds,
+		TrashRetainDays:        cfg.Files.TrashRetainDays,
 	})
 	if err != nil {
 		return nil, err

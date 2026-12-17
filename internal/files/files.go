@@ -62,11 +62,12 @@ const defaultMaxUploadBytes = 100 << 20
 // 20 MiB it keeps 4. Larger files keep none, because the bytes are expensive
 // and the recent copy is usually what matters.
 const (
-	defaultVersionSmallMaxBytes  = 5 << 20
-	defaultVersionSmallKeep      = 32
-	defaultVersionMediumMaxBytes = 20 << 20
-	defaultVersionMediumKeep     = 4
-	defaultTrashRetainDays       = 30
+	defaultVersionSmallMaxBytes   = 5 << 20
+	defaultVersionSmallKeep       = 32
+	defaultVersionMediumMaxBytes  = 20 << 20
+	defaultVersionMediumKeep      = 4
+	defaultVersionCoalesceSeconds = 600
+	defaultTrashRetainDays        = 30
 )
 
 // defaultQuotaBytes is the fallback mailbox quota when an account inherits
@@ -114,11 +115,12 @@ type Service struct {
 	users     *store.Users
 
 	// Versioning and trash policy, from the deployment configuration.
-	versionSmallMax   int64
-	versionSmallKeep  int
-	versionMediumMax  int64
-	versionMediumKeep int
-	trashRetainDays   int
+	versionSmallMax        int64
+	versionSmallKeep       int
+	versionMediumMax       int64
+	versionMediumKeep      int
+	versionCoalesceSeconds int
+	trashRetainDays        int
 
 	// Craft app open grants: a short-lived capability URL lets a web app that
 	// has no host bridge (SolidCraft) fetch a file without the SPA's bearer
@@ -149,7 +151,10 @@ type Options struct {
 	VersionSmallKeep      int
 	VersionMediumMaxBytes int64
 	VersionMediumKeep     int
-	TrashRetainDays       int
+	// VersionCoalesceSeconds is the window in which a replaced version
+	// overwrites the previous one. Zero keeps the built-in ten minutes.
+	VersionCoalesceSeconds int
+	TrashRetainDays        int
 }
 
 // New builds the drive service.
@@ -189,16 +194,21 @@ func New(opts Options) (*Service, error) {
 	if trashDays <= 0 {
 		trashDays = defaultTrashRetainDays
 	}
+	coalesce := opts.VersionCoalesceSeconds
+	if coalesce <= 0 {
+		coalesce = defaultVersionCoalesceSeconds
+	}
 	return &Service{
-		db:                opts.DB,
-		blobs:             opts.Blobs,
-		log:               log,
-		maxUpload:         maxUpload,
-		versionSmallMax:   smallMax,
-		versionSmallKeep:  smallKeep,
-		versionMediumMax:  mediumMax,
-		versionMediumKeep: mediumKeep,
-		trashRetainDays:   trashDays,
+		db:                     opts.DB,
+		blobs:                  opts.Blobs,
+		log:                    log,
+		maxUpload:              maxUpload,
+		versionSmallMax:        smallMax,
+		versionSmallKeep:       smallKeep,
+		versionMediumMax:       mediumMax,
+		versionMediumKeep:      mediumKeep,
+		versionCoalesceSeconds: coalesce,
+		trashRetainDays:        trashDays,
 		craft: CraftApps{
 			WordCraftURL:     opts.Craft.WordCraftURL,
 			GridCraftURL:     opts.Craft.GridCraftURL,
@@ -695,8 +705,15 @@ func (s *Service) Replace(ctx context.Context, owner string, fileID int64, mime 
 		}
 		// The bytes being replaced become a historical version before the row
 		// points at the new digest. Versions cost no quota: the blob store is
-		// content-addressed, so an old digest is usually already stored.
-		if err := s.versions.AddVersion(ctx, tx, store.DriveFileVersion{
+		// content-addressed, so an old digest is usually already stored. A save
+		// inside the coalescing window overwrites the previous version instead
+		// of stacking another, so a burst of edits leaves one restore point.
+		latest, latestErr := s.versions.LatestVersion(ctx, tx, fileID)
+		if latestErr == nil && time.Since(latest.CreatedAt) < s.versionCoalesceWindow() {
+			if err := s.versions.UpdateVersionBytes(ctx, tx, latest.ID, file.MIME, file.Size, file.BlobSHA256, owner); err != nil {
+				return err
+			}
+		} else if err := s.versions.AddVersion(ctx, tx, store.DriveFileVersion{
 			FileID:     fileID,
 			MIME:       file.MIME,
 			Size:       file.Size,
@@ -1666,6 +1683,12 @@ func newToken() (string, error) {
 
 // ---------------------------------------------------------------------------
 // Versioning
+
+// versionCoalesceWindow is how long a replaced version overwrites the previous
+// one instead of stacking another.
+func (s *Service) versionCoalesceWindow() time.Duration {
+	return time.Duration(s.versionCoalesceSeconds) * time.Second
+}
 
 // versionKeepForSize chooses how many historical versions a file keeps after a
 // save. Files below the small threshold keep the configured small count; files

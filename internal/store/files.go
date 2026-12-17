@@ -767,6 +767,42 @@ func (v *DriveFileVersions) GetVersion(ctx context.Context, q Querier, id int64)
 	return out, nil
 }
 
+// LatestVersion returns the most recent historical version of a file, or
+// ErrNotFound when it has none.
+func (v *DriveFileVersions) LatestVersion(ctx context.Context, q Querier, fileID int64) (DriveFileVersion, error) {
+	var out DriveFileVersion
+	err := q.GetContext(ctx, &out, `
+		SELECT `+driveFileVersionColumns+`
+		FROM drive_file_versions
+		WHERE file_id = $1
+		ORDER BY created_at DESC, id DESC
+		LIMIT 1`, fileID)
+	if IsNotFound(err) {
+		return DriveFileVersion{}, ErrNotFound
+	}
+	if err != nil {
+		return DriveFileVersion{}, fmt.Errorf("store: reading the latest drive file version: %w", err)
+	}
+	return out, nil
+}
+
+// UpdateVersionBytes replaces a version's stored bytes, keeping its timestamp.
+// This is how a coalesced save overwrites the previous version instead of
+// stacking another one.
+func (v *DriveFileVersions) UpdateVersionBytes(ctx context.Context, q Querier, id int64, mime string, size int64, digest []byte, createdBy string) error {
+	res, err := q.ExecContext(ctx, `
+		UPDATE drive_file_versions
+		SET mime = $2, size = $3, blob_sha256 = $4, created_by = $5
+		WHERE id = $1`, id, mime, size, digest, strings.ToLower(createdBy))
+	if err != nil {
+		return fmt.Errorf("store: updating a drive file version: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // PruneVersions keeps the newest keep versions of a file and deletes the rest.
 func (v *DriveFileVersions) PruneVersions(ctx context.Context, q Querier, fileID int64, keep int) error {
 	if keep < 0 {

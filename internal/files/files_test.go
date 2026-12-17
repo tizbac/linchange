@@ -463,6 +463,13 @@ func TestDriveVersionsKeepAndRestore(t *testing.T) {
 	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(400)); err != nil {
 		t.Fatalf("replace 1: %v", err)
 	}
+	// Move the first version outside the coalescing window so the second save
+	// stacks its own version; this test is about keeping and restoring, not
+	// about the burst behaviour covered by TestDriveVersionsCoalesce.
+	if _, err := db.ExecContext(ctx, `
+		UPDATE drive_file_versions SET created_at = now() - interval '1 hour'`); err != nil {
+		t.Fatalf("backdating versions: %v", err)
+	}
 	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(500)); err != nil {
 		t.Fatalf("replace 2: %v", err)
 	}
@@ -476,6 +483,13 @@ func TestDriveVersionsKeepAndRestore(t *testing.T) {
 	oldest := versions[len(versions)-1]
 	if _, data, err := svc.VersionData(ctx, "alice@example.com", file.ID, oldest.ID); err != nil || int64(len(data)) != 300 {
 		t.Fatalf("oldest version = %d bytes, %v", len(data), err)
+	}
+	// Push the newest version outside the window so the restore's own save
+	// stacks a version rather than coalescing into the newest one.
+	if _, err := db.ExecContext(ctx, `
+		UPDATE drive_file_versions SET created_at = now() - interval '1 hour'
+		WHERE id = (SELECT max(id) FROM drive_file_versions WHERE file_id = $1)`, file.ID); err != nil {
+		t.Fatalf("backdating newest version: %v", err)
 	}
 	restored, err := svc.RestoreVersion(ctx, "alice@example.com", file.ID, oldest.ID)
 	if err != nil {
@@ -677,5 +691,53 @@ func TestDrivePurgeTrashRetention(t *testing.T) {
 	}
 	if usage.UsedBytes != 0 {
 		t.Errorf("quota after purge = %d, want 0", usage.UsedBytes)
+	}
+}
+
+func TestDriveVersionsCoalesce(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	svc := newService(t, db, 0)
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := svc.Upload(ctx, "alice@example.com", root.ID, "edits.txt", "text/plain", bytesOf(10))
+	if err != nil {
+		t.Fatalf("upload: %v", err)
+	}
+	// Two saves inside the ten-minute window collapse into one version.
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(20)); err != nil {
+		t.Fatalf("replace 1: %v", err)
+	}
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(30)); err != nil {
+		t.Fatalf("replace 2: %v", err)
+	}
+	_, versions, err := svc.Versions(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(versions) != 1 {
+		t.Fatalf("versions after two coalesced saves = %d, want 1", len(versions))
+	}
+	// The single version holds the state before the latest save (20 bytes).
+	if _, data, err := svc.VersionData(ctx, "alice@example.com", file.ID, versions[0].ID); err != nil || int64(len(data)) != 20 {
+		t.Fatalf("coalesced version = %d bytes, %v", len(data), err)
+	}
+	// Push the version past the window; the next save stacks a new one.
+	if _, err := db.ExecContext(ctx, `
+		UPDATE drive_file_versions SET created_at = now() - interval '1 hour' WHERE id = $1`, versions[0].ID); err != nil {
+		t.Fatalf("backdating version: %v", err)
+	}
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(40)); err != nil {
+		t.Fatalf("replace after window: %v", err)
+	}
+	_, versions, err = svc.Versions(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(versions) != 2 {
+		t.Fatalf("versions after window = %d, want 2", len(versions))
 	}
 }

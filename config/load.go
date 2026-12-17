@@ -390,12 +390,13 @@ func New() *Config {
 		Health: Health{DNSBLInterval: 30 * time.Minute},
 		Web:    Web{Theme: "system"},
 		Files: Files{
-			MaxUploadBytes:        100 << 20,
-			VersionSmallMaxBytes:  5 << 20,
-			VersionSmallKeep:      32,
-			VersionMediumMaxBytes: 20 << 20,
-			VersionMediumKeep:     4,
-			TrashRetainDays:       30,
+			MaxUploadBytes:         100 << 20,
+			VersionSmallMaxBytes:   5 << 20,
+			VersionSmallKeep:       32,
+			VersionMediumMaxBytes:  20 << 20,
+			VersionMediumKeep:      4,
+			VersionCoalesceSeconds: 600,
+			TrashRetainDays:        30,
 			// The bundled craft apps are served by linchange under /craft;
 			// when the optional linchange-craft package is not installed the
 			// UI reports it instead of opening a missing page.
