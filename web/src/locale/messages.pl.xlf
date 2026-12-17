@@ -3605,6 +3605,26 @@ carol@outside.example</source>
         <source>Message saved to Drafts.</source>
         <target>Wiadomość zapisana w wersjach roboczych.</target>
       </trans-unit>
+      <trans-unit id="profile.filesTitle" datatype="html">
+        <source>Files</source>
+        <target>Pliki</target>
+      </trans-unit>
+      <trans-unit id="profile.filesDescription" datatype="html">
+        <source> Choose how the document drive behaves when you click a folder or file. </source>
+        <target>Wybierz, jak dysk dokumentów zachowuje się po kliknięciu folderu lub pliku.</target>
+      </trans-unit>
+      <trans-unit id="profile.filesClickSelect" datatype="html">
+        <source> Select files with a single click </source>
+        <target>Zaznaczaj pliki pojedynczym kliknięciem</target>
+      </trans-unit>
+      <trans-unit id="profile.filesClickSelectHint" datatype="html">
+        <source> When enabled, a click selects a folder or file and a double click opens it. Ctrl-click adds to the selection and Shift-click selects a range. When disabled, a click opens the item. </source>
+        <target>Po włączeniu pojedyncze kliknięcie zaznacza folder lub plik, a dwuklik otwiera. Ctrl-klik dodaje do zaznaczenia, a Shift-klik zaznacza zakres. Po wyłączeniu kliknięcie otwiera element.</target>
+      </trans-unit>
+      <trans-unit id="profile.filesSaved" datatype="html">
+        <source>Files preference saved.</source>
+        <target>Preferencje dysku zapisane.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

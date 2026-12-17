@@ -3605,6 +3605,26 @@ carol@outside.example</source>
         <source>Message saved to Drafts.</source>
         <target>Nachricht in Entwürfen gespeichert.</target>
       </trans-unit>
+      <trans-unit id="profile.filesTitle" datatype="html">
+        <source>Files</source>
+        <target>Dateien</target>
+      </trans-unit>
+      <trans-unit id="profile.filesDescription" datatype="html">
+        <source> Choose how the document drive behaves when you click a folder or file. </source>
+        <target>Lege fest, wie sich das Dokument-Drive verhält, wenn du auf einen Ordner oder eine Datei klickst.</target>
+      </trans-unit>
+      <trans-unit id="profile.filesClickSelect" datatype="html">
+        <source> Select files with a single click </source>
+        <target>Dateien mit einem Klick auswählen</target>
+      </trans-unit>
+      <trans-unit id="profile.filesClickSelectHint" datatype="html">
+        <source> When enabled, a click selects a folder or file and a double click opens it. Ctrl-click adds to the selection and Shift-click selects a range. When disabled, a click opens the item. </source>
+        <target>Wenn aktiv, wählt ein Klick einen Ordner oder eine Datei aus und ein Doppelklick öffnet sie. Strg-Klick fügt der Auswahl hinzu und Umschalt-Klick wählt einen Bereich aus. Wenn deaktiviert, öffnet ein Klick das Element.</target>
+      </trans-unit>
+      <trans-unit id="profile.filesSaved" datatype="html">
+        <source>Files preference saved.</source>
+        <target>Drive-Einstellung gespeichert.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

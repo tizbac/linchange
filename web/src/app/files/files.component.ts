@@ -7,6 +7,7 @@ import { AuthService } from '../core/auth/auth.service';
 import { errorMessage } from '../core/http-error';
 import { DriveFile, DriveFolder, DriveShare, DriveView, DriveVersion, DriveVersions, DriveTrash, FilesApi } from '../core/files/files-api';
 import { OrganizationApi, OrganizationGroup } from '../core/organization/organization-api';
+import { ProfileApi } from '../core/profile/profile-api';
 
 interface FilePreview {
   file: DriveFile;
@@ -334,6 +335,7 @@ interface DroppedNode {
             </p>
           } @else if (viewMode() === 'list') {
             <table #fileList class="w-full" [class.select-none]="dragging()"
+              (click)="clearSelectionFromSurface($event)"
               (pointerdown)="startDragSelect($event)"
               (pointermove)="dragSelect($event)"
               (pointerup)="endDragSelect($event)"
@@ -352,7 +354,7 @@ interface DroppedNode {
               </thead>
               <tbody class="divide-y divide-slate-100">
                 @if (parentFolder(v); as up) {
-                  <tr class="cursor-pointer hover:bg-slate-50" (click)="open(up.id)">
+                  <tr class="cursor-pointer hover:bg-slate-50" (click)="open(up.id)" (dblclick)="open(up.id)">
                     <td class="px-2 py-2"></td>
                     <td class="px-4 py-2">
                       <span class="flex items-center gap-2 text-left text-sm font-medium text-slate-800">
@@ -368,7 +370,8 @@ interface DroppedNode {
                 @for (folder of displayFolders(); track folder.id) {
                   <tr class="cursor-pointer hover:bg-slate-50" [class.bg-brand-50]="isFolderSelected(folder.id)"
                     data-select-kind="folder" [attr.data-select-id]="folder.id"
-                    (click)="clickFolder($event, folder)" (contextmenu)="openContext($event, folder, undefined)">
+                    (click)="clickFolder($event, folder)" (dblclick)="folderDoubleClick($event, folder)"
+                    (contextmenu)="openContext($event, folder, undefined)">
                     <td class="px-2 py-2">
                       <input type="checkbox" [checked]="isFolderSelected(folder.id)" aria-label="Select {{ folder.name }}"
                         (click)="$event.stopPropagation()" (change)="toggleFolderSelection(folder)"
@@ -391,7 +394,8 @@ interface DroppedNode {
                 @for (file of displayFiles(); track file.id) {
                   <tr class="cursor-pointer hover:bg-slate-50" [class.bg-brand-50]="isFileSelected(file.id)"
                     data-select-kind="file" [attr.data-select-id]="file.id"
-                    (click)="clickFile($event, file)" (contextmenu)="openContext($event, undefined, file)">
+                    (click)="clickFile($event, file)" (dblclick)="fileDoubleClick($event, file)"
+                    (contextmenu)="openContext($event, undefined, file)">
                     <td class="px-2 py-2">
                       <input type="checkbox" [checked]="isFileSelected(file.id)" aria-label="Select {{ file.name }}"
                         (click)="$event.stopPropagation()" (change)="toggleFileSelection(file)"
@@ -416,6 +420,7 @@ interface DroppedNode {
           } @else {
             <div #fileGrid class="relative grid grid-cols-3 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-6"
               [class.select-none]="dragging()"
+              (click)="clearSelectionFromSurface($event)"
               (pointerdown)="startDragSelect($event)"
               (pointermove)="dragSelect($event)"
               (pointerup)="endDragSelect($event)"
@@ -432,7 +437,8 @@ interface DroppedNode {
                 <div role="button" tabindex="0" data-select-kind="folder" [attr.data-select-id]="folder.id"
                   [class.bg-brand-50]="isFolderSelected(folder.id)"
                   class="relative flex min-h-28 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white p-2 pt-7 text-center hover:border-brand-300 hover:bg-brand-50/40"
-                  (click)="clickFolder($event, folder)" (contextmenu)="openContext($event, folder, undefined)">
+                  (click)="clickFolder($event, folder)" (dblclick)="folderDoubleClick($event, folder)"
+                  (contextmenu)="openContext($event, folder, undefined)">
                   <input type="checkbox" [checked]="isFolderSelected(folder.id)" aria-label="Select {{ folder.name }}"
                     (click)="$event.stopPropagation()" (change)="toggleFolderSelection(folder)"
                     class="drive-select absolute right-2 top-2" />
@@ -445,7 +451,8 @@ interface DroppedNode {
                 <div role="button" tabindex="0" data-select-kind="file" [attr.data-select-id]="file.id"
                   [class.bg-brand-50]="isFileSelected(file.id)"
                   class="relative flex min-h-28 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white p-2 pt-7 text-center hover:border-brand-300 hover:bg-brand-50/40"
-                  (click)="clickFile($event, file)" (contextmenu)="openContext($event, undefined, file)">
+                  (click)="clickFile($event, file)" (dblclick)="fileDoubleClick($event, file)"
+                  (contextmenu)="openContext($event, undefined, file)">
                   <input type="checkbox" [checked]="isFileSelected(file.id)" aria-label="Select {{ file.name }}"
                     (click)="$event.stopPropagation()" (change)="toggleFileSelection(file)"
                     class="drive-select absolute right-2 top-2" />
@@ -678,6 +685,7 @@ interface DroppedNode {
 export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly api = inject(FilesApi);
   private readonly orgApi = inject(OrganizationApi);
+  private readonly profileApi = inject(ProfileApi);
   private readonly auth = inject(AuthService);
   private readonly craftFrame = viewChild<ElementRef<HTMLIFrameElement>>('craftFrame');
   private readonly sanitizer = inject(DomSanitizer);
@@ -711,12 +719,16 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly versionsLoading = signal(false);
   protected readonly dragRect = signal<{ x: number; y: number; w: number; h: number } | null>(null);
   protected readonly dragging = signal(false);
+  protected readonly clickSelects = signal(false);
   private readonly fileGrid = viewChild<ElementRef<HTMLDivElement>>('fileGrid');
   private readonly fileList = viewChild<ElementRef<HTMLTableElement>>('fileList');
   private loadOffset = 0;
   private dragStart: { x: number; y: number } | null = null;
   private dragMoved = false;
   private ignoreClickUntil = 0;
+  // selectionAnchor is the item Shift-click extends from. It follows the last
+  // deliberate single selection, not whatever the rectangle happened to touch.
+  private selectionAnchor: { kind: 'folder' | 'file'; id: number } | null = null;
   protected readonly dropActive = signal(false);
   protected readonly dropBusy = signal(false);
   protected readonly dropProgress = signal(0);
@@ -753,6 +765,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       .groups()
       .then((res) => this.groups.set(res.groups ?? []))
       .catch(() => undefined);
+    void this.loadDrivePreference();
     window.addEventListener('message', this.onEditorMessage);
   }
 
@@ -1929,16 +1942,80 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected clearSelection(): void {
     this.selectedFiles.set([]);
     this.selectedFolders.set([]);
+    this.selectionAnchor = null;
   }
 
-  // clickFolder and clickFile keep a plain click opening the item, while a
-  // Ctrl/Cmd/Shift click toggles selection. The drag rectangle uses the same
-  // selection state and suppresses the click that ends it.
+  private async loadDrivePreference(): Promise<void> {
+    try {
+      const profile = await this.profileApi.get();
+      this.clickSelects.set(profile.drive_click_select === true);
+    } catch {
+      // The account default is preserved when the preference cannot be read.
+    }
+  }
+
+  // selectionItems is the visible folder-then-file order. Shift-click ranges
+  // use that order so a selection follows what the user sees.
+  private selectionItems(): Array<{ kind: 'folder' | 'file'; id: number }> {
+    return [
+      ...this.displayFolders().map((folder) => ({ kind: 'folder' as const, id: folder.id })),
+      ...this.displayFiles().map((file) => ({ kind: 'file' as const, id: file.id })),
+    ];
+  }
+
+  private setSelectionAnchor(kind: 'folder' | 'file', id: number): void {
+    this.selectionAnchor = { kind, id };
+  }
+
+  private selectOnly(kind: 'folder' | 'file', id: number): void {
+    this.selectedFolders.set(kind === 'folder' ? [id] : []);
+    this.selectedFiles.set(kind === 'file' ? [id] : []);
+    this.setSelectionAnchor(kind, id);
+  }
+
+  // rangeSelectTo replaces the selection with everything from the anchor to the
+  // clicked item. With no anchor yet, the clicked item becomes the anchor.
+  private rangeSelectTo(kind: 'folder' | 'file', id: number): void {
+    const items = this.selectionItems();
+    const targetIndex = items.findIndex((item) => item.kind === kind && item.id === id);
+    if (targetIndex < 0) return;
+    let anchorIndex = this.selectionAnchor
+      ? items.findIndex((item) => item.kind === this.selectionAnchor?.kind && item.id === this.selectionAnchor?.id)
+      : -1;
+    if (anchorIndex < 0) anchorIndex = targetIndex;
+    const start = Math.min(anchorIndex, targetIndex);
+    const end = Math.max(anchorIndex, targetIndex);
+    const folders: number[] = [];
+    const files: number[] = [];
+    for (let i = start; i <= end; i++) {
+      const item = items[i];
+      if (item.kind === 'folder') folders.push(item.id);
+      else files.push(item.id);
+    }
+    this.selectedFolders.set(folders);
+    this.selectedFiles.set(files);
+    this.setSelectionAnchor(kind, id);
+  }
+
+  // clickFolder and clickFile implement the account's click preference: a
+  // plain click opens unless selection mode is on, Ctrl/Cmd toggles the item,
+  // Shift extends from the anchor, and selection mode selects on click and
+  // leaves opening to the double click.
   protected clickFolder(event: MouseEvent, folder: DriveFolder): void {
     if (Date.now() < this.ignoreClickUntil) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey) {
+    if (event.shiftKey) {
+      event.preventDefault();
+      this.rangeSelectTo('folder', folder.id);
+      return;
+    }
+    if (event.metaKey || event.ctrlKey) {
       event.preventDefault();
       this.toggleFolderSelection(folder);
+      this.setSelectionAnchor('folder', folder.id);
+      return;
+    }
+    if (this.clickSelects()) {
+      this.selectOnly('folder', folder.id);
       return;
     }
     void this.open(folder.id);
@@ -1946,12 +2023,44 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   protected clickFile(event: MouseEvent, file: DriveFile): void {
     if (Date.now() < this.ignoreClickUntil) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey) {
+    if (event.shiftKey) {
+      event.preventDefault();
+      this.rangeSelectTo('file', file.id);
+      return;
+    }
+    if (event.metaKey || event.ctrlKey) {
       event.preventDefault();
       this.toggleFileSelection(file);
+      this.setSelectionAnchor('file', file.id);
+      return;
+    }
+    if (this.clickSelects()) {
+      this.selectOnly('file', file.id);
       return;
     }
     this.openFile(file);
+  }
+
+  // rowDoubleClick opens only when the double click landed on the row or card,
+  // not on its checkbox or Actions button.
+  protected folderDoubleClick(event: MouseEvent, folder: DriveFolder): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, button')) return;
+    void this.open(folder.id);
+  }
+
+  protected fileDoubleClick(event: MouseEvent, file: DriveFile): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, button')) return;
+    this.openFile(file);
+  }
+
+  // clearSelectionFromSurface lets an empty click in the table or grid drop the
+  // selection without turning a row click into a clear.
+  protected clearSelectionFromSurface(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[data-select-id], input, button, a')) return;
+    this.clearSelection();
   }
 
   protected deleteSelected(): void {

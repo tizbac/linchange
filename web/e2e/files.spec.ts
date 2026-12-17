@@ -16,6 +16,55 @@ async function signIn(page: Page, address: string): Promise<void> {
   await page.waitForURL(/\/dashboard$/);
 }
 
+test('a profile preference makes single click select and double click open', async ({ page }) => {
+  const RUN = Date.now().toString(36);
+  const firstName = `click-select-${RUN}.zip`;
+  const secondName = `click-select-two-${RUN}.zip`;
+  const thirdName = `click-select-three-${RUN}.zip`;
+
+  await signIn(page, USER);
+  await page.goto('/profile');
+  await page.getByRole('heading', { name: 'Your account' }).waitFor();
+  await page.locator('input[name="driveClickSelect"]').check();
+  await expect(page.getByText('Files preference saved.')).toBeVisible();
+
+  await page.goto('/files');
+  await page.getByRole('heading', { name: 'Files' }).waitFor();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  for (const name of [firstName, secondName, thirdName]) {
+    await page.locator('input[type="file"]').setInputFiles({ name, mimeType: 'application/zip', buffer: Buffer.from(name) });
+    await expect(page.locator('tbody tr').filter({ hasText: name })).toBeVisible({ timeout: 15_000 });
+  }
+
+  const firstRow = page.locator('tbody tr').filter({ hasText: firstName });
+  const secondRow = page.locator('tbody tr').filter({ hasText: secondName });
+  const thirdRow = page.locator('tbody tr').filter({ hasText: thirdName });
+
+  await firstRow.locator('td').nth(1).click();
+  await expect(firstRow.locator('input')).toBeChecked();
+  await expect(page.getByRole('heading', { name: firstName })).toHaveCount(0);
+
+  await page.keyboard.down('Control');
+  await secondRow.locator('td').nth(1).click();
+  await page.keyboard.up('Control');
+  await expect(secondRow.locator('input')).toBeChecked();
+
+  await page.keyboard.down('Shift');
+  await thirdRow.locator('td').nth(1).click();
+  await page.keyboard.up('Shift');
+  await expect(firstRow.locator('input')).toBeChecked();
+  await expect(secondRow.locator('input')).toBeChecked();
+  await expect(thirdRow.locator('input')).toBeChecked();
+
+  await firstRow.dblclick();
+  await expect(page.getByRole('heading', { name: firstName })).toBeVisible({ timeout: 15_000 });
+
+  // Leave the account in its default click-to-open mode for the next test.
+  await page.goto('/profile');
+  await page.locator('input[name="driveClickSelect"]').uncheck();
+  await expect(page.getByText('Files preference saved.')).toBeVisible();
+});
+
 test('the drive panel lists favourites and folders shared with the user', async ({ page, browser }) => {
   const folderName = `Drive ${RUN}`;
   const fileTerm = `note${RUN}`;

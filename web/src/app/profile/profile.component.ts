@@ -42,6 +42,31 @@ import { ApplicationToken, OutOfOffice, Profile, ProfileApi, TwoFactorStart } fr
           </section>
 
           <section class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <h2 class="text-lg font-semibold text-slate-900" i18n="@@profile.filesTitle">Files</h2>
+            <p class="mt-1 text-sm text-slate-500" i18n="@@profile.filesDescription">
+              Choose how the document drive behaves when you click a folder or file.
+            </p>
+            <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <input
+                type="checkbox"
+                name="driveClickSelect"
+                [(ngModel)]="driveClickSelect"
+                (change)="saveDrivePreferences()"
+                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              />
+              <span>
+                <span class="block text-sm font-medium text-slate-800" i18n="@@profile.filesClickSelect">
+                  Select files with a single click
+                </span>
+                <span class="mt-1 block text-xs text-slate-500" i18n="@@profile.filesClickSelectHint">
+                  When enabled, a click selects a folder or file and a double click opens it. Ctrl-click adds to the
+                  selection and Shift-click selects a range. When disabled, a click opens the item.
+                </span>
+              </span>
+            </label>
+          </section>
+
+          <section class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
             <h2 class="text-lg font-semibold text-slate-900" i18n="@@profile.passwordTitle">Password</h2>
             @if (p.source === 'ldap') {
               <p class="mt-2 text-sm text-slate-500" i18n="@@profile.ldapPassword">
@@ -456,6 +481,7 @@ export class ProfileComponent implements OnInit {
   protected newPassword = '';
   protected confirmPassword = '';
   protected recoveryEmail = '';
+  protected driveClickSelect = false;
   protected recoveryPassword = '';
   protected applicationDescription = '';
   protected oooEnabled = false;
@@ -479,6 +505,7 @@ export class ProfileComponent implements OnInit {
       const passwords = await this.api.applicationTokens();
       this.applicationTokens.set(passwords.tokens);
       this.recoveryEmail = profile.recovery_email ?? '';
+      this.driveClickSelect = profile.drive_click_select === true;
       const ooo = profile.out_of_office;
       this.oooEnabled = ooo?.enabled ?? false;
       this.oooStart = this.localInput(ooo?.start);
@@ -555,6 +582,19 @@ export class ProfileComponent implements OnInit {
     if (!token) return;
     void navigator.clipboard.writeText(token);
     this.ok.set($localize`:@@profile.applicationPasswordCopied:Application password copied.`);
+  }
+
+  protected async saveDrivePreferences(): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await this.api.setDrivePreferences(this.driveClickSelect);
+      this.ok.set($localize`:@@profile.filesSaved:Files preference saved.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async saveRecovery(): Promise<void> {

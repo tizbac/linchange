@@ -33,6 +33,9 @@ type User struct {
 	// Theme is the user's explicit presentation choice, empty when they have
 	// not chosen and the organization or deployment default applies.
 	Theme string `db:"theme"`
+	// DriveClickSelect makes a single click select a drive item; a double click
+	// opens it. When false, a single click opens the item.
+	DriveClickSelect bool `db:"drive_click_select"`
 	// RecoveryEmail is an address the account can be reached at when the
 	// mailbox itself is unavailable. Empty when none is set.
 	RecoveryEmail      string `db:"recovery_email"`
@@ -169,7 +172,7 @@ const userSelect = `
 	SELECT u.address, u.source, u.display_name, u.enabled, u.mailbox_enabled,
 	       u.is_domain_admin, COALESCE(u.quota_bytes, d.default_quota_bytes) AS quota_bytes,
 	       u.daily_send_limit, u.timezone, u.language, COALESCE(u.theme, '') AS theme,
-	       COALESCE(u.recovery_email, '') AS recovery_email,
+	       u.drive_click_select, COALESCE(u.recovery_email, '') AS recovery_email,
 	       u.must_change_password, u.address_local, u.last_login_at,
 	       u.created_at, u.updated_at
 	FROM users u
@@ -198,6 +201,20 @@ func (u *Users) SetTheme(ctx context.Context, q Querier, address, theme string) 
 		WHERE address = $1 AND deleted_at IS NULL`, address, strings.TrimSpace(theme))
 	if err != nil {
 		return fmt.Errorf("store: setting user theme: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// SetDriveClickSelect records whether a single click selects a drive item.
+func (u *Users) SetDriveClickSelect(ctx context.Context, q Querier, address string, selected bool) error {
+	res, err := q.ExecContext(ctx, `
+		UPDATE users SET drive_click_select = $2, updated_at = now()
+		WHERE address = $1 AND deleted_at IS NULL`, address, selected)
+	if err != nil {
+		return fmt.Errorf("store: setting drive click preference: %w", err)
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound

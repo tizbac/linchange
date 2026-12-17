@@ -34,6 +34,7 @@ func (s *Server) mountProfile(r chi.Router) {
 		r.Put("/password", s.handleProfilePassword)
 		r.Put("/recovery-email", s.handleProfileRecoveryEmail)
 		r.Put("/out-of-office", s.handleProfileOutOfOffice)
+		r.Put("/preferences", s.handleProfilePreferences)
 		r.Get("/application-tokens", s.handleListApplicationTokens)
 		r.Post("/application-tokens", s.handleCreateApplicationToken)
 		r.Delete("/application-tokens/{id}", s.handleRevokeApplicationToken)
@@ -63,6 +64,9 @@ type profileResponse struct {
 	MinPasswordLength int               `json:"min_password_length"`
 	TwoFactor         profileTwoFactor  `json:"two_factor"`
 	OutOfOffice       store.OutOfOffice `json:"out_of_office"`
+	// DriveClickSelect is the account's Files preference: true selects items on
+	// a single click and opens them on a double click.
+	DriveClickSelect bool `json:"drive_click_select"`
 }
 
 func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
@@ -78,6 +82,7 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 	if u, err := store.NewUsers().Get(r.Context(), s.db, address); err == nil {
 		out.DisplayName = u.DisplayName
 		out.RecoveryEmail = u.RecoveryEmail
+		out.DriveClickSelect = u.DriveClickSelect
 	}
 	if rec, err := store.NewTOTP().Get(r.Context(), s.db, address); err == nil {
 		out.TwoFactor.Enabled = rec.Enabled
@@ -87,6 +92,29 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 		out.OutOfOffice = ooo
 	}
 	s.writeJSON(w, http.StatusOK, out)
+}
+
+// handleProfilePreferences stores the signed-in account's drive preferences.
+// They are intentionally a separate PUT so a profile form can save one choice
+// without resending the whole profile.
+func (s *Server) handleProfilePreferences(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		DriveClickSelect *bool `json:"drive_click_select"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		s.writeError(w, http.StatusBadRequest, "malformed preferences")
+		return
+	}
+	if in.DriveClickSelect == nil {
+		s.writeError(w, http.StatusBadRequest, "drive_click_select is required")
+		return
+	}
+	address := Principal(r.Context()).Address
+	if err := store.NewUsers().SetDriveClickSelect(r.Context(), s.db, address, *in.DriveClickSelect); err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) handleProfilePassword(w http.ResponseWriter, r *http.Request) {

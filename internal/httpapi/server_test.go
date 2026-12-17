@@ -552,3 +552,33 @@ func TestActiveSyncCanonicalPathAnswers(t *testing.T) {
 		t.Fatalf("OPTIONS /Microsoft-Server-ActiveSync = %d %v, want 200", code, body)
 	}
 }
+
+func TestProfileDrivePreferences(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	headers := mailUser(t, srv, db, "alice@example.com")
+
+	code, body := do(t, srv, http.MethodGet, "/api/v1/profile", nil, headers)
+	if code != http.StatusOK {
+		t.Fatalf("profile = %d %v", code, body)
+	}
+	if body["drive_click_select"] != false {
+		t.Errorf("initial drive_click_select = %v, want false", body["drive_click_select"])
+	}
+
+	code, body = do(t, srv, http.MethodPut, "/api/v1/profile/preferences",
+		map[string]any{"drive_click_select": true}, headers)
+	if code != http.StatusNoContent {
+		t.Fatalf("saving drive preference = %d %v", code, body)
+	}
+	code, body = do(t, srv, http.MethodGet, "/api/v1/profile", nil, headers)
+	if code != http.StatusOK || body["drive_click_select"] != true {
+		t.Fatalf("profile after save = %d %v", code, body)
+	}
+
+	code, body = do(t, srv, http.MethodPut, "/api/v1/profile/preferences",
+		map[string]any{}, headers)
+	if code != http.StatusBadRequest {
+		t.Fatalf("missing drive_click_select = %d %v", code, body)
+	}
+}

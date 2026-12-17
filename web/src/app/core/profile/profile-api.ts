@@ -26,6 +26,8 @@ export interface Profile {
   min_password_length: number;
   two_factor: ProfileTwoFactor;
   out_of_office: OutOfOffice;
+  // True makes a single click select a Files item; a double click opens it.
+  drive_click_select: boolean;
 }
 
 export interface TwoFactorStart {
@@ -81,6 +83,14 @@ export class ProfileApi {
       this.http.put<void>(`${API}/profile/recovery-email`, {
         email,
         current_password: currentPassword,
+      }),
+    );
+  }
+
+  setDrivePreferences(driveClickSelect: boolean): Promise<void> {
+    return firstValueFrom(
+      this.http.put<void>(`${API}/profile/preferences`, {
+        drive_click_select: driveClickSelect,
       }),
     );
   }
