@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   HostListener,
+  OnDestroy,
   OnInit,
   computed,
   inject,
@@ -379,6 +380,7 @@ function inviteFileName(summary: string): string {
               name="subject"
               class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
               [(ngModel)]="subject"
+              (ngModelChange)="touchDraft()"
             />
           </div>
 
@@ -425,7 +427,7 @@ function inviteFileName(summary: string): string {
             <app-rich-text-editor
               [html]="bodyHtml()"
               [placeholder]="'Write your message'"
-              (htmlChange)="bodyHtml.set($event)"
+              (htmlChange)="bodyHtml.set($event); touchDraft()"
             />
             @if (signatureLoading()) {
               <p class="text-xs text-slate-500 mt-2">Loading signature…</p>
@@ -451,6 +453,7 @@ function inviteFileName(summary: string): string {
               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
               placeholder="Write your message"
               [(ngModel)]="body"
+              (ngModelChange)="touchDraft()"
             ></textarea>
           }
 
@@ -620,10 +623,16 @@ function inviteFileName(summary: string): string {
           </div>
         </div>
       </form>
+
+      @if (draftToast()) {
+        <div class="fixed bottom-4 right-4 z-50 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-lg" role="status">
+          <span i18n="@@mail.draftSaved">Message saved to Drafts.</span>
+        </div>
+      }
     </main>
   `,
 })
-export class MailComposeComponent implements OnInit {
+export class MailComposeComponent implements OnInit, OnDestroy {
   private readonly api = inject(MailApi);
   private readonly files = inject(FilesApi);
   private readonly router = inject(Router);
@@ -692,6 +701,19 @@ export class MailComposeComponent implements OnInit {
   // The server caps one attachment at 25 MiB and the whole request body at
   // 32 MiB, so 24 MiB per file is the largest size that can always fit.
   private static readonly maxFileBytes = 24 << 20;
+  // Client-side draft tracking. A revision counter advances on every edit, so
+  // the autosave compares revisions instead of serialising a possibly large
+  // attachment body every thirty seconds.
+  private draftRevision = 0;
+  private savedRevision = 0;
+  private draftID = 0;
+  // finished prevents a save after Send, Save draft or Discard, and after the
+  // user explicitly leaves the composer with no further work to store.
+  private finished = false;
+  private savingDraft = false;
+  private autosaveTimer: ReturnType<typeof setInterval> | null = null;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  readonly draftToast = signal(false);
 
   protected readonly formatBytes = formatBytes;
   protected readonly addressLabel = addressLabel;
@@ -723,6 +745,91 @@ export class MailComposeComponent implements OnInit {
     void this.loadSharedMailboxes();
     void this.loadSignature();
     void this.loadMailSettings();
+    this.autosaveTimer = setInterval(() => {
+      void this.saveDraftNow(true);
+    }, 30_000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.autosaveTimer) {
+      clearInterval(this.autosaveTimer);
+      this.autosaveTimer = null;
+    }
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    // Navigating out of the composer is leaving the message: save what changed
+    // without waiting for the next thirty-second tick. The request lives on
+    // after this component is destroyed because the SPA keeps running.
+    if (!this.finished) void this.saveDraftNow(false);
+  }
+
+  @HostListener('document:visibilitychange')
+  protected onVisibilityChange(): void {
+    if (document.visibilityState === 'hidden' && !this.finished) {
+      // Switching tabs is the case this feature exists for: a background tab
+      // must not lose the message because the timer stops or the user leaves.
+      void this.saveDraftNow(true);
+    }
+  }
+
+  // touchDraft marks a user edit. Pre-filled reply text is not an edit: the
+  // first autosave waits until the user changes something.
+  private touchDraft(): void {
+    this.draftRevision++;
+  }
+
+  private draftHasContent(): boolean {
+    return (
+      this.to().length > 0 ||
+      this.cc().length > 0 ||
+      this.bcc().length > 0 ||
+      this.subject.trim() !== '' ||
+      this.body.trim() !== '' ||
+      htmlHasContent(this.bodyHtml()) ||
+      this.attachments().length > 0 ||
+      this.stagedLinks.length > 0
+    );
+  }
+
+  private showDraftToast(): void {
+    this.draftToast.set(true);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.draftToast.set(false), 6_000);
+  }
+
+  // saveDraftNow stores the message through the same draft endpoint the manual
+  // button uses. The returned id replaces the previous draft, so repeated saves
+  // leave one message in Drafts rather than one per autosave.
+  private async saveDraftNow(showToast: boolean): Promise<boolean> {
+    if (this.finished || this.savingDraft) return false;
+    if (this.draftRevision <= this.savedRevision) return false;
+    if (!this.commitAllRecipients()) return false;
+    if (this.senderNotice()) return false;
+    const revision = this.draftRevision;
+    if (!this.draftHasContent()) {
+      this.savedRevision = revision;
+      return false;
+    }
+    if (!(await this.stageLargeAttachments())) return false;
+    const req = this.buildRequest(false);
+    if (!req) return false;
+    this.savingDraft = true;
+    try {
+      const saved = await this.api.saveDraft(req, this.mailboxForSend(req));
+      this.draftID = saved.message_id;
+      // An edit made while the request was in flight is a new revision and
+      // remains dirty for the next autosave.
+      this.savedRevision = revision;
+      if (showToast) this.showDraftToast();
+      return true;
+    } catch (err) {
+      if (showToast) this.error.set(errorMessage(err));
+      return false;
+    } finally {
+      this.savingDraft = false;
+    }
   }
 
   // --- file picker -----------------------------------------------------------
@@ -782,6 +889,7 @@ export class MailComposeComponent implements OnInit {
         { name: file.name, size: blob.size, mime: file.mime || blob.type, content },
       ]);
       this.stagedLinks = [];
+      this.touchDraft();
       this.closeFilePicker();
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -845,6 +953,7 @@ export class MailComposeComponent implements OnInit {
     this.from = this.auth.user() ?? '';
     this.senderNotice.set('');
     this.error.set('');
+    this.touchDraft();
   }
 
   // onFromChange keeps the notice in step with the selector: choosing a sender
@@ -852,6 +961,7 @@ export class MailComposeComponent implements OnInit {
   protected onFromChange(value: string): void {
     this.from = value;
     this.senderNotice.set('');
+    this.touchDraft();
   }
 
   @HostListener('window:focus')
@@ -902,6 +1012,7 @@ export class MailComposeComponent implements OnInit {
       this.bodyHtml.set(this.bodyHtml() || this.htmlFromPlainText());
     }
     this.format.set(format);
+    this.touchDraft();
   }
 
   // plainTextAlternative is the text version of the rich-text body, which is what
@@ -1010,6 +1121,7 @@ export class MailComposeComponent implements OnInit {
   protected onRecipientInput(field: 'to' | 'cc' | 'bcc', event: Event): void {
     this.recipientField.set(field);
     this.recipientQuery.set((event.target as HTMLInputElement).value);
+    this.touchDraft();
     void this.ensureContacts();
   }
 
@@ -1076,6 +1188,7 @@ export class MailComposeComponent implements OnInit {
     else this.bcc.set(next);
     this.setInput(field, '');
     this.recipientQuery.set('');
+    this.touchDraft();
   }
 
   protected removeRecipient(field: 'to' | 'cc' | 'bcc', address: string): void {
@@ -1084,6 +1197,7 @@ export class MailComposeComponent implements OnInit {
     if (field === 'to') this.to.set(next);
     else if (field === 'cc') this.cc.set(next);
     else this.bcc.set(next);
+    this.touchDraft();
   }
 
   private commitAllRecipients(): boolean {
@@ -1161,6 +1275,7 @@ export class MailComposeComponent implements OnInit {
           },
         ]);
         this.stagedLinks = [];
+        this.touchDraft();
         resolve();
       };
       fr.onerror = () => reject(fr.error ?? new Error('could not read the file'));
@@ -1171,6 +1286,7 @@ export class MailComposeComponent implements OnInit {
   protected removeAttachment(a: AttachmentItem): void {
     this.attachments.update((cur) => cur.filter((x) => x !== a));
     this.stagedLinks = [];
+    this.touchDraft();
   }
 
   // --- invitations -------------------------------------------------------------
@@ -1236,6 +1352,7 @@ export class MailComposeComponent implements OnInit {
         { name, size: blob.size, mime: 'text/calendar; charset=utf-8; method=REQUEST', content },
       ]);
       this.stagedLinks = [];
+      this.touchDraft();
       // An invitation with nobody addressed to it goes nowhere, so the
       // attendees are filled in while the fields are still untouched. Once the
       // user has typed anything the list is theirs to edit, not ours.
@@ -1328,6 +1445,7 @@ export class MailComposeComponent implements OnInit {
       html_body: html || undefined,
       in_reply_to: this.inReplyTo || undefined,
       references: this.references.length ? this.references : undefined,
+      draft_id: requireRecipient ? undefined : (this.draftID || undefined),
       attachments: attachments.length ? attachments : undefined,
     };
   }
@@ -1359,6 +1477,12 @@ export class MailComposeComponent implements OnInit {
     this.error.set('');
     try {
       await this.api.send(req, this.mailboxForSend(req));
+      this.finished = true;
+      if (this.draftID) {
+        // A draft saved earlier and now sent should not stay in Drafts as a
+        // second copy of the same message.
+        void this.api.delete([this.draftID], this.mailboxForSend(req)).catch(() => undefined);
+      }
       await this.router.navigate(['/mail']);
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -1395,7 +1519,10 @@ export class MailComposeComponent implements OnInit {
     this.saving.set(true);
     this.error.set('');
     try {
-      await this.api.saveDraft(req, this.mailboxForSend(req));
+      const saved = await this.api.saveDraft(req, this.mailboxForSend(req));
+      this.draftID = saved.message_id;
+      this.savedRevision = this.draftRevision;
+      this.finished = true;
       await this.router.navigate(['/mail']);
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -1405,6 +1532,7 @@ export class MailComposeComponent implements OnInit {
   }
 
   protected cancel(): void {
+    this.finished = true;
     void this.router.navigate(['/mail']);
   }
 

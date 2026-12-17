@@ -78,6 +78,40 @@ test.describe('webmail', () => {
     await expect(page.getByText('note.txt')).toBeVisible();
   });
 
+  test('autosaves an edited message to Drafts every thirty seconds', async ({ page }) => {
+    const subject = `Draft timed ${RUN}`;
+    await signIn(page);
+    await page.goto('/mail/compose');
+    await page.locator('#mc-subject').fill(subject);
+    await fillPlainTextBody(page, `Autosaved body (${RUN}).`);
+    await expect(page.getByText('Message saved to Drafts.')).toBeVisible({ timeout: 40_000 });
+    await page.goto('/mail');
+    await folderButton(page, 'Drafts').click();
+    await expect(page.getByText(subject).first()).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('saves an edited message when the tab hides and when the composer is left', async ({ page }) => {
+    const hiddenSubject = `Draft hidden ${RUN}`;
+    const leaveSubject = `Draft leave ${RUN}`;
+    await signIn(page);
+    await page.goto('/mail/compose');
+    await page.locator('#mc-subject').fill(hiddenSubject);
+    await fillPlainTextBody(page, `Hidden body (${RUN}).`);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(page.getByText('Message saved to Drafts.')).toBeVisible();
+
+    // Leaving the composer stores the latest edit without waiting for a tick.
+    await page.locator('#mc-subject').fill(leaveSubject);
+    await page.getByRole('link', { name: 'Mail' }).click();
+    await page.waitForURL(/\/mail$/);
+    await page.waitForTimeout(1_500);
+    await folderButton(page, 'Drafts').click();
+    await expect(page.getByText(leaveSubject).first()).toBeVisible({ timeout: 10_000 });
+  });
+
   test('replies to a sent message', async ({ page }) => {
     const subject = `E2E ${RUN} reply target`;
     const body = `Original message (${RUN}).`;

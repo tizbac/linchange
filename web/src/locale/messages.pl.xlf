@@ -3601,6 +3601,10 @@ carol@outside.example</source>
         <source>No replaced versions yet. Saving a new copy of this file keeps the previous one here.</source>
         <target>Brak zastąpionych wersji. Zapisanie nowej kopii tego pliku zachowa poprzednią tutaj.</target>
       </trans-unit>
+      <trans-unit id="mail.draftSaved" datatype="html">
+        <source>Message saved to Drafts.</source>
+        <target>Wiadomość zapisana w wersjach roboczych.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

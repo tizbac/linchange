@@ -2854,6 +2854,10 @@ carol@esterno.example</target></trans-unit>
         <source>No replaced versions yet. Saving a new copy of this file keeps the previous one here.</source>
         <target>Nessuna versione sostituita finora. Salvare una nuova copia di questo file conserva qui la precedente.</target>
       </trans-unit>
+      <trans-unit id="mail.draftSaved" datatype="html">
+        <source>Message saved to Drafts.</source>
+        <target>Messaggio salvato in Bozze.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
