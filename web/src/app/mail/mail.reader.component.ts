@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  OnDestroy,
   effect,
   inject,
   input,
@@ -12,7 +13,9 @@ import { Router } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { MailApi } from '../core/mail/mail-api';
 import { ComposeTarget } from '../core/mail/compose-target';
-import { Address, Folder, MessageDetail } from '../core/mail/mail.models';
+import { Address, Attachment, Folder, MessageDetail } from '../core/mail/mail.models';
+import { DriveFile, FilesApi } from '../core/files/files-api';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { errorMessage } from '../core/http-error';
 import {
   FLAG_FLAGGED,
@@ -35,6 +38,21 @@ export type MailSelection =
 // The reading pane: one message with its body, attachments and actions, or a
 // whole conversation. It loads what it is told to show and degrades to the
 // plain text body when there is no HTML to render.
+interface AttachmentMenu {
+  x: number;
+  y: number;
+  attachment: Attachment;
+}
+
+interface MailCraftEditor {
+  file: DriveFile;
+  app: string;
+  src: string;
+  srcTrusted: SafeResourceUrl;
+  ready: boolean;
+  dirty: boolean;
+}
+
 @Component({
   selector: 'app-mail-reader',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -189,7 +207,8 @@ export type MailSelection =
                     <button
                       class="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left transition hover:bg-slate-100"
                       (click)="downloadAttachment(a)"
-                      [title]="'Download ' + a.filename"
+                      (contextmenu)="openAttachmentMenu($event, a)"
+                      [title]="'Download ' + a.filename + ' (right-click for Open with)'"
                     >
                       <app-mail-icon name="clip" class="text-slate-400" />
                       <span>
@@ -219,6 +238,33 @@ export type MailSelection =
             </details>
           }
         }
+      }
+
+      @if (attachmentMenu(); as m) {
+        <div class="fixed inset-0 z-40" (click)="closeAttachmentMenu()" (contextmenu)="closeAttachmentMenu()">
+          <div class="fixed z-50 min-w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
+            [style.left.px]="m.x" [style.top.px]="m.y" (click)="$event.stopPropagation()">
+            <button type="button" (click)="closeAttachmentMenu(); downloadAttachment(m.attachment)"
+              class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download</button>
+            @if (craftForAttachment(m.attachment.filename); as craft) {
+              <button type="button" (click)="openAttachmentWithCraft(m.attachment)"
+                class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craft.label }}</button>
+            }
+          </div>
+        </div>
+      }
+
+      @if (craftEditor(); as ed) {
+        <div class="fixed inset-0 z-50 flex flex-col bg-white">
+          <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-2">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-slate-900">{{ ed.file.name }}</p>
+              <p class="text-xs text-slate-500">{{ ed.dirty ? 'unsaved changes' : 'saved' }}{{ craftMessage() ? ' · ' + craftMessage() : '' }}</p>
+            </div>
+            <button type="button" (click)="closeCraft()" class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-900">Close</button>
+          </header>
+          <iframe data-mail-craft [src]="ed.srcTrusted" title="{{ ed.file.name }}" class="min-h-0 w-full flex-1 border-0"></iframe>
+        </div>
       }
     </section>
   `,
@@ -268,8 +314,10 @@ export type MailSelection =
   `,
   ],
 })
-export class MailReaderComponent {
+export class MailReaderComponent implements OnDestroy {
   private readonly api = inject(MailApi);
+  private readonly files = inject(FilesApi);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly router = inject(Router);
   private readonly composeTarget = inject(ComposeTarget);
   private readonly auth = inject(AuthService);
@@ -290,6 +338,9 @@ export class MailReaderComponent {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly moveTarget = signal('');
+  protected readonly attachmentMenu = signal<AttachmentMenu | null>(null);
+  protected readonly craftEditor = signal<MailCraftEditor | null>(null);
+  protected readonly craftMessage = signal('');
 
   protected readonly addressLabel = addressLabel;
   protected readonly formatDate = formatDate;
@@ -298,6 +349,7 @@ export class MailReaderComponent {
   private loadSeq = 0;
 
   constructor() {
+    window.addEventListener('message', this.onCraftMessage);
     effect(() => {
       const sel = this.selection();
       this.error.set('');
@@ -312,6 +364,124 @@ export class MailReaderComponent {
       }
       void this.load(sel);
     });
+  }
+
+  ngOnDestroy(): void {
+    window.removeEventListener('message', this.onCraftMessage);
+  }
+
+  protected craftForAttachment(filename: string): { app: string; label: string } | null {
+    return craftForAttachment(filename);
+  }
+
+  protected openAttachmentMenu(event: MouseEvent, attachment: Attachment): void {
+    event.preventDefault();
+    this.attachmentMenu.set({ x: event.clientX, y: event.clientY, attachment });
+  }
+
+  protected closeAttachmentMenu(): void {
+    this.attachmentMenu.set(null);
+  }
+
+  protected async openAttachmentWithCraft(attachment: Attachment): Promise<void> {
+    const craft = craftForAttachment(attachment.filename);
+    const detail = this.detail();
+    if (!craft || !detail) return;
+    this.closeAttachmentMenu();
+    this.busy.set(true);
+    this.error.set('');
+    this.craftMessage.set('');
+    try {
+      const copied = await this.api.attachmentToDrive(detail.id, attachment.index, this.mailboxOwner());
+      const file = copied.file;
+      if (!file.craft_url || file.craft_available === false) {
+        this.error.set(`${craft.label} is not installed. Install the optional linchange-craft package first.`);
+        return;
+      }
+      const backend = document.createElement('canvas').getContext('webgl2') ? 'webgl2' : 'webgpu';
+      let src: string;
+      if (file.craft_app === 'solidcraft') {
+        const link = await this.files.craftLink(file.id);
+        const params = new URLSearchParams({ webgl: '1', open: link.url });
+        src = `${file.craft_url}${file.craft_url.includes('?') ? '&' : '?'}${params.toString()}`;
+      } else {
+        const params = new URLSearchParams({ host: 'parent', author: this.auth.user() ?? '' });
+        if (backend === 'webgl2') params.set('webgl', '1');
+        src = `${file.craft_url}${file.craft_url.includes('?') ? '&' : '?'}${params.toString()}`;
+      }
+      this.craftEditor.set({
+        file,
+        app: file.craft_app ?? craft.app,
+        src,
+        srcTrusted: this.sanitizer.bypassSecurityTrustResourceUrl(src),
+        ready: false,
+        dirty: false,
+      });
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected closeCraft(): void {
+    this.craftEditor.set(null);
+  }
+
+  private readonly onCraftMessage = (event: MessageEvent): void => {
+    const editor = this.craftEditor();
+    const frame = document.querySelector<HTMLIFrameElement>('iframe[data-mail-craft]');
+    if (!editor || !frame || event.source !== frame.contentWindow) return;
+    const type = String(event.data?.type ?? '');
+    const prefix = `${editor.app}:`;
+    if (!type.startsWith(prefix)) return;
+    const action = type.slice(prefix.length);
+    if (action === 'ready') {
+      void this.sendAttachmentToCraft(editor, frame);
+      return;
+    }
+    if (action === 'dirty') {
+      this.craftEditor.set({ ...editor, dirty: Boolean(event.data?.dirty) });
+      return;
+    }
+    if (action === 'save') {
+      void this.saveCraftBytes(editor, event.data);
+      return;
+    }
+    if (action === 'failed') {
+      this.error.set(String(event.data?.error ?? `${editor.app} could not start.`));
+    }
+  };
+
+  private async sendAttachmentToCraft(editor: MailCraftEditor, frame: HTMLIFrameElement): Promise<void> {
+    try {
+      const blob = await this.files.download(editor.file.id);
+      const bytes = await blob.arrayBuffer();
+      frame.contentWindow?.postMessage(
+        { type: `${editor.app}:open`, name: editor.file.name, bytes },
+        window.location.origin,
+        [bytes],
+      );
+      this.craftEditor.set({ ...editor, ready: true });
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    }
+  }
+
+  private async saveCraftBytes(editor: MailCraftEditor, data: Record<string, unknown>): Promise<void> {
+    const bytes = data?.['bytes'] as ArrayBuffer | undefined;
+    if (!bytes) return;
+    this.busy.set(true);
+    try {
+      const blob = new Blob([bytes], { type: editor.file.mime || 'application/octet-stream' });
+      await this.files.replace(editor.file.id, blob);
+      this.craftEditor.set({ ...editor, dirty: false });
+      this.craftMessage.set('Saved to the copy in Files.');
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected hasSeen(): boolean {
@@ -629,4 +799,62 @@ export class MailReaderComponent {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     return Promise.resolve();
   }
+}
+
+// craftForAttachment returns the craft app a mail attachment belongs in,
+// matching the extension table the Files page and the server use.
+function craftForAttachment(filename: string): { app: string; label: string } | null {
+  const name = filename.toLowerCase();
+  const dot = name.lastIndexOf('.');
+  const ext = dot >= 0 ? name.slice(dot + 1) : '';
+  const table: Record<string, { app: string; label: string }> = {
+    docx: { app: 'wordcraft', label: 'WordCraft' }, doc: { app: 'wordcraft', label: 'WordCraft' },
+    odt: { app: 'wordcraft', label: 'WordCraft' }, rtf: { app: 'wordcraft', label: 'WordCraft' },
+    md: { app: 'wordcraft', label: 'WordCraft' }, markdown: { app: 'wordcraft', label: 'WordCraft' },
+    txt: { app: 'wordcraft', label: 'WordCraft' },
+    xlsx: { app: 'gridcraft', label: 'GridCraft' }, xls: { app: 'gridcraft', label: 'GridCraft' },
+    ods: { app: 'gridcraft', label: 'GridCraft' }, csv: { app: 'gridcraft', label: 'GridCraft' },
+    tsv: { app: 'gridcraft', label: 'GridCraft' },
+    dxf: { app: 'cadcraft', label: 'CADCraft' }, dwg: { app: 'cadcraft', label: 'CADCraft' },
+    pptx: { app: 'deckcraft', label: 'DeckCraft' }, ppt: { app: 'deckcraft', label: 'DeckCraft' },
+    potx: { app: 'deckcraft', label: 'DeckCraft' }, ppsx: { app: 'deckcraft', label: 'DeckCraft' },
+    pot: { app: 'deckcraft', label: 'DeckCraft' }, pps: { app: 'deckcraft', label: 'DeckCraft' },
+    deckcraft: { app: 'deckcraft', label: 'DeckCraft' },
+    pdf: { app: 'pdfcraft', label: 'PdfCraft' },
+    psd: { app: 'photocraft', label: 'PhotoCraft' }, psb: { app: 'photocraft', label: 'PhotoCraft' },
+    png: { app: 'photocraft', label: 'PhotoCraft' }, jpg: { app: 'photocraft', label: 'PhotoCraft' },
+    jpeg: { app: 'photocraft', label: 'PhotoCraft' }, webp: { app: 'photocraft', label: 'PhotoCraft' },
+    bmp: { app: 'photocraft', label: 'PhotoCraft' }, gif: { app: 'photocraft', label: 'PhotoCraft' },
+    tif: { app: 'photocraft', label: 'PhotoCraft' }, tiff: { app: 'photocraft', label: 'PhotoCraft' },
+    vectorcraft: { app: 'vectorcraft', label: 'VectorCraft' }, svg: { app: 'vectorcraft', label: 'VectorCraft' },
+    svgz: { app: 'vectorcraft', label: 'VectorCraft' }, ai: { app: 'vectorcraft', label: 'VectorCraft' },
+    eps: { app: 'vectorcraft', label: 'VectorCraft' },
+    fcproj: { app: 'filmcraft', label: 'FilmCraft' }, mp4: { app: 'filmcraft', label: 'FilmCraft' },
+    mov: { app: 'filmcraft', label: 'FilmCraft' }, mkv: { app: 'filmcraft', label: 'FilmCraft' },
+    avi: { app: 'filmcraft', label: 'FilmCraft' }, webm: { app: 'filmcraft', label: 'FilmCraft' },
+    m4v: { app: 'filmcraft', label: 'FilmCraft' }, mts: { app: 'filmcraft', label: 'FilmCraft' },
+    m2ts: { app: 'filmcraft', label: 'FilmCraft' },
+    lightcraft: { app: 'lightcraft', label: 'LightCraft' }, cr2: { app: 'lightcraft', label: 'LightCraft' },
+    cr3: { app: 'lightcraft', label: 'LightCraft' }, nef: { app: 'lightcraft', label: 'LightCraft' },
+    arw: { app: 'lightcraft', label: 'LightCraft' }, dng: { app: 'lightcraft', label: 'LightCraft' },
+    orf: { app: 'lightcraft', label: 'LightCraft' }, rw2: { app: 'lightcraft', label: 'LightCraft' },
+    raf: { app: 'lightcraft', label: 'LightCraft' }, raw: { app: 'lightcraft', label: 'LightCraft' },
+    ecproj: { app: 'effectcraft', label: 'EffectCraft' },
+    designcraft: { app: 'designcraft', label: 'DesignCraft' }, idml: { app: 'designcraft', label: 'DesignCraft' },
+    figcraft: { app: 'figcraft', label: 'FigCraft' }, fig: { app: 'figcraft', label: 'FigCraft' },
+    texturecraft: { app: 'texturecraft', label: 'TextureCraft' }, obj: { app: 'texturecraft', label: 'TextureCraft' },
+    fbx: { app: 'texturecraft', label: 'TextureCraft' }, glb: { app: 'texturecraft', label: 'TextureCraft' },
+    gltf: { app: 'texturecraft', label: 'TextureCraft' },
+    sbs: { app: 'materialcraft', label: 'MaterialCraft' }, mtl: { app: 'materialcraft', label: 'MaterialCraft' },
+    soundcraft: { app: 'soundcraft', label: 'SoundCraft' }, wav: { app: 'soundcraft', label: 'SoundCraft' },
+    mp3: { app: 'soundcraft', label: 'SoundCraft' }, flac: { app: 'soundcraft', label: 'SoundCraft' },
+    ogg: { app: 'soundcraft', label: 'SoundCraft' }, m4a: { app: 'soundcraft', label: 'SoundCraft' },
+    aiff: { app: 'soundcraft', label: 'SoundCraft' }, aif: { app: 'soundcraft', label: 'SoundCraft' },
+    mid: { app: 'soundcraft', label: 'SoundCraft' }, midi: { app: 'soundcraft', label: 'SoundCraft' },
+    craftanything: { app: 'craft-anything', label: 'Craft Anything' },
+    sc: { app: 'solidcraft', label: 'SolidCraft' }, scad: { app: 'solidcraft', label: 'SolidCraft' },
+    stl: { app: 'solidcraft', label: 'SolidCraft' }, step: { app: 'solidcraft', label: 'SolidCraft' },
+    solidcraft: { app: 'solidcraft', label: 'SolidCraft' },
+  };
+  return table[ext] ?? null;
 }

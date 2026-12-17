@@ -52,6 +52,7 @@ func (s *Server) mountMail(r chi.Router) {
 		r.Get("/messages/{id}", s.handleGetMessage)
 		r.Get("/messages/{id}/raw", s.handleRawMessage)
 		r.Get("/messages/{id}/attachments/{index}", s.handleAttachment)
+		r.Post("/messages/{id}/attachments/{index}/drive", s.handleAttachmentToDrive)
 		r.Get("/messages/{id}/inline/{contentID}", s.handleInlineImage)
 		r.Post("/messages/{id}/read", s.handleMarkRead)
 		r.Post("/messages/{id}/flags", s.handleSetFlag)
@@ -63,6 +64,7 @@ func (s *Server) mountMail(r chi.Router) {
 
 		r.Get("/threads/{key}", s.handleGetThread)
 
+		r.Get("/settings", s.handleMailSettings)
 		r.Post("/compose/send", s.handleSend)
 		r.Post("/compose/draft", s.handleSaveDraft)
 
@@ -1156,4 +1158,47 @@ func (s *Server) handleAccessibleShared(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{"shared": out})
+}
+
+// handleMailSettings reports the compose limits the web client needs to decide
+// whether an attachment can travel with the message or must become a link.
+func (s *Server) handleMailSettings(w http.ResponseWriter, r *http.Request) {
+	s.writeJSON(w, http.StatusOK, map[string]int64{
+		"attachment_link_threshold_bytes": s.mailAttachmentLinkBytes,
+	})
+}
+
+// handleAttachmentToDrive copies one mail attachment into the drive's Mail
+// attachments folder and opens a public link for it. The Files page can then
+// open the copy with the craft app that edits its type.
+func (s *Server) handleAttachmentToDrive(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "malformed message id")
+		return
+	}
+	index, err := strconv.Atoi(chi.URLParam(r, "index"))
+	if err != nil || index < 0 {
+		s.writeError(w, http.StatusBadRequest, "malformed attachment index")
+		return
+	}
+	owner, ok := s.readOwner(w, r)
+	if !ok {
+		return
+	}
+	att, content, err := s.mail.AttachmentContent(r.Context(), owner, id, index)
+	if err != nil {
+		s.writeMailError(w, r, err)
+		return
+	}
+	file, link, err := s.drive.UploadMailAttachment(r.Context(), owner, att.Filename, att.MIMEType, content)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusCreated, map[string]any{
+		"file":  s.viewDriveFile(r, file),
+		"url":   "/api/v1/public/file/" + link.Token,
+		"token": link.Token,
+	})
 }

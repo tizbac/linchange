@@ -11,6 +11,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { MailApi } from '../core/mail/mail-api';
+import { DriveFile, DriveView, FilesApi } from '../core/files/files-api';
 import { ComposeTarget } from '../core/mail/compose-target';
 import { Address, ComposeRequest, SharedMailbox } from '../core/mail/mail.models';
 import { errorMessage } from '../core/http-error';
@@ -69,6 +70,20 @@ function blobToDataUrl(blob: Blob): Promise<string> {
     fr.onerror = () => reject(fr.error ?? new Error('could not read the invitation'));
     fr.readAsDataURL(blob);
   });
+}
+
+// dataUrlToBlob decodes the data URL an attachment is held as. The composer
+// keeps files as data URLs because the server accepts them; when the total
+// crosses the link threshold the same bytes are uploaded to the drive.
+function dataUrlToBlob(content: string): Blob {
+  const comma = content.indexOf(',');
+  const header = comma >= 0 ? content.slice(5, comma) : '';
+  const mime = header.split(';')[0] || 'application/octet-stream';
+  const body = comma >= 0 ? content.slice(comma + 1) : content;
+  const binary = atob(body);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
 }
 
 // inviteFileName keeps a title that may contain punctuation or non-Latin
@@ -445,6 +460,13 @@ function inviteFileName(summary: string): string {
                 Attach file(s)
                 <input type="file" class="hidden" multiple (change)="addFiles($event)" />
               </label>
+              <button
+                type="button"
+                class="text-sm font-medium text-blue-600 hover:underline"
+                (click)="openFilePicker()"
+              >
+                Choose from Files
+              </button>
               <!-- An invitation is a file whose content the composer cannot
                    write itself: the server builds it from the stored event so
                    that the organizer, the sequence and the UID match what every
@@ -511,6 +533,56 @@ function inviteFileName(summary: string): string {
                   </span>
                 }
               </div>
+              @if (attachmentBytes() > attachmentLimit()) {
+                <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  The attachments total {{ formatBytes(attachmentBytes()) }}, over the {{ formatBytes(attachmentLimit()) }} limit.
+                  They will be stored in Files and the message will carry public links instead of the files.
+                </p>
+              }
+            }
+
+            @if (pickerOpen()) {
+              <div class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" (click)="closeFilePicker()">
+                <div class="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <h2 class="text-base font-semibold text-slate-900">Choose a file from Files</h2>
+                      <p class="mt-0.5 text-xs text-slate-500">The file is attached from your drive; it is not moved.</p>
+                    </div>
+                    <button type="button" (click)="closeFilePicker()" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+                  </div>
+                  <div class="mt-3 flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2 text-sm text-slate-600">
+                    <button type="button" (click)="pickerUp()" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50">⬆️ Up</button>
+                    @if (pickerView()?.folder; as folder) { <span class="font-medium text-slate-900">{{ folder.name }}</span> }
+                  </div>
+                  @if (pickerLoading()) {
+                    <p class="py-6 text-center text-sm text-slate-500">Loading files…</p>
+                  } @else if (pickerView(); as pv) {
+                    @if ((pv.folders ?? []).length === 0 && (pv.files ?? []).length === 0) {
+                      <p class="py-6 text-center text-sm text-slate-400">This folder is empty.</p>
+                    } @else {
+                      <ul class="divide-y divide-slate-100">
+                        @for (folder of (pv.folders ?? []); track folder.id) {
+                          <li>
+                            <button type="button" (click)="pickerOpenFolder(folder.id)" class="flex w-full items-center gap-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">
+                              <span aria-hidden="true">📁</span><span class="truncate">{{ folder.name }}</span>
+                            </button>
+                          </li>
+                        }
+                        @for (file of (pv.files ?? []); track file.id) {
+                          <li>
+                            <button type="button" (click)="chooseDriveFile(file)" class="flex w-full items-center gap-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">
+                              <span aria-hidden="true">{{ fileIconForPicker(file) }}</span>
+                              <span class="min-w-0 flex-1 truncate">{{ file.name }}</span>
+                              <span class="text-xs text-slate-400">{{ formatBytes(file.size) }}</span>
+                            </button>
+                          </li>
+                        }
+                      </ul>
+                    }
+                  }
+                </div>
+              </div>
             }
           </div>
 
@@ -553,6 +625,7 @@ function inviteFileName(summary: string): string {
 })
 export class MailComposeComponent implements OnInit {
   private readonly api = inject(MailApi);
+  private readonly files = inject(FilesApi);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly composeTarget = inject(ComposeTarget);
@@ -594,6 +667,14 @@ export class MailComposeComponent implements OnInit {
   // mailbox the sent copy is filed in, which is not the signed-in user's own.
   mailbox = '';
   readonly attachments = signal<AttachmentItem[]>([]);
+  readonly attachmentBytes = computed(() =>
+    this.attachments().reduce((total, a) => total + a.size, 0),
+  );
+  readonly attachmentLimit = signal(20 << 20);
+  readonly pickerOpen = signal(false);
+  readonly pickerLoading = signal(false);
+  readonly pickerView = signal<DriveView | null>(null);
+  private stagedLinks: Array<{ name: string; url: string }> = [];
   readonly busy = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
@@ -641,6 +722,81 @@ export class MailComposeComponent implements OnInit {
     void this.loadAliases();
     void this.loadSharedMailboxes();
     void this.loadSignature();
+    void this.loadMailSettings();
+  }
+
+  // --- file picker -----------------------------------------------------------
+
+  protected openFilePicker(): void {
+    this.pickerOpen.set(true);
+    this.pickerLoading.set(true);
+    this.error.set('');
+    this.files
+      .home(0, 200)
+      .then((view) => this.pickerView.set(view))
+      .catch((err) => this.error.set(errorMessage(err)))
+      .finally(() => this.pickerLoading.set(false));
+  }
+
+  protected closeFilePicker(): void {
+    this.pickerOpen.set(false);
+    this.pickerView.set(null);
+  }
+
+  protected pickerOpenFolder(id: number): void {
+    this.pickerLoading.set(true);
+    this.files
+      .browsePage(id, 0, 200)
+      .then((view) => this.pickerView.set(view))
+      .catch((err) => this.error.set(errorMessage(err)))
+      .finally(() => this.pickerLoading.set(false));
+  }
+
+  protected pickerUp(): void {
+    const view = this.pickerView();
+    const crumbs = view?.breadcrumb ?? [];
+    if (crumbs.length > 1) {
+      this.pickerOpenFolder(crumbs[crumbs.length - 2].id);
+      return;
+    }
+    this.closeFilePicker();
+  }
+
+  protected fileIconForPicker(file: DriveFile): string {
+    if (file.name.toLowerCase().endsWith('.docx')) return '📝';
+    if (file.name.toLowerCase().endsWith('.xlsx')) return '📊';
+    if (file.name.toLowerCase().endsWith('.pptx')) return '📽️';
+    if (file.mime.startsWith('image/')) return '🖼️';
+    if (file.mime.includes('pdf')) return '📕';
+    return '📄';
+  }
+
+  protected async chooseDriveFile(file: DriveFile): Promise<void> {
+    this.pickerLoading.set(true);
+    this.error.set('');
+    try {
+      const blob = await this.files.download(file.id);
+      const content = await blobToDataUrl(blob);
+      this.attachments.update((cur) => [
+        ...cur.filter((a) => a.name !== file.name),
+        { name: file.name, size: blob.size, mime: file.mime || blob.type, content },
+      ]);
+      this.stagedLinks = [];
+      this.closeFilePicker();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.pickerLoading.set(false);
+    }
+  }
+
+  private async loadMailSettings(): Promise<void> {
+    try {
+      const res = await this.api.settings();
+      if (res.attachment_link_threshold_bytes > 0) this.attachmentLimit.set(res.attachment_link_threshold_bytes);
+    } catch {
+      // The built-in 20 MiB threshold is the fallback.
+    }
   }
 
   private async loadSignature(): Promise<void> {
@@ -1004,6 +1160,7 @@ export class MailComposeComponent implements OnInit {
             content: String(fr.result),
           },
         ]);
+        this.stagedLinks = [];
         resolve();
       };
       fr.onerror = () => reject(fr.error ?? new Error('could not read the file'));
@@ -1013,6 +1170,7 @@ export class MailComposeComponent implements OnInit {
 
   protected removeAttachment(a: AttachmentItem): void {
     this.attachments.update((cur) => cur.filter((x) => x !== a));
+    this.stagedLinks = [];
   }
 
   // --- invitations -------------------------------------------------------------
@@ -1077,6 +1235,7 @@ export class MailComposeComponent implements OnInit {
         ...cur.filter((a) => a.name !== name),
         { name, size: blob.size, mime: 'text/calendar; charset=utf-8; method=REQUEST', content },
       ]);
+      this.stagedLinks = [];
       // An invitation with nobody addressed to it goes nowhere, so the
       // attendees are filled in while the fields are still untouched. Once the
       // user has typed anything the list is theirs to edit, not ours.
@@ -1094,6 +1253,33 @@ export class MailComposeComponent implements OnInit {
   }
 
   // --- submitting ----------------------------------------------------------------
+
+  // stageLargeAttachments turns the whole attachment set into public file
+  // links when their total crosses the configured threshold. The mail itself
+  // then carries a small link section instead of the bytes, so it fits within
+  // the server's message size without asking the user to delete anything.
+  private async stageLargeAttachments(): Promise<boolean> {
+    if (this.attachmentBytes() <= this.attachmentLimit() || this.attachments().length === 0) return true;
+    this.busy.set(true);
+    this.error.set('');
+    const staged: Array<{ name: string; url: string }> = [];
+    try {
+      for (const attachment of this.attachments()) {
+        const blob = dataUrlToBlob(attachment.content);
+        const file = new File([blob], attachment.name, { type: attachment.mime || blob.type });
+        const result = await this.files.uploadMailAttachment(file);
+        staged.push({ name: attachment.name, url: new URL(result.url, window.location.origin).toString() });
+      }
+      this.stagedLinks = staged;
+      this.attachments.set([]);
+      return true;
+    } catch (err) {
+      this.error.set(errorMessage(err));
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
+  }
 
   private buildRequest(requireRecipient: boolean): ComposeRequest | null {
     const to = this.to();
@@ -1116,8 +1302,17 @@ export class MailComposeComponent implements OnInit {
     // A message composed as rich text is sent as both parts, because a recipient
     // who cannot render HTML still has to be able to read it. The text is
     // derived rather than typed, so it is whatever the HTML says.
-    const html = this.format() === 'html' ? this.bodyHtml() : '';
-    const text = this.format() === 'text' ? this.body : this.plainTextAlternative();
+    const linkNames = this.stagedLinks.map((l) => l.name).join(', ');
+    const linkText = this.stagedLinks.length
+      ? `${this.stagedLinks.map((l) => `${l.name}: ${l.url}`).join('\n')}\n\nFiles larger than ${formatBytes(this.attachmentLimit())} are shared as links.`
+      : '';
+    const linkHtml = this.stagedLinks.length
+      ? `<p><strong>Attached files (${escapeHtml(linkNames)}):</strong></p><ul>${this.stagedLinks
+          .map((l) => `<li><a href="${escapeHtml(l.url)}">${escapeHtml(l.name)}</a></li>`)
+          .join('')}</ul><p class="text-xs">Files larger than ${formatBytes(this.attachmentLimit())} are shared as links.</p>`
+      : '';
+    const html = (this.format() === 'html' ? this.bodyHtml() : '') + linkHtml;
+    const text = (this.format() === 'text' ? this.body : this.plainTextAlternative()) + (linkText ? `\n\n${linkText}` : '');
 
     if (requireRecipient && !htmlHasContent(html) && !text.trim() && !attachments.length) {
       this.error.set('The message has no body.');
@@ -1157,6 +1352,7 @@ export class MailComposeComponent implements OnInit {
       );
       return;
     }
+    if (!(await this.stageLargeAttachments())) return;
     const req = this.buildRequest(true);
     if (!req) return;
     this.busy.set(true);
@@ -1193,6 +1389,7 @@ export class MailComposeComponent implements OnInit {
       this.error.set('There is nothing to save yet.');
       return;
     }
+    if (!(await this.stageLargeAttachments())) return;
     const req = this.buildRequest(false);
     if (!req) return;
     this.saving.set(true);

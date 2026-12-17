@@ -16,6 +16,7 @@ import {
   SharedMailbox,
   Thread,
 } from './mail.models';
+import type { DriveFile } from '../files/files-api';
 
 const API = '/api/v1/mail';
 
@@ -100,6 +101,16 @@ export class MailApi {
     return this.blob(`/messages/${id}/attachments/${index}${query({ owner })}`);
   }
 
+  // attachmentToDrive copies one attachment into the drive so a craft app can
+  // open it; the returned file carries the craft app and its URL.
+  attachmentToDrive(
+    id: number,
+    index: number,
+    owner?: string,
+  ): Promise<{ file: DriveFile; url: string; token: string }> {
+    return this.post(`/messages/${id}/attachments/${index}/drive${query({ owner })}`, {});
+  }
+
   inlineImage(id: number, contentID: string, owner?: string): Promise<Blob> {
     return this.blob(`/messages/${id}/inline/${encodeURIComponent(contentID)}${query({ owner })}`);
   }
@@ -130,6 +141,12 @@ export class MailApi {
 
   thread(key: string, owner?: string): Promise<{ messages: MessageDetail[] }> {
     return this.fetch(`/threads/${encodeURIComponent(key)}${query({ owner })}`);
+  }
+
+  // --- settings ---
+
+  settings(): Promise<{ attachment_link_threshold_bytes: number }> {
+    return this.fetch('/settings');
   }
 
   // --- composing ---
