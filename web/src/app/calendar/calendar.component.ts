@@ -233,7 +233,7 @@ import { CalIcon } from '../core/calendar/ui';
 
       <!-- Calendar -->
       <div class="flex-1 overflow-hidden relative min-h-0">
-        <full-calendar #fullCalendar [options]="calendarOptions" class="h-full" />
+        <full-calendar #fullCalendar [options]="calendarOptions" class="h-full" (contextmenu)="onCalendarContext($event)" />
       </div>
 
       <!-- Event Detail Modal -->
@@ -1467,6 +1467,68 @@ export class CalendarComponent implements AfterViewInit, OnDestroy {
     this.selectedEvent.set(arg.event);
   }
 
+  // onCalendarContext opens the new-event form at the slot the user right-clicked.
+  // Right-clicking an existing event leaves it alone (the detail panel is the
+  // left-click's job); anywhere else we map the pointer to a date/time.
+  protected onCalendarContext(ev: MouseEvent): void {
+    ev.preventDefault();
+    const target = ev.target as HTMLElement | null;
+    if (!target || target.closest('.fc-event')) return;
+    const slot = this.slotFromPointer(ev, target);
+    this.startCreateEvent(slot?.start, slot?.end, slot?.allDay ?? false);
+  }
+
+  // slotFromPointer maps a right-click to the calendar slot under the cursor:
+  // month cells carry their date, timegrid lanes their time, and the day column
+  // under the cursor's x coordinate its date. Returns null when no slot can be
+  // determined (e.g. list view), in which case the form opens at "now".
+  private slotFromPointer(
+    ev: MouseEvent,
+    target: HTMLElement,
+  ): { start: Date; end: Date; allDay: boolean } | null {
+    const view = this.calendarApi?.view;
+    if (!view) return null;
+
+    // Time grid views: the lane cell carries the clicked time; the day column
+    // under the cursor carries the date (the first column is the time axis).
+    const lane = target.closest<HTMLElement>('td.fc-timegrid-slot-lane');
+    const laneTime = lane?.dataset['time'];
+    if (laneTime) {
+      const cols = Array.from(
+        document.querySelectorAll<HTMLElement>('.fc-timegrid-col:not(.fc-timegrid-axis)'),
+      );
+      const idx = cols.findIndex((c) => {
+        const r = c.getBoundingClientRect();
+        return ev.clientX >= r.left && ev.clientX <= r.right;
+      });
+      if (idx >= 0) {
+        const start = new Date(view.activeStart);
+        start.setDate(start.getDate() + idx);
+        const [h, m] = laneTime.split(':').map(Number);
+        start.setHours(h || 0, m || 0, 0, 0);
+        return { start, end: new Date(start.getTime() + 3600000), allDay: false };
+      }
+    }
+
+    // Day grid month view: each day cell carries its date.
+    const cell = target.closest<HTMLElement>('.fc-daygrid-day[data-date]');
+    const cellDate = cell?.dataset['date'];
+    if (cellDate) {
+      const day = new Date(`${cellDate}T00:00:00`);
+      if (!isNaN(day.getTime())) {
+        const start = new Date(day);
+        if (day.toDateString() === new Date().toDateString()) {
+          // Today: open at the next full hour rather than a past one.
+          start.setHours(new Date().getHours() + 1, 0, 0, 0);
+        } else {
+          start.setHours(9, 0, 0, 0);
+        }
+        return { start, end: new Date(start.getTime() + 3600000), allDay: false };
+      }
+    }
+    return null;
+  }
+
   handleDateSelect(arg: DateSelectArg): void {
     const defaultCal = this.calendars().find((c) => c.is_default) || this.calendars()[0];
 
@@ -1528,11 +1590,16 @@ export class CalendarComponent implements AfterViewInit, OnDestroy {
   }
 
   openCreateEvent(): void {
+    this.startCreateEvent();
+  }
+
+  // startCreateEvent opens the new-event form, optionally prefilled with the
+  // clicked slot (calendar right-click) instead of "now".
+  startCreateEvent(start?: Date, end?: Date, allDay = false): void {
     const defaultCal = this.calendars().find((c) => c.is_default) || this.calendars()[0];
 
-    const now = new Date();
-    const start = toLocalInputValue(now);
-    const end = toLocalInputValue(new Date(now.getTime() + 3600000));
+    const from = start ?? new Date();
+    const to = end ?? new Date(from.getTime() + 3600000);
 
     this.editForm = {
       id: 0,
@@ -1540,9 +1607,9 @@ export class CalendarComponent implements AfterViewInit, OnDestroy {
       // does not have one yet, so the button works on a fresh mailbox.
       calendarId: defaultCal ? defaultCal.id : 0,
       title: '',
-      start,
-      end,
-      allDay: false,
+      start: toLocalInputValue(from),
+      end: toLocalInputValue(to),
+      allDay,
       location: '',
       timezone: (defaultCal && defaultCal.timezone) || 'UTC',
       sequence: 0,
