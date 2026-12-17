@@ -5,7 +5,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth/auth.service';
 import { errorMessage } from '../core/http-error';
-import { DriveFile, DriveFolder, DriveShare, DriveView, FilesApi } from '../core/files/files-api';
+import { DriveFile, DriveFolder, DriveShare, DriveView, DriveVersion, DriveVersions, DriveTrash, FilesApi } from '../core/files/files-api';
 import { OrganizationApi, OrganizationGroup } from '../core/organization/organization-api';
 
 interface FilePreview {
@@ -73,14 +73,14 @@ interface DroppedNode {
     <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Files</h1>
-          <p class="mt-1 text-sm text-slate-500">
+          <h1 class="text-2xl font-semibold tracking-tight text-slate-900" i18n="@@files.title">Files</h1>
+          <p class="mt-1 text-sm text-slate-500" i18n="@@files.intro">
             Your drive. Files share the mailbox quota with mail and can be shared with
             people, groups or a public link.
           </p>
         </div>
         <span class="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
-          Right-click for actions · drag files or folders here to upload
+          <span i18n="@@files.hint">Right-click for actions · drag files or folders here to upload</span>
         </span>
       </header>
 
@@ -95,11 +95,11 @@ interface DroppedNode {
       <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
         <aside class="w-full shrink-0 rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 lg:w-64">
           <div class="px-3 py-3">
-            <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Favorites</h2>
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500" i18n="@@files.favorites">Favorites</h2>
             <ul class="mt-1 space-y-0.5">
               <li class="rounded px-1 py-1 hover:bg-slate-50">
                 <button type="button" (click)="goHome()" class="flex w-full min-w-0 cursor-pointer items-center gap-1 text-left text-sm text-slate-700">
-                  <span aria-hidden="true">🏠</span><span class="truncate">Home</span>
+                  <span aria-hidden="true">🏠</span><span class="truncate" i18n="@@files.home">Home</span>
                 </button>
               </li>
               @for (folder of (view()?.favorite_folders ?? []); track folder.id) {
@@ -122,11 +122,11 @@ interface DroppedNode {
                     class="rounded px-1 text-slate-400 hover:text-slate-700">★</button>
                 </li>
               }
-              @if (favoritesEmpty()) { <li class="px-1 py-1 text-xs text-slate-400">Star a folder or file to keep it here.</li> }
+              @if (favoritesEmpty()) { <li class="px-1 py-1 text-xs text-slate-400" i18n="@@files.starHint">Star a folder or file to keep it here.</li> }
             </ul>
           </div>
           <div class="border-t border-slate-100 px-3 py-3">
-            <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Shared with me</h2>
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500" i18n="@@files.shared">Shared with me</h2>
             <ul class="mt-1 space-y-1">
               @for (folder of (view()?.shared ?? []); track folder.id) {
                 <li class="rounded px-1 py-1 hover:bg-slate-50">
@@ -138,13 +138,78 @@ interface DroppedNode {
                   <p class="ml-5 truncate text-xs text-slate-400">{{ folder.owner }}</p>
                 </li>
               }
-              @if (sharedEmpty()) { <li class="px-1 py-1 text-xs text-slate-400">Nothing shared with you yet.</li> }
+              @if (sharedEmpty()) { <li class="px-1 py-1 text-xs text-slate-400" i18n="@@files.sharedEmpty">Nothing shared with you yet.</li> }
             </ul>
+          </div>
+          <div class="border-t border-slate-100 px-3 py-3">
+            <button type="button" (click)="showTrash()"
+              class="flex w-full cursor-pointer items-center gap-2 rounded px-1 py-1 text-left text-sm text-slate-700 hover:bg-slate-50"
+              [class.bg-brand-50]="trashMode()">
+              <span aria-hidden="true">🗑️</span><span i18n="@@files.trash">Trash</span>
+            </button>
           </div>
         </aside>
         <div class="min-w-0 flex-1">
-          @if (loading()) {
-        <p class="text-sm text-slate-500">Loading files…</p>
+          @if (trashMode()) {
+            @if (loading()) {
+              <p class="text-sm text-slate-500">Loading trash…</p>
+            } @else if (trash(); as t) {
+              <section class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                  <div>
+                    <h2 class="text-base font-semibold text-slate-900" i18n="@@files.trashTitle">Trash</h2>
+                    <p class="mt-1 text-xs text-slate-500">
+                      <span i18n="@@files.trashRetention">Items stay here for {{ t.retain_days }} days, then they are permanently removed.</span>
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" (click)="leaveTrash()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50" i18n="@@files.backToFiles">Back to files</button>
+                    <button type="button" (click)="emptyTrash()" [disabled]="busy() || ((t.folders?.length ?? 0) + (t.files?.length ?? 0)) === 0"
+                      class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-900 disabled:opacity-50" i18n="@@files.emptyTrash">Empty trash</button>
+                  </div>
+                </div>
+                @if ((t.folders?.length ?? 0) + (t.files?.length ?? 0) === 0) {
+                  <p class="px-4 py-8 text-center text-sm text-slate-400" i18n="@@files.trashEmpty">The trash is empty.</p>
+                } @else {
+                  <table class="w-full">
+                    <thead class="border-b border-slate-100 bg-slate-50">
+                      <tr>
+                        <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.name">Name</th>
+                        <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.type">Type</th>
+                        <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.deleted">Deleted</th>
+                        <th class="px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500" i18n="@@files.actions">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      @for (folder of (t.folders ?? []); track folder.id) {
+                        <tr class="hover:bg-slate-50">
+                          <td class="px-4 py-2"><span class="flex items-center gap-2 text-sm font-medium text-slate-800"><span aria-hidden="true">📁</span>{{ folder.name }}</span></td>
+                          <td class="px-4 py-2 text-sm text-slate-500" i18n="@@files.folder">Folder</td>
+                          <td class="px-4 py-2 text-sm text-slate-500">{{ modifiedLabel(folder.trashed_at ?? folder.updated_at) }}</td>
+                          <td class="px-4 py-2 text-right text-sm">
+                            <button type="button" (click)="restoreFolder(folder)" [disabled]="busy()" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-50" i18n="@@files.restore">Restore</button>
+                            <button type="button" (click)="purgeFolder(folder)" [disabled]="busy()" class="ml-1 rounded border border-rose-300 px-2 py-1 text-rose-700 hover:bg-rose-50 disabled:opacity-50" i18n="@@files.deletePermanently">Delete permanently</button>
+                          </td>
+                        </tr>
+                      }
+                      @for (file of (t.files ?? []); track file.id) {
+                        <tr class="hover:bg-slate-50">
+                          <td class="px-4 py-2"><span class="flex items-center gap-2 text-sm font-medium text-slate-800"><span aria-hidden="true">{{ fileIcon(file) }}</span>{{ file.name }}</span></td>
+                          <td class="px-4 py-2 text-sm text-slate-500">{{ fileTypeLabel(file) }}</td>
+                          <td class="px-4 py-2 text-sm text-slate-500">{{ modifiedLabel(file.trashed_at ?? file.updated_at) }}</td>
+                          <td class="px-4 py-2 text-right text-sm">
+                            <button type="button" (click)="restoreFile(file)" [disabled]="busy()" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-50">Restore</button>
+                            <button type="button" (click)="purgeFile(file)" [disabled]="busy()" class="ml-1 rounded border border-rose-300 px-2 py-1 text-rose-700 hover:bg-rose-50 disabled:opacity-50">Delete permanently</button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                }
+              </section>
+            }
+          } @else if (loading()) {
+        <p class="text-sm text-slate-500" i18n="@@files.loading">Loading files…</p>
       } @else if (view(); as v) {
         <section
           class="relative rounded-2xl bg-white shadow-sm ring-1 ring-slate-200"
@@ -185,12 +250,12 @@ interface DroppedNode {
                 class="w-56 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
               />
               <div class="inline-flex overflow-hidden rounded-lg border border-slate-300">
-                <button type="button" (click)="viewMode.set('list')" class="px-2 py-1.5 text-sm" [class.bg-brand-50]="viewMode() === 'list'">List</button>
-                <button type="button" (click)="viewMode.set('grid')" class="px-2 py-1.5 text-sm" [class.bg-brand-50]="viewMode() === 'grid'">Grid</button>
+                <button type="button" (click)="viewMode.set('list')" class="px-2 py-1.5 text-sm" [class.bg-brand-50]="viewMode() === 'list'" i18n="@@files.list">List</button>
+                <button type="button" (click)="viewMode.set('grid')" class="px-2 py-1.5 text-sm" [class.bg-brand-50]="viewMode() === 'grid'" i18n="@@files.grid">Grid</button>
               </div>
               <div class="relative">
                 <button type="button" (click)="newMenu.update((open) => !open)" [disabled]="busy() || v.level !== 'write'"
-                  class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50">New ▾</button>
+                  class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50" i18n="@@files.new">New ▾</button>
                 @if (newMenu()) {
                   <div class="fixed inset-0 z-10" (click)="newMenu.set(false)"></div>
                   <div class="absolute left-0 z-20 mt-1 max-h-80 w-60 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
@@ -203,11 +268,11 @@ interface DroppedNode {
               </div>
               <label class="cursor-pointer rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800"
                 [class.opacity-50]="busy() || v.level !== 'write'">
-                Upload
+                <span i18n="@@files.upload">Upload</span>
                 <input type="file" class="hidden" (change)="upload($event)" [disabled]="busy() || v.level !== 'write'" />
               </label>
               <button type="button" (click)="toggleShare(v.folder)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
-                {{ shareOpen() ? 'Hide shares' : 'Share' }}
+                <span>{{ shareOpen() ? 'Hide shares' : 'Share' }}</span>
               </button>
             </div>
           </div>
@@ -265,33 +330,45 @@ interface DroppedNode {
 
           @if (displayFolders().length === 0 && displayFiles().length === 0 && !parentFolder(v)) {
             <p class="px-4 py-8 text-center text-sm text-slate-400">
-              {{ searchQuery() ? 'No match in this drive.' : 'This folder is empty. Upload a file or create a folder.' }}
+              <span>{{ searchQuery() ? 'No match in this drive.' : 'This folder is empty. Upload a file or create a folder.' }}</span>
             </p>
           } @else if (viewMode() === 'list') {
             <table class="w-full">
               <thead class="border-b border-slate-100 bg-slate-50">
                 <tr>
-                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Name</th>
-                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Type</th>
-                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Size</th>
-                  <th class="px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500">Actions</th>
+                  <th class="w-10 px-2 py-2 text-left text-xs font-semibold uppercase text-slate-500">
+                    <span class="sr-only">Select</span>
+                  </th>
+                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.name">Name</th>
+                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.type">Type</th>
+                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.size">Size</th>
+                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.modified">Modified</th>
+                  <th class="px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500" i18n="@@files.actions">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 @if (parentFolder(v); as up) {
                   <tr class="cursor-pointer hover:bg-slate-50" (click)="open(up.id)">
+                    <td class="px-2 py-2"></td>
                     <td class="px-4 py-2">
                       <span class="flex items-center gap-2 text-left text-sm font-medium text-slate-800">
                         <span aria-hidden="true">⬆️</span> ..
                       </span>
                     </td>
-                    <td class="px-4 py-2 text-sm text-slate-500">Upper level</td>
+                    <td class="px-4 py-2 text-sm text-slate-500" i18n="@@files.upperLevel">Upper level</td>
+                    <td class="px-4 py-2 text-sm text-slate-400">—</td>
                     <td class="px-4 py-2 text-sm text-slate-400">—</td>
                     <td class="px-4 py-2 text-sm text-slate-400">{{ up.name }}</td>
                   </tr>
                 }
                 @for (folder of displayFolders(); track folder.id) {
-                  <tr class="cursor-pointer hover:bg-slate-50" (click)="open(folder.id)" (contextmenu)="openContext($event, folder, undefined)">
+                  <tr class="cursor-pointer hover:bg-slate-50" [class.bg-brand-50]="isFolderSelected(folder.id)"
+                    (click)="clickFolder($event, folder)" (contextmenu)="openContext($event, folder, undefined)">
+                    <td class="px-2 py-2">
+                      <input type="checkbox" [checked]="isFolderSelected(folder.id)" aria-label="Select {{ folder.name }}"
+                        (click)="$event.stopPropagation()" (change)="toggleFolderSelection(folder)"
+                        class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+                    </td>
                     <td class="px-4 py-2">
                       <span class="flex items-center gap-2 text-left text-sm font-medium text-slate-800">
                         <span aria-hidden="true">📁</span> {{ folder.name }}
@@ -299,6 +376,7 @@ interface DroppedNode {
                     </td>
                     <td class="px-4 py-2 text-sm text-slate-500">Folder</td>
                     <td class="px-4 py-2 text-sm text-slate-400">—</td>
+                    <td class="px-4 py-2 text-sm text-slate-500">{{ modifiedLabel(folder.updated_at) }}</td>
                     <td class="px-4 py-2 text-right text-sm">
                       <button type="button" (click)="$event.stopPropagation(); openActionMenu($event, folder, undefined)"
                         class="cursor-pointer rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600 hover:bg-slate-50">Actions ▾</button>
@@ -306,7 +384,13 @@ interface DroppedNode {
                   </tr>
                 }
                 @for (file of displayFiles(); track file.id) {
-                  <tr class="cursor-pointer hover:bg-slate-50" (click)="openFile(file)" (contextmenu)="openContext($event, undefined, file)">
+                  <tr class="cursor-pointer hover:bg-slate-50" [class.bg-brand-50]="isFileSelected(file.id)"
+                    (click)="clickFile($event, file)" (contextmenu)="openContext($event, undefined, file)">
+                    <td class="px-2 py-2">
+                      <input type="checkbox" [checked]="isFileSelected(file.id)" aria-label="Select {{ file.name }}"
+                        (click)="$event.stopPropagation()" (change)="toggleFileSelection(file)"
+                        class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+                    </td>
                     <td class="px-4 py-2">
                       <span class="flex items-center gap-2 text-left text-sm text-slate-800">
                         <span aria-hidden="true">{{ fileIcon(file) }}</span> {{ file.name }}
@@ -314,6 +398,7 @@ interface DroppedNode {
                     </td>
                     <td class="px-4 py-2 text-sm text-slate-500">{{ fileTypeLabel(file) }}</td>
                     <td class="px-4 py-2 text-sm text-slate-500">{{ human(file.size) }}</td>
+                    <td class="px-4 py-2 text-sm text-slate-500">{{ modifiedLabel(file.updated_at) }}</td>
                     <td class="px-4 py-2 text-right text-sm">
                       <button type="button" (click)="$event.stopPropagation(); openActionMenu($event, undefined, file)"
                         class="cursor-pointer rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600 hover:bg-slate-50">Actions ▾</button>
@@ -323,38 +408,64 @@ interface DroppedNode {
               </tbody>
             </table>
           } @else {
-            <div class="grid grid-cols-3 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-6">
+            <div #fileGrid class="relative grid grid-cols-3 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-6"
+              (pointerdown)="startDragSelect($event)"
+              (pointermove)="dragSelect($event)"
+              (pointerup)="endDragSelect($event)"
+              (pointercancel)="endDragSelect($event)">
               @if (parentFolder(v); as up) {
-                <button type="button" (click)="open(up.id)"
+                <div role="button" tabindex="0" (click)="open(up.id)"
                   class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40">
                   <span class="text-xl" aria-hidden="true">⬆️</span>
                   <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">..</span>
                   <span class="text-xs text-slate-500">Upper level</span>
-                </button>
+                </div>
               }
               @for (folder of displayFolders(); track folder.id) {
-                <button type="button" (click)="open(folder.id)" (contextmenu)="openContext($event, folder, undefined)"
-                  class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40">
+                <div role="button" tabindex="0" data-select-kind="folder" [attr.data-select-id]="folder.id"
+                  [class.bg-brand-50]="isFolderSelected(folder.id)"
+                  class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40"
+                  (click)="clickFolder($event, folder)" (contextmenu)="openContext($event, folder, undefined)">
+                  <input type="checkbox" [checked]="isFolderSelected(folder.id)" aria-label="Select {{ folder.name }}"
+                    (click)="$event.stopPropagation()" (change)="toggleFolderSelection(folder)"
+                    class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
                   <span class="text-xl" aria-hidden="true">📁</span>
                   <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">{{ folder.name }}</span>
-                  <span class="text-xs text-slate-500">Folder</span>
-                </button>
+                  <span class="text-xs text-slate-500">Folder · {{ modifiedLabel(folder.updated_at) }}</span>
+                </div>
               }
               @for (file of displayFiles(); track file.id) {
-                <button type="button" (click)="openFile(file)" (contextmenu)="openContext($event, undefined, file)"
-                  class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40">
+                <div role="button" tabindex="0" data-select-kind="file" [attr.data-select-id]="file.id"
+                  [class.bg-brand-50]="isFileSelected(file.id)"
+                  class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40"
+                  (click)="clickFile($event, file)" (contextmenu)="openContext($event, undefined, file)">
+                  <input type="checkbox" [checked]="isFileSelected(file.id)" aria-label="Select {{ file.name }}"
+                    (click)="$event.stopPropagation()" (change)="toggleFileSelection(file)"
+                    class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
                   <span class="text-xl" aria-hidden="true">{{ fileIcon(file) }}</span>
                   <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">{{ file.name }}</span>
-                  <span class="text-xs text-slate-500">{{ human(file.size) }}</span>
-                </button>
+                  <span class="text-xs text-slate-500">{{ human(file.size) }} · {{ modifiedLabel(file.updated_at) }}</span>
+                </div>
               }
             </div>
+          }
+
+          @if (dragRect(); as r) {
+            <div class="pointer-events-none fixed z-50 rounded border border-brand-500 bg-brand-500/10"
+              [style.left.px]="r.x" [style.top.px]="r.y" [style.width.px]="r.w" [style.height.px]="r.h"></div>
+          }
+          @if (moreLoading()) {
+            <p class="px-4 py-3 text-center text-xs text-slate-400" i18n="@@files.loadingMore">Loading more files…</p>
+          } @else if (!searchQuery() && displayFiles().length < filesTotal()) {
+            <p class="px-4 py-3 text-center text-xs text-slate-400">
+              <span i18n="@@files.showingMore">Showing {{ displayFiles().length }} of {{ filesTotal() }} files. Scroll for more.</span>
+            </p>
           }
 
           <div class="border-t border-slate-100 px-4 py-3">
             @if (v.quota; as q) {
               <div class="flex items-center justify-between gap-3 text-xs text-slate-500">
-                <span>Storage shared with mail</span>
+                <span i18n="@@files.quotaLabel">Storage shared with mail</span>
                 <span>
                   {{ human(q.used_bytes) }} of {{ q.limit_bytes > 0 ? human(q.limit_bytes) : 'unlimited' }}
                   @if (q.limit_bytes > 0) { <span class="ml-1 font-medium text-slate-700">{{ quotaPercent(q) }}%</span> }
@@ -367,7 +478,7 @@ interface DroppedNode {
               }
             }
             <p class="mt-2 text-xs text-slate-500">
-              WebDAV: connect with your account address and an application password at
+              <span i18n="@@files.webdavHint">WebDAV: connect with your account address and an application password at</span>
               <code class="rounded bg-slate-100 px-1">/webdav</code>.
             </p>
           </div>
@@ -380,19 +491,31 @@ interface DroppedNode {
         <div class="fixed inset-0 z-40" (click)="closeContext()" (contextmenu)="closeContext()">
           <div class="fixed z-50 min-w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
             [style.left.px]="menu.x" [style.top.px]="menu.y" (click)="$event.stopPropagation()">
+            @if (selectionCount() > 0) {
+              <div class="border-b border-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500" i18n="@@files.selected">{{ selectionCount() }} selected</div>
+              <button type="button" (click)="downloadSelectedZip(); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.downloadSelectedZip">Download selected as ZIP</button>
+              <button type="button" (click)="deleteSelected(); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50" i18n="@@files.deleteSelected">Delete selected</button>
+            }
             @if (menu.folder) {
-              <button type="button" (click)="open(menu.folder.id); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open</button>
-              <button type="button" (click)="zipFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download as ZIP</button>
+              <button type="button" (click)="open(menu.folder.id); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.open">Open</button>
+              @if (searchQuery() && menu.folder.parent_id) {
+                <button type="button" (click)="openContainingFolder(menu.folder.parent_id)" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.openContainingFolder">Open containing folder</button>
+              }
+              <button type="button" (click)="zipFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.downloadZip">Download as ZIP</button>
               <button type="button" (click)="toggleFavoriteFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">
                 {{ menu.folder.favorite ? 'Remove from favorites' : 'Add to favorites' }}
               </button>
-              <button type="button" (click)="shareFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Share</button>
-              <button type="button" (click)="renameFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Rename</button>
-              <button type="button" (click)="deleteFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50">Delete</button>
+              <button type="button" (click)="shareFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.share">Share</button>
+              <button type="button" (click)="renameFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.rename">Rename</button>
+              <button type="button" (click)="deleteFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50" i18n="@@files.delete">Delete</button>
             }
             @if (menu.file) {
-              <button type="button" (click)="preview(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Preview</button>
+              <button type="button" (click)="preview(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.preview">Preview</button>
               <button type="button" (click)="download(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download</button>
+              @if (searchQuery()) {
+                <button type="button" (click)="openContainingFolder(menu.file.folder_id)" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open containing folder</button>
+              }
+              <button type="button" (click)="showVersions(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.versionHistory">Version history</button>
               <button type="button" (click)="toggleFavoriteFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">
                 {{ menu.file.favorite ? 'Remove from favorites' : 'Add to favorites' }}
               </button>
@@ -430,6 +553,57 @@ interface DroppedNode {
                 <button type="button" (click)="openCraftFromPreview(preview.file)"
                   class="mt-3 rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800">Open in {{ craftLabel(preview.file) }}</button>
               }
+            }
+          </div>
+        </div>
+      }
+
+      @if (versionsFile(); as vf) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" (click)="closeVersions()">
+          <div class="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-semibold text-slate-900" i18n="@@files.versionHistory">Version history</h2>
+                <p class="mt-0.5 text-xs text-slate-500" i18n="@@files.versionDescription">{{ vf.name }} · only replaced copies are shown; the current file is always available.</p>
+              </div>
+              <button type="button" (click)="closeVersions()" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+            </div>
+            @if (versionsLoading()) {
+              <p class="text-sm text-slate-500" i18n="@@files.loadingVersions">Loading versions…</p>
+            } @else {
+              <table class="w-full">
+                <thead class="border-b border-slate-100 bg-slate-50">
+                  <tr>
+                    <th class="px-3 py-2 text-left text-xs font-semibold uppercase text-slate-500">Version</th>
+                    <th class="px-3 py-2 text-left text-xs font-semibold uppercase text-slate-500">Saved</th>
+                    <th class="px-3 py-2 text-left text-xs font-semibold uppercase text-slate-500">Size</th>
+                    <th class="px-3 py-2 text-right text-xs font-semibold uppercase text-slate-500">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <tr class="bg-emerald-50/40">
+                    <td class="px-3 py-2 text-sm font-medium text-slate-800" i18n="@@files.current">Current</td>
+                    <td class="px-3 py-2 text-sm text-slate-500">{{ modifiedLabel(vf.updated_at) }}</td>
+                    <td class="px-3 py-2 text-sm text-slate-500">{{ human(vf.size) }}</td>
+                    <td class="px-3 py-2 text-right text-sm">
+                      <button type="button" (click)="download(vf)" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50" i18n="@@files.download">Download</button>
+                    </td>
+                  </tr>
+                  @for (version of versions(); track version.id) {
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-3 py-2 text-sm text-slate-700">#{{ version.id }}</td>
+                      <td class="px-3 py-2 text-sm text-slate-500">{{ modifiedLabel(version.created_at) }}</td>
+                      <td class="px-3 py-2 text-sm text-slate-500">{{ human(version.size) }}</td>
+                      <td class="px-3 py-2 text-right text-sm">
+                        <button type="button" (click)="downloadVersion(vf, version)" [disabled]="busy()" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-50">Download</button>
+                        <button type="button" (click)="restoreVersion(vf, version)" [disabled]="busy()" class="ml-1 rounded border border-brand-300 px-2 py-1 text-brand-700 hover:bg-brand-50 disabled:opacity-50" i18n="@@files.restore">Restore</button>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="4" class="px-3 py-4 text-center text-sm text-slate-400" i18n="@@files.noVersions">No replaced versions yet. Saving a new copy of this file keeps the previous one here.</td></tr>
+                  }
+                </tbody>
+              </table>
             }
           </div>
         </div>
@@ -488,6 +662,21 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly editor = signal<CraftEditor | null>(null);
   protected readonly contextMenu = signal<ContextMenu | null>(null);
   protected readonly viewMode = signal<'list' | 'grid'>('list');
+  protected readonly filesTotal = signal(0);
+  protected readonly moreLoading = signal(false);
+  protected readonly selectedFiles = signal<number[]>([]);
+  protected readonly selectedFolders = signal<number[]>([]);
+  protected readonly trashMode = signal(false);
+  protected readonly trash = signal<DriveTrash | null>(null);
+  protected readonly versionsFile = signal<DriveFile | null>(null);
+  protected readonly versions = signal<DriveVersion[]>([]);
+  protected readonly versionsLoading = signal(false);
+  protected readonly dragRect = signal<{ x: number; y: number; w: number; h: number } | null>(null);
+  private readonly fileGrid = viewChild<ElementRef<HTMLDivElement>>('fileGrid');
+  private loadOffset = 0;
+  private dragStart: { x: number; y: number } | null = null;
+  private dragMoved = false;
+  private ignoreClickUntil = 0;
   protected readonly dropActive = signal(false);
   protected readonly dropBusy = signal(false);
   protected readonly dropProgress = signal(0);
@@ -500,6 +689,8 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected searchText = '';
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private autosaveTimer: ReturnType<typeof setInterval> | null = null;
+  private solidSaveTimer: ReturnType<typeof setInterval> | null = null;
+
   private routeSub?: Subscription;
   // -1 forces the first query-param emission to load the route folder.
   private currentFolderID = -1;
@@ -526,18 +717,22 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    // The iframe is replaced when an editor opens; the listener is on window,
-    // so there is nothing to attach here.
+    // A large folder loads in pages of 200; the window scroll position asks
+    // for the next page before the user reaches the bottom.
+    window.addEventListener('scroll', this.onWindowScroll, { passive: true });
   }
 
   ngOnDestroy(): void {
     window.removeEventListener('message', this.onEditorMessage);
     this.routeSub?.unsubscribe();
     this.stopAutosave();
+    window.removeEventListener('scroll', this.onWindowScroll);
     if (this.searchTimer) clearTimeout(this.searchTimer);
   }
 
   private async applyFolder(folderID: number): Promise<void> {
+    this.clearSelection();
+    this.trashMode.set(false);
     if (folderID > 0) {
       await this.run(() => this.api.browse(folderID));
       return;
@@ -546,14 +741,17 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected async loadHome(): Promise<void> {
-    await this.run(() => this.api.home());
+    await this.run(() => this.api.home(0, 200));
   }
 
   private async run(load: () => Promise<DriveView>): Promise<void> {
     this.loading.set(true);
     this.error.set('');
     try {
-      this.view.set(await load());
+      const loaded = await load();
+      this.loadOffset = loaded.files?.length ?? 0;
+      this.filesTotal.set(loaded.files_total ?? this.loadOffset);
+      this.view.set(loaded);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -571,7 +769,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       await this.search(this.searchQuery());
       return;
     }
-    await this.run(() => this.api.browse(current.folder.id));
+    await this.run(() => this.api.browsePage(current.folder.id, 0, 200));
   }
 
   // open navigates rather than loading directly: the URL becomes the folder
@@ -1117,6 +1315,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       );
       return;
     }
+    await this.applyCraftSettings(file.craft_app as CraftApp);
     let src: string;
     if (file.craft_app === 'solidcraft') {
       src = await this.solidCraftURL(file, fresh);
@@ -1132,6 +1331,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       ready: false,
       fresh,
     });
+    if (file.craft_app === 'solidcraft') window.setTimeout(() => this.installSolidBridge(), 800);
     this.startAutosave();
   }
 
@@ -1157,25 +1357,57 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     const ed = this.editor();
     if (!ed) return;
     if (ed.dirty) {
-      // Closing with unsaved changes saves them into the drive first.
+      // Closing with unsaved changes saves them into the drive first. The app
+      // posts its bytes through the host bridge after the save command returns,
+      // so the editor stays open until the dirty flag clears.
       const requested = await this.requestCraftSave(ed);
       if (requested) {
-        await new Promise((resolve) => setTimeout(resolve, 1200));
+        const saved = await this.waitForEditorSave();
+        if (!saved && !window.confirm('The editor reports unsaved changes and the save did not finish. Close anyway?')) {
+          return;
+        }
       } else if (!window.confirm('The editor reports unsaved changes. Close anyway?')) {
         return;
       }
     }
+    this.persistCraftSettings(ed.app);
     this.stopAutosave();
     this.editor.set(null);
+  }
+
+  // waitForEditorSave waits until the editor reports itself saved. The craft
+  // apps flip dirty through the host bridge after saveFromEditor stored the
+  // bytes; a broken app is released after fifteen seconds at most.
+  private async waitForEditorSave(): Promise<boolean> {
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      const ed = this.editor();
+      if (!ed || !ed.dirty) return true;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    return this.editor()?.dirty === false;
   }
 
   private startAutosave(): void {
     this.stopAutosave();
     // The craft app's own control channel saves the active document; the host
-    // bridge then writes the bytes back into the drive.
+    // bridge then writes the bytes back into the drive. SolidCraft is polled
+    // separately: its control API reports `dirty`, and a save is triggered on
+    // the same 30-second cadence as the other apps.
     this.autosaveTimer = setInterval(() => {
       const ed = this.editor();
-      if (ed && ed.dirty && ed.app !== 'solidcraft') void this.requestCraftSave(ed);
+      if (!ed) return;
+      this.persistCraftSettings(ed.app);
+      if (ed.app === 'solidcraft') {
+        if (!ed.ready) this.installSolidBridge();
+        void this.refreshSolidCraftDirty(ed);
+        return;
+      }
+      if (ed.dirty) void this.requestCraftSave(ed);
+    }, 2_000);
+    this.solidSaveTimer = setInterval(() => {
+      const ed = this.editor();
+      if (ed?.app === 'solidcraft' && ed.dirty) void this.requestCraftSave(ed);
     }, 30_000);
   }
 
@@ -1184,13 +1416,117 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       clearInterval(this.autosaveTimer);
       this.autosaveTimer = null;
     }
+    if (this.solidSaveTimer) {
+      clearInterval(this.solidSaveTimer);
+      this.solidSaveTimer = null;
+    }
+  }
+
+  // installSolidBridge patches the SolidCraft frame's URL.createObjectURL so
+  // a save marked by us hands its Blob to the host instead of downloading it.
+  // The patch lives in the frame and is lost on every reload, so opening and
+  // every inspect poll install it again; it is idempotent.
+  private installSolidBridge(): void {
+    const frame = this.craftFrame()?.nativeElement;
+    const win = frame?.contentWindow as unknown as Record<string, unknown> | null;
+    if (!win || win['__linchangeSolidBridge']) return;
+    try {
+      // The bridge must run in the frame's own realm: a function created in the
+      // SPA realm would post from the SPA window and the host would see the
+      // wrong event.source. Injecting a script lets the frame post its Blob
+      // itself. The craft CSP allows inline scripts.
+      const code = `(function(){
+        if (window.__linchangeSolidBridge) return;
+        var orig = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = function(blob) {
+          if (window.__linchangeSaveCapture) {
+            window.__linchangeSaveCapture = false;
+            window.parent.postMessage({type:'solidcraft:save-bytes', blob: blob}, location.origin);
+          }
+          return orig(blob);
+        };
+        window.__linchangeSolidBridge = true;
+      })();`;
+      const w = win as unknown as Window & { document: Document };
+      const script = w.document.createElement('script');
+      script.textContent = code;
+      w.document.documentElement.appendChild(script);
+      script.remove();
+    } catch {
+      // A frame that is not same-origin cannot be bridged; SolidCraft is served
+      // from /craft on the same origin, so this is only a defensive fallback.
+    }
+  }
+
+  private async refreshSolidCraftDirty(ed: CraftEditor): Promise<void> {
+    const frame = this.craftFrame()?.nativeElement;
+    const api = (frame?.contentWindow as unknown as { solidcraft?: { inspect?: () => Promise<{ dirty?: boolean }> } } | null)?.solidcraft;
+    if (!api?.inspect) return;
+    try {
+      const info = await api.inspect();
+      const dirty = Boolean(info.dirty);
+      const current = this.editor();
+      if (current && current.dirty !== dirty) this.editor.set({ ...current, dirty });
+    } catch {
+      // The app may still be loading; the next poll tries again.
+    }
+  }
+
+  // Craft apps keep their preferences in localStorage under `<app>.` keys.
+  // The Files page bridges those keys to the signed-in account's profile so
+  // the same user gets the same layout on another browser, while a different
+  // user on this browser starts from their own saved set.
+  private async applyCraftSettings(app: CraftApp): Promise<void> {
+    try {
+      const saved = await this.api.craftSettings(app);
+      const prefix = `${app}.`;
+      for (const key of Object.keys(localStorage)) {
+        if (key === app || key.startsWith(prefix)) localStorage.removeItem(key);
+      }
+      for (const [key, value] of Object.entries(saved ?? {})) {
+        if (typeof value === 'string' && (key === app || key.startsWith(prefix))) {
+          localStorage.setItem(key, value);
+        }
+      }
+    } catch {
+      // Preferences are a convenience; failing to load them must not stop the
+      // document from opening.
+    }
+  }
+
+  private persistCraftSettings(app: string): void {
+    const prefix = `${app}.`;
+    const settings: Record<string, string> = {};
+    for (const key of Object.keys(localStorage)) {
+      if (key === app || key.startsWith(prefix)) {
+        const value = localStorage.getItem(key);
+        if (value !== null) settings[key] = value;
+      }
+    }
+    void this.api.saveCraftSettings(app, settings).catch(() => undefined);
   }
 
   // requestCraftSave asks the app to save through its control channel. The
   // save message then reaches saveFromEditor, which stores it in the drive.
   private async requestCraftSave(ed: CraftEditor): Promise<boolean> {
     const frame = this.craftFrame()?.nativeElement;
-    if (!frame?.contentWindow || ed.app === 'solidcraft') return false;
+    if (!frame?.contentWindow) return false;
+    if (ed.app === 'solidcraft') {
+      const win = frame.contentWindow as unknown as { solidcraft?: { execute?: (cmd: string, params: object) => Promise<unknown> }; __linchangeSaveCapture?: boolean };
+      if (!win.solidcraft?.execute) return false;
+      this.installSolidBridge();
+      win.__linchangeSaveCapture = true;
+      try {
+        await win.solidcraft.execute('file.save', {
+          path: `/downloads/${ed.file.name}`,
+          format: 'container',
+        });
+        return true;
+      } catch {
+        win.__linchangeSaveCapture = false;
+        return false;
+      }
+    }
     const api = (frame.contentWindow as unknown as Record<string, { execute?: (command: string, params: object) => Promise<unknown> } | undefined>)[ed.app];
     if (!api?.execute) return false;
     try {
@@ -1219,6 +1555,13 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'dirty': {
         const current = this.editor();
         if (current) this.editor.set({ ...current, dirty: Boolean(event.data?.dirty) });
+        break;
+      }
+      case 'save-bytes': {
+        const blob = event.data?.blob as Blob | undefined;
+        if (blob) {
+          void blob.arrayBuffer().then((bytes) => this.saveFromEditor(ed, { name: ed.file.name, bytes }));
+        }
         break;
       }
       case 'failed':
@@ -1506,17 +1849,365 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected async deleteFile(file: DriveFile): Promise<void> {
-    if (!window.confirm(`Delete “${file.name}”?`)) return;
+    if (!window.confirm(`Delete “${file.name}”? It goes to the trash.`)) return;
     this.busy.set(true);
     try {
       await this.api.deleteFile(file.id);
-      this.ok.set(`“${file.name}” deleted; the mailbox quota was released.`);
+      this.ok.set(`“${file.name}” moved to the trash.`);
       await this.refresh();
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
       this.busy.set(false);
     }
+  }
+
+  // --- selection ------------------------------------------------------------
+
+  protected isFileSelected(id: number): boolean {
+    return this.selectedFiles().includes(id);
+  }
+
+  protected isFolderSelected(id: number): boolean {
+    return this.selectedFolders().includes(id);
+  }
+
+  protected toggleFileSelection(file: DriveFile): void {
+    const current = this.selectedFiles();
+    this.selectedFiles.set(current.includes(file.id) ? current.filter((id) => id !== file.id) : [...current, file.id]);
+  }
+
+  protected toggleFolderSelection(folder: DriveFolder): void {
+    const current = this.selectedFolders();
+    this.selectedFolders.set(current.includes(folder.id) ? current.filter((id) => id !== folder.id) : [...current, folder.id]);
+  }
+
+  protected selectionCount(): number {
+    return this.selectedFiles().length + this.selectedFolders().length;
+  }
+
+  protected clearSelection(): void {
+    this.selectedFiles.set([]);
+    this.selectedFolders.set([]);
+  }
+
+  // clickFolder and clickFile keep a plain click opening the item, while a
+  // Ctrl/Cmd/Shift click toggles selection. The drag rectangle uses the same
+  // selection state and suppresses the click that ends it.
+  protected clickFolder(event: MouseEvent, folder: DriveFolder): void {
+    if (Date.now() < this.ignoreClickUntil) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey) {
+      event.preventDefault();
+      this.toggleFolderSelection(folder);
+      return;
+    }
+    void this.open(folder.id);
+  }
+
+  protected clickFile(event: MouseEvent, file: DriveFile): void {
+    if (Date.now() < this.ignoreClickUntil) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey) {
+      event.preventDefault();
+      this.toggleFileSelection(file);
+      return;
+    }
+    this.openFile(file);
+  }
+
+  protected deleteSelected(): void {
+    const folders = this.selectedFolders();
+    const files = this.selectedFiles();
+    if (folders.length + files.length === 0) return;
+    if (!window.confirm(`Move ${folders.length + files.length} selected item${folders.length + files.length === 1 ? '' : 's'} to the trash?`)) return;
+    this.busy.set(true);
+    this.error.set('');
+    void (async () => {
+      try {
+        // Files first, then folders: a selected file inside a selected folder
+        // is already gone with the folder, and a trashed folder no longer
+        // accepts a file delete.
+        for (const id of files) await this.api.deleteFile(id);
+        for (const id of folders) await this.api.deleteFolder(id);
+        this.ok.set(`Moved ${files.length + folders.length} item${files.length + folders.length === 1 ? '' : 's'} to the trash.`);
+        this.clearSelection();
+        await this.refresh();
+      } catch (err) {
+        this.error.set(errorMessage(err));
+      } finally {
+        this.busy.set(false);
+      }
+    })();
+  }
+
+  protected async downloadSelectedZip(): Promise<void> {
+    const folders = this.selectedFolders();
+    const files = this.selectedFiles();
+    if (folders.length + files.length === 0) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const blob = await this.api.zipSelection(folders, files);
+      this.saveBlob(blob, 'selection.zip');
+      this.ok.set(`Downloaded ${folders.length + files.length} selected items as selection.zip.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // --- grid drag selection --------------------------------------------------
+
+  private readonly onWindowScroll = (): void => {
+    if (this.loading() || this.searchQuery() || this.trashMode()) return;
+    const view = this.view();
+    if (!view) return;
+    if ((view.files ?? []).length >= this.filesTotal()) return;
+    const bottom = window.scrollY + window.innerHeight;
+    if (bottom >= document.documentElement.scrollHeight - 600) void this.loadMoreFiles();
+  };
+
+  // loadMoreFiles asks for the next page of the folder the view is showing.
+  // The first page is 200 files; the archive follows the same lower(name)
+  // order, so appending keeps the list stable.
+  private async loadMoreFiles(): Promise<void> {
+    const current = this.view();
+    if (!current || this.moreLoading()) return;
+    const offset = current.files?.length ?? 0;
+    if (offset >= this.filesTotal()) return;
+    this.moreLoading.set(true);
+    try {
+      const page = this.currentFolderID <= 0
+        ? await this.api.home(offset, 200)
+        : await this.api.browsePage(current.folder.id, offset, 200);
+      const next = page.files ?? [];
+      this.view.set({
+        ...current,
+        files: [...(current.files ?? []), ...next],
+        files_total: page.files_total ?? this.filesTotal(),
+      });
+      this.filesTotal.set(page.files_total ?? this.filesTotal());
+      this.loadOffset = (current.files?.length ?? 0) + next.length;
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.moreLoading.set(false);
+    }
+  }
+
+  protected startDragSelect(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    if (this.viewMode() !== 'grid') return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, button')) return;
+    if (!event.metaKey && !event.ctrlKey && !event.shiftKey) this.clearSelection();
+    this.dragStart = { x: event.clientX, y: event.clientY };
+    this.dragMoved = false;
+    this.dragRect.set(null);
+  }
+
+  protected dragSelect(event: PointerEvent): void {
+    if (!this.dragStart) return;
+    const dx = event.clientX - this.dragStart.x;
+    const dy = event.clientY - this.dragStart.y;
+    if (!this.dragMoved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+    this.dragMoved = true;
+    const x = Math.min(this.dragStart.x, event.clientX);
+    const y = Math.min(this.dragStart.y, event.clientY);
+    const w = Math.abs(dx);
+    const h = Math.abs(dy);
+    this.dragRect.set({ x, y, w, h });
+    const grid = this.fileGrid()?.nativeElement;
+    if (!grid) return;
+    const files: number[] = [];
+    const folders: number[] = [];
+    for (const card of Array.from(grid.querySelectorAll('[data-select-id]'))) {
+      const rect = card.getBoundingClientRect();
+      // A card intersects the rectangle when any part of it does, so a drag
+      // that starts inside a card selects that card too.
+      if (rect.right >= x && rect.left <= x + w && rect.bottom >= y && rect.top <= y + h) {
+        const id = Number(card.getAttribute('data-select-id'));
+        if (card.getAttribute('data-select-kind') === 'folder') folders.push(id);
+        else files.push(id);
+      }
+    }
+    this.selectedFiles.set(files);
+    this.selectedFolders.set(folders);
+  }
+
+  protected endDragSelect(event: PointerEvent): void {
+    if (this.dragStart && this.dragMoved) {
+      // The pointerup is followed by a click on the card under it; that click
+      // must not open or toggle anything after a rectangle selection.
+      this.ignoreClickUntil = Date.now() + 300;
+    }
+    this.dragStart = null;
+    this.dragMoved = false;
+    this.dragRect.set(null);
+  }
+
+  // --- trash ---------------------------------------------------------------
+
+  protected async showTrash(): Promise<void> {
+    this.trashMode.set(true);
+    this.searchQuery.set('');
+    this.searchView.set(null);
+    this.clearSelection();
+    this.loading.set(true);
+    this.error.set('');
+    try {
+      this.trash.set(await this.api.trash());
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected leaveTrash(): void {
+    this.trashMode.set(false);
+    this.trash.set(null);
+    void this.loadHome();
+  }
+
+  protected async restoreFolder(folder: DriveFolder): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.api.restoreFolder(folder.id);
+      await this.showTrash();
+      this.ok.set(`Folder “${folder.name}” restored.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async restoreFile(file: DriveFile): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.api.restoreFile(file.id);
+      await this.showTrash();
+      this.ok.set(`“${file.name}” restored.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async purgeFolder(folder: DriveFolder): Promise<void> {
+    if (!window.confirm(`Permanently delete “${folder.name}” and everything inside it?`)) return;
+    this.busy.set(true);
+    try {
+      await this.api.purgeFolder(folder.id);
+      await this.showTrash();
+      this.ok.set(`Folder “${folder.name}” permanently deleted.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async purgeFile(file: DriveFile): Promise<void> {
+    if (!window.confirm(`Permanently delete “${file.name}”?`)) return;
+    this.busy.set(true);
+    try {
+      await this.api.purgeFile(file.id);
+      await this.showTrash();
+      this.ok.set(`“${file.name}” permanently deleted.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async emptyTrash(): Promise<void> {
+    const t = this.trash();
+    if (!t) return;
+    const count = (t.folders?.length ?? 0) + (t.files?.length ?? 0);
+    if (count === 0 || !window.confirm(`Permanently delete all ${count} items in the trash?`)) return;
+    this.busy.set(true);
+    try {
+      for (const file of t.files ?? []) await this.api.purgeFile(file.id);
+      for (const folder of t.folders ?? []) await this.api.purgeFolder(folder.id);
+      await this.showTrash();
+      this.ok.set('Trash emptied.');
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // --- versions ------------------------------------------------------------
+
+  protected async showVersions(file: DriveFile): Promise<void> {
+    this.versionsFile.set(file);
+    this.versions.set([]);
+    this.versionsLoading.set(true);
+    this.error.set('');
+    try {
+      const result = await this.api.fileVersions(file.id);
+      this.versionsFile.set(result.file);
+      this.versions.set(result.versions ?? []);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.versionsLoading.set(false);
+    }
+  }
+
+  protected closeVersions(): void {
+    this.versionsFile.set(null);
+    this.versions.set([]);
+  }
+
+  protected async downloadVersion(file: DriveFile, version: DriveVersion): Promise<void> {
+    this.busy.set(true);
+    try {
+      const blob = await this.api.blob(version.download_url);
+      this.saveBlob(blob, `version-${version.id}-${file.name}`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async restoreVersion(file: DriveFile, version: DriveVersion): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await this.api.restoreVersion(file.id, version.id);
+      this.ok.set(`“${file.name}” restored to the version from ${this.modifiedLabel(version.created_at)}.`);
+      await this.showVersions(file);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // --- search helpers -------------------------------------------------------
+
+  protected openContainingFolder(folderID?: number | null): void {
+    this.closeContext();
+    this.trashMode.set(false);
+    if (folderID && folderID > 0) {
+      void this.open(folderID);
+      return;
+    }
+    void this.goHome();
+  }
+
+  protected modifiedLabel(value: string): string {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return date.toLocaleString();
   }
 }
 
@@ -1553,6 +2244,7 @@ const CRAFT_DOCUMENTS: Record<CraftApp, { label: string; defaultName: string; mi
     label: 'DeckCraft presentation',
     defaultName: 'Presentation.pptx',
     mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    template: 'craft-templates/deckcraft.pptx',
   },
   pdfcraft: {
     label: 'PdfCraft document',
@@ -1569,11 +2261,13 @@ const CRAFT_DOCUMENTS: Record<CraftApp, { label: string; defaultName: string; mi
     label: 'VectorCraft artwork',
     defaultName: 'Artwork.vectorcraft',
     mime: 'application/json',
+    template: 'craft-templates/vectorcraft.vectorcraft',
   },
   filmcraft: {
     label: 'FilmCraft project',
     defaultName: 'Project.fcproj',
     mime: 'application/json',
+    template: 'craft-templates/filmcraft.fcproj',
   },
   lightcraft: {
     label: 'LightCraft library',
@@ -1584,6 +2278,7 @@ const CRAFT_DOCUMENTS: Record<CraftApp, { label: string; defaultName: string; mi
     label: 'EffectCraft composition',
     defaultName: 'Composition.ecproj',
     mime: 'application/json',
+    template: 'craft-templates/effectcraft.ecproj',
   },
   designcraft: {
     label: 'DesignCraft document',
@@ -1609,6 +2304,7 @@ const CRAFT_DOCUMENTS: Record<CraftApp, { label: string; defaultName: string; mi
     label: 'SoundCraft session',
     defaultName: 'Session.soundcraft',
     mime: 'application/octet-stream',
+    template: 'craft-templates/soundcraft.soundcraft',
   },
   'craft-anything': {
     label: 'Craft Anything project',

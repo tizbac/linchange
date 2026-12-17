@@ -25,6 +25,8 @@ test('the drive panel lists favourites and folders shared with the user', async 
   await signIn(page, USER);
   await page.goto('/files');
   await expect(page.getByRole('heading', { name: 'Files' })).toBeVisible();
+  // The drive starts in grid view; these steps exercise the list, so switch.
+  await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(page.getByText('Storage shared with mail')).toBeVisible();
 
   // The panel starts empty for a fresh account.
@@ -76,12 +78,13 @@ test('the drive panel lists favourites and folders shared with the user', async 
 
   // A reload keeps the folder from the URL and shows the uploaded files.
   await page.reload();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(page.locator('nav').getByText(folderName)).toHaveCount(1);
   await expect(page.locator('tbody tr').filter({ hasText: fileName })).toBeVisible({ timeout: 15000 });
   await expect(page.locator('tbody tr').filter({ hasText: droppedName })).toBeVisible();
 
   // Preview shows the text, then closes.
-  await fileRow.locator('td').first().click();
+  await fileRow.locator('td').nth(1).click();
   await expect(page.getByRole('heading', { name: fileName })).toBeVisible();
   await expect(page.getByText(content)).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
@@ -95,7 +98,7 @@ test('the drive panel lists favourites and folders shared with the user', async 
 
   // Grid and list views both show the folder.
   await page.getByRole('button', { name: 'Grid', exact: true }).click();
-  await expect(page.locator('div.grid').getByText(folderName)).toBeVisible();
+  await expect(page.locator('div[data-select-kind="folder"]').filter({ hasText: folderName })).toBeVisible();
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(folderRow).toBeVisible();
 
@@ -135,6 +138,7 @@ test('the drive panel lists favourites and folders shared with the user', async 
   const other = await browser.newPage();
   await signIn(other, MEMBER);
   await other.goto('/files');
+  await other.getByRole('button', { name: 'List', exact: true }).click();
   const otherPanel = other.locator('aside');
   await expect(otherPanel.getByRole('heading', { name: 'Shared with me' })).toBeVisible();
   await expect(otherPanel.getByRole('button', { name: folderName })).toBeVisible({ timeout: 15000 });

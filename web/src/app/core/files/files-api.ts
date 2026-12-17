@@ -31,6 +31,8 @@ export interface DriveFolder {
   level?: string;
   created_at: string;
   updated_at: string;
+  // Set while the folder sits in the trash.
+  trashed_at?: string;
   // True when the account has starred this folder.
   favorite?: boolean;
 }
@@ -43,6 +45,8 @@ export interface DriveFile {
   size: number;
   created_at: string;
   updated_at: string;
+  // Set while the file sits in the trash.
+  trashed_at?: string;
   download_url: string;
   craft_app?: CraftApp;
   craft_url?: string;
@@ -80,6 +84,37 @@ export interface DriveView {
   level: 'read' | 'write';
   owner: string;
   quota?: DriveQuota;
+  // The live file count in the folder, for infinite scroll.
+  files_total?: number;
+}
+
+export interface DriveVersion {
+  id: number;
+  file_id: number;
+  mime: string;
+  size: number;
+  created_at: string;
+  download_url: string;
+}
+
+export interface DriveVersions {
+  file: DriveFile;
+  versions: DriveVersion[];
+}
+
+export interface DriveTrash {
+  folders: DriveFolder[];
+  files: DriveFile[];
+  retain_days: number;
+}
+
+function pageQuery(offset: number, limit: number): string {
+  if (offset === 0 && limit === 0) return '';
+  const params = new URLSearchParams();
+  if (offset > 0) params.set('offset', String(offset));
+  if (limit > 0) params.set('limit', String(limit));
+  const q = params.toString();
+  return q ? `?${q}` : '';
 }
 
 // FilesApi is the document drive: the signed-in account's own folders and
@@ -90,12 +125,18 @@ export interface DriveView {
 export class FilesApi {
   private readonly http = inject(HttpClient);
 
-  home(): Promise<DriveView> {
-    return this.get('/files/');
+  home(offset = 0, limit = 200): Promise<DriveView> {
+    return this.get(`/files/${pageQuery(offset, limit)}`);
   }
 
   browse(folderID: number): Promise<DriveView> {
-    return this.get(`/files/folders/${folderID}`);
+    return this.get(`/files/folders/${folderID}${pageQuery(0, 0)}`);
+  }
+
+  // browsePage asks for one page of a folder's files; the UI starts with 200
+  // and appends the next pages while scrolling.
+  browsePage(folderID: number, offset: number, limit = 200): Promise<DriveView> {
+    return this.get(`/files/folders/${folderID}${pageQuery(offset, limit)}`);
   }
 
   search(query: string): Promise<DriveView> {
@@ -211,6 +252,83 @@ export class FilesApi {
     return favorite
       ? this.put(`/files/files/${fileID}/favorite`)
       : this.request('delete', `/files/files/${fileID}/favorite`);
+  }
+
+  // --- trash ---------------------------------------------------------------
+
+  trash(): Promise<DriveTrash> {
+    return this.get('/files/trash');
+  }
+
+  restoreFolder(id: number): Promise<DriveFolder> {
+    return this.post(`/files/trash/folders/${id}/restore`, {});
+  }
+
+  restoreFile(id: number): Promise<DriveFile> {
+    return this.post(`/files/trash/files/${id}/restore`, {});
+  }
+
+  purgeFolder(id: number): Promise<void> {
+    return this.request('delete', `/files/trash/folders/${id}`);
+  }
+
+  purgeFile(id: number): Promise<void> {
+    return this.request('delete', `/files/trash/files/${id}`);
+  }
+
+  // --- versions ------------------------------------------------------------
+
+  fileVersions(id: number): Promise<DriveVersions> {
+    return this.get(`/files/files/${id}/versions`);
+  }
+
+  restoreVersion(fileID: number, versionID: number): Promise<DriveFile> {
+    return this.post(`/files/files/${fileID}/versions/${versionID}/restore`, {});
+  }
+
+  // blob downloads a path that the server returns in a URL field, keeping the
+  // bearer token on the request through the auth interceptor.
+  blob(path: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(path, { responseType: 'blob' }));
+  }
+
+  // --- public file links and selected ZIPs ---------------------------------
+
+  fileLink(id: number): Promise<{ url: string; token: string; file_id: number }> {
+    return this.post(`/files/files/${id}/link`, {});
+  }
+
+  zipSelection(folderIDs: number[], fileIDs: number[]): Promise<Blob> {
+    return firstValueFrom(
+      this.http.post(`${API}/files/zip`, { folder_ids: folderIDs, file_ids: fileIDs }, {
+        responseType: 'blob',
+      }),
+    );
+  }
+
+  // uploadMailAttachment stores one attachment in the drive's Mail attachments
+  // folder and returns its public file link. The composer uses it when the
+  // total attachment size crosses the configured threshold.
+  uploadMailAttachment(file: File): Promise<{ file: DriveFile; url: string; token: string }> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return firstValueFrom(
+      this.http.post<{ file: DriveFile; url: string; token: string }>(
+        `${API}/files/mail-attachments`, form,
+      ),
+    );
+  }
+
+  // --- craft settings ------------------------------------------------------
+
+  craftSettings(app: string): Promise<Record<string, unknown>> {
+    return this.get(`/files/craft-settings/${encodeURIComponent(app)}`);
+  }
+
+  saveCraftSettings(app: string, settings: Record<string, unknown>): Promise<void> {
+    return firstValueFrom(
+      this.http.put<void>(`${API}/files/craft-settings/${encodeURIComponent(app)}`, settings),
+    );
   }
 
   private get<T>(path: string): Promise<T> {
