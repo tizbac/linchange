@@ -334,7 +334,7 @@ interface DroppedNode {
               <span>{{ searchQuery() ? 'No match in this drive.' : 'This folder is empty. Upload a file or create a folder.' }}</span>
             </p>
           } @else if (viewMode() === 'list') {
-            <table #fileList class="w-full" [class.select-none]="dragging()"
+            <table #fileList class="w-full table-fixed" [class.select-none]="dragging()"
               (click)="clearSelectionFromSurface($event)"
               (pointerdown)="startDragSelect($event)"
               (pointermove)="dragSelect($event)"
@@ -346,10 +346,10 @@ interface DroppedNode {
                     <span class="sr-only">Select</span>
                   </th>
                   <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.name">Name</th>
-                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.type">Type</th>
-                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.size">Size</th>
-                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.modified">Modified</th>
-                  <th class="px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500" i18n="@@files.actions">Actions</th>
+                  <th class="w-32 px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.type">Type</th>
+                  <th class="w-20 px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.size">Size</th>
+                  <th class="w-40 px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.modified">Modified</th>
+                  <th class="w-28 px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500" i18n="@@files.actions">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
