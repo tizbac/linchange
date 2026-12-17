@@ -51,6 +51,18 @@ type Health struct {
 type Files struct {
 	// MaxUploadBytes bounds one file. Zero keeps the built-in 100 MiB.
 	MaxUploadBytes int64 `yaml:"max_upload_bytes"`
+	// VersionSmallMaxBytes and VersionSmallKeep control how many replaced
+	// versions of a file below the small size threshold are kept. The default
+	// is 32 versions for files below 5 MiB.
+	VersionSmallMaxBytes int64 `yaml:"version_small_max_bytes"`
+	VersionSmallKeep     int   `yaml:"version_small_keep"`
+	// VersionMediumMaxBytes and VersionMediumKeep apply to files below the
+	// medium threshold. The default is 4 versions for files below 20 MiB.
+	VersionMediumMaxBytes int64 `yaml:"version_medium_max_bytes"`
+	VersionMediumKeep     int   `yaml:"version_medium_keep"`
+	// TrashRetainDays is how long a deleted item stays in the trash before it
+	// is permanently removed. The default is 30 days.
+	TrashRetainDays int `yaml:"trash_retain_days"`
 	// Craft is the set of external editors a file can be opened with.
 	Craft Craft `yaml:"craft"`
 }
@@ -394,6 +406,10 @@ type Mail struct {
 	RecipientsPerMessage int `yaml:"recipients_per_message"`
 	// MaxMessageBytes caps a single message at delivery time.
 	MaxMessageBytes int64 `yaml:"max_message_bytes"`
+	// AttachmentLinkThresholdBytes is the total attachment size above which
+	// the composer stores files in the drive and adds public links to the
+	// message instead of attaching them. Zero keeps the built-in 20 MiB.
+	AttachmentLinkThresholdBytes int64 `yaml:"attachment_link_threshold_bytes"`
 	// DkimPrivateKeyEncryptionKey encrypts DKIM private keys at rest. It is
 	// required whenever outbound signing is enabled.
 	DkimPrivateKeyEncryptionKey string `yaml:"dkim_private_key_encryption_key"`

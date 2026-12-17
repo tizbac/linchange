@@ -523,6 +523,13 @@ func (a *App) Serve(ctx context.Context) error {
 		a.imports.Start(ctx)
 	}
 
+	// The drive's trash retention runs in the background: the first pass runs
+	// immediately, so a server that was stopped for longer than the retention
+	// window clears the expired items without waiting a day.
+	if a.HTTPServer != nil {
+		a.HTTPServer.StartDriveMaintenance(ctx)
+	}
+
 	if a.deliveryPool != nil {
 		a.deliveryPool.Start(ctx)
 		go a.runDSNProcessor(ctx)

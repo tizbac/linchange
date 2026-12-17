@@ -16,6 +16,8 @@ type DriveFolder struct {
 	Name      string    `db:"name"`
 	CreatedAt time.Time `db:"created_at"`
 	UpdatedAt time.Time `db:"updated_at"`
+	// TrashedAt is set while the folder sits in the trash; a live folder has nil.
+	TrashedAt *time.Time `db:"trashed_at"`
 }
 
 // DriveFile is one stored file. The bytes live in the blob store under
@@ -30,6 +32,8 @@ type DriveFile struct {
 	CreatedBy  string    `db:"created_by"`
 	CreatedAt  time.Time `db:"created_at"`
 	UpdatedAt  time.Time `db:"updated_at"`
+	// TrashedAt is set while the file sits in the trash; a live file has nil.
+	TrashedAt *time.Time `db:"trashed_at"`
 }
 
 // DriveShare is one grant on a folder: a named person, an organization group,
@@ -65,7 +69,7 @@ type DriveFolders struct{}
 // NewDriveFolders returns the repository.
 func NewDriveFolders() *DriveFolders { return &DriveFolders{} }
 
-const driveFolderColumns = `id, owner, parent_id, name, created_at, updated_at`
+const driveFolderColumns = `id, owner, parent_id, name, created_at, updated_at, trashed_at`
 
 // EnsureRoot returns an account's drive root, creating it on first use. Every
 // account has one; asking twice must not make a second folder.
@@ -120,7 +124,7 @@ func (d *DriveFolders) Children(ctx context.Context, q Querier, folderID int64) 
 	err := q.SelectContext(ctx, &out, `
 		SELECT `+driveFolderColumns+`
 		FROM drive_folders
-		WHERE parent_id = $1
+		WHERE parent_id = $1 AND trashed_at IS NULL
 		ORDER BY lower(name)`, folderID)
 	if err != nil {
 		return nil, fmt.Errorf("store: listing drive folders: %w", err)
@@ -134,7 +138,8 @@ func (d *DriveFolders) GetByName(ctx context.Context, q Querier, parentID int64,
 	err := q.GetContext(ctx, &out, `
 		SELECT `+driveFolderColumns+`
 		FROM drive_folders
-		WHERE parent_id = $1 AND lower(name) = lower($2)`, parentID, strings.TrimSpace(name))
+		WHERE parent_id = $1 AND lower(name) = lower($2) AND trashed_at IS NULL`,
+		parentID, strings.TrimSpace(name))
 	if IsNotFound(err) {
 		return DriveFolder{}, ErrNotFound
 	}
@@ -156,7 +161,8 @@ func (d *DriveFolders) CreateFolder(ctx context.Context, q Querier, owner string
 		VALUES ($1, $2, $3)
 		RETURNING `+driveFolderColumns,
 		strings.ToLower(owner), parent, name).Scan(
-		&out.ID, &out.Owner, &out.ParentID, &out.Name, &out.CreatedAt, &out.UpdatedAt)
+		&out.ID, &out.Owner, &out.ParentID, &out.Name, &out.CreatedAt, &out.UpdatedAt,
+		&out.TrashedAt)
 	if IsConflict(err) {
 		return DriveFolder{}, ErrConflict
 	}
@@ -208,10 +214,10 @@ func (d *DriveFolders) Ancestors(ctx context.Context, q Querier, id int64) ([]Dr
 	var out []DriveFolder
 	err := q.SelectContext(ctx, &out, `
 		WITH RECURSIVE chain AS (
-		    SELECT id, owner, parent_id, name, created_at, updated_at
+		    SELECT id, owner, parent_id, name, created_at, updated_at, trashed_at
 		    FROM drive_folders WHERE id = $1
 		    UNION ALL
-		    SELECT f.id, f.owner, f.parent_id, f.name, f.created_at, f.updated_at
+		    SELECT f.id, f.owner, f.parent_id, f.name, f.created_at, f.updated_at, f.trashed_at
 		    FROM drive_folders f
 		    JOIN chain c ON f.id = c.parent_id
 		)
@@ -229,7 +235,7 @@ type DriveFiles struct{}
 func NewDriveFiles() *DriveFiles { return &DriveFiles{} }
 
 const driveFileColumns = `id, folder_id, name, mime, size, blob_sha256,
-	created_by, created_at, updated_at`
+	created_by, created_at, updated_at, trashed_at`
 
 // Files returns the files directly inside a folder, ordered by name.
 func (f *DriveFiles) Files(ctx context.Context, q Querier, folderID int64) ([]DriveFile, error) {
@@ -237,7 +243,7 @@ func (f *DriveFiles) Files(ctx context.Context, q Querier, folderID int64) ([]Dr
 	err := q.SelectContext(ctx, &out, `
 		SELECT `+driveFileColumns+`
 		FROM drive_files
-		WHERE folder_id = $1
+		WHERE folder_id = $1 AND trashed_at IS NULL
 		ORDER BY lower(name)`, folderID)
 	if err != nil {
 		return nil, fmt.Errorf("store: listing drive files: %w", err)
@@ -266,7 +272,8 @@ func (f *DriveFiles) GetByName(ctx context.Context, q Querier, folderID int64, n
 	err := q.GetContext(ctx, &out, `
 		SELECT `+driveFileColumns+`
 		FROM drive_files
-		WHERE folder_id = $1 AND name = $2`, folderID, strings.TrimSpace(name))
+		WHERE folder_id = $1 AND name = $2 AND trashed_at IS NULL`,
+		folderID, strings.TrimSpace(name))
 	if IsNotFound(err) {
 		return DriveFile{}, ErrNotFound
 	}
@@ -287,7 +294,7 @@ func (f *DriveFiles) CreateFile(ctx context.Context, q Querier, in DriveFile) (D
 		in.FolderID, in.Name, in.MIME, in.Size, in.BlobSHA256,
 		strings.ToLower(in.CreatedBy)).Scan(
 		&out.ID, &out.FolderID, &out.Name, &out.MIME, &out.Size, &out.BlobSHA256,
-		&out.CreatedBy, &out.CreatedAt, &out.UpdatedAt)
+		&out.CreatedBy, &out.CreatedAt, &out.UpdatedAt, &out.TrashedAt)
 	if IsConflict(err) {
 		return DriveFile{}, ErrConflict
 	}
@@ -481,7 +488,7 @@ func (f *DriveFavorites) FavoriteFolders(ctx context.Context, q Querier, owner s
 	err := q.SelectContext(ctx, &out, `
 		SELECT `+driveFolderColumns+`
 		FROM drive_folders
-		WHERE id IN (SELECT folder_id FROM drive_favorites
+		WHERE trashed_at IS NULL AND id IN (SELECT folder_id FROM drive_favorites
 		             WHERE owner = $1 AND folder_id IS NOT NULL)
 		ORDER BY lower(name)`, strings.ToLower(strings.TrimSpace(owner)))
 	if err != nil {
@@ -495,9 +502,9 @@ func (f *DriveFavorites) FavoriteFiles(ctx context.Context, q Querier, owner str
 	var out []DriveFile
 	err := q.SelectContext(ctx, &out, `
 		SELECT f.id, f.folder_id, f.name, f.mime, f.size, f.blob_sha256,
-		       f.created_by, f.created_at, f.updated_at
+		       f.created_by, f.created_at, f.updated_at, f.trashed_at
 		FROM drive_files f
-		WHERE f.id IN (SELECT file_id FROM drive_favorites
+		WHERE f.trashed_at IS NULL AND f.id IN (SELECT file_id FROM drive_favorites
 		               WHERE owner = $1 AND file_id IS NOT NULL)
 		ORDER BY lower(f.name)`, strings.ToLower(strings.TrimSpace(owner)))
 	if err != nil {
@@ -550,6 +557,335 @@ func (f *DriveFavorites) RemoveFile(ctx context.Context, q Querier, owner string
 		strings.ToLower(strings.TrimSpace(owner)), fileID)
 	if err != nil {
 		return fmt.Errorf("store: removing a favourite file: %w", err)
+	}
+	return nil
+}
+
+// FilesPage returns one page of a folder's files plus the total number of live
+// files in the folder. A zero limit returns every file, which is what WebDAV
+// needs; the browser asks for pages of 200.
+func (f *DriveFiles) FilesPage(ctx context.Context, q Querier, folderID int64, limit, offset int) ([]DriveFile, int64, error) {
+	var total int64
+	if err := q.GetContext(ctx, &total, `
+		SELECT count(*) FROM drive_files
+		WHERE folder_id = $1 AND trashed_at IS NULL`, folderID); err != nil {
+		return nil, 0, fmt.Errorf("store: counting drive files: %w", err)
+	}
+	query := `
+		SELECT ` + driveFileColumns + `
+		FROM drive_files
+		WHERE folder_id = $1 AND trashed_at IS NULL
+		ORDER BY lower(name)`
+	args := []any{folderID}
+	if limit > 0 {
+		query += ` LIMIT $2 OFFSET $3`
+		args = append(args, limit, offset)
+	}
+	var out []DriveFile
+	if err := q.SelectContext(ctx, &out, query, args...); err != nil {
+		return nil, 0, fmt.Errorf("store: listing drive files: %w", err)
+	}
+	return out, total, nil
+}
+
+// TrashFolder moves a folder into the trash. Descendants keep their own state;
+// the folder's trashed_at hides the whole tree and a restore brings back the
+// children that were not separately trashed.
+func (d *DriveFolders) TrashFolder(ctx context.Context, q Querier, id int64) error {
+	res, err := q.ExecContext(ctx, `
+		UPDATE drive_folders SET trashed_at = now()
+		WHERE id = $1 AND trashed_at IS NULL`, id)
+	if err != nil {
+		return fmt.Errorf("store: trashing a drive folder: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// RestoreFolder takes a folder out of the trash. A live folder with the same
+// name is a conflict, because two rows cannot share a name.
+func (d *DriveFolders) RestoreFolder(ctx context.Context, q Querier, id int64) error {
+	res, err := q.ExecContext(ctx, `
+		UPDATE drive_folders SET trashed_at = NULL, updated_at = now()
+		WHERE id = $1 AND trashed_at IS NOT NULL`, id)
+	if err != nil {
+		if IsConflict(err) {
+			return ErrConflict
+		}
+		return fmt.Errorf("store: restoring a drive folder: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// PurgeFolder permanently deletes a trashed folder; descendants cascade.
+func (d *DriveFolders) PurgeFolder(ctx context.Context, q Querier, id int64) error {
+	res, err := q.ExecContext(ctx, `DELETE FROM drive_folders WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("store: purging a drive folder: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// TrashedFolders lists the folders in an owner's trash, newest first.
+func (d *DriveFolders) TrashedFolders(ctx context.Context, q Querier, owner string) ([]DriveFolder, error) {
+	var out []DriveFolder
+	err := q.SelectContext(ctx, &out, `
+		SELECT `+driveFolderColumns+`
+		FROM drive_folders
+		WHERE owner = $1 AND trashed_at IS NOT NULL
+		ORDER BY trashed_at DESC, lower(name)`, strings.ToLower(strings.TrimSpace(owner)))
+	if err != nil {
+		return nil, fmt.Errorf("store: listing trashed drive folders: %w", err)
+	}
+	return out, nil
+}
+
+// TrashedFiles lists the files in an owner's trash, newest first.
+func (f *DriveFiles) TrashedFiles(ctx context.Context, q Querier, owner string) ([]DriveFile, error) {
+	var out []DriveFile
+	err := q.SelectContext(ctx, &out, `
+		SELECT f.id, f.folder_id, f.name, f.mime, f.size, f.blob_sha256,
+		       f.created_by, f.created_at, f.updated_at, f.trashed_at
+		FROM drive_files f
+		JOIN drive_folders d ON d.id = f.folder_id
+		WHERE d.owner = $1 AND f.trashed_at IS NOT NULL
+		ORDER BY f.trashed_at DESC, lower(f.name)`, strings.ToLower(strings.TrimSpace(owner)))
+	if err != nil {
+		return nil, fmt.Errorf("store: listing trashed drive files: %w", err)
+	}
+	return out, nil
+}
+
+// TrashFile moves one file into the trash.
+func (f *DriveFiles) TrashFile(ctx context.Context, q Querier, id int64) error {
+	res, err := q.ExecContext(ctx, `
+		UPDATE drive_files SET trashed_at = now()
+		WHERE id = $1 AND trashed_at IS NULL`, id)
+	if err != nil {
+		return fmt.Errorf("store: trashing a drive file: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// RestoreFile takes one file out of the trash.
+func (f *DriveFiles) RestoreFile(ctx context.Context, q Querier, id int64) error {
+	res, err := q.ExecContext(ctx, `
+		UPDATE drive_files SET trashed_at = NULL, updated_at = now()
+		WHERE id = $1 AND trashed_at IS NOT NULL`, id)
+	if err != nil {
+		if IsConflict(err) {
+			return ErrConflict
+		}
+		return fmt.Errorf("store: restoring a drive file: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// PurgeFile permanently deletes one trashed file.
+func (f *DriveFiles) PurgeFile(ctx context.Context, q Querier, id int64) error {
+	res, err := q.ExecContext(ctx, `DELETE FROM drive_files WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("store: purging a drive file: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// DriveFileVersion is a replaced copy of one file's bytes.
+type DriveFileVersion struct {
+	ID         int64     `db:"id"`
+	FileID     int64     `db:"file_id"`
+	MIME       string    `db:"mime"`
+	Size       int64     `db:"size"`
+	BlobSHA256 []byte    `db:"blob_sha256"`
+	CreatedBy  string    `db:"created_by"`
+	CreatedAt  time.Time `db:"created_at"`
+}
+
+// DriveFileVersions reads and writes drive_file_versions.
+type DriveFileVersions struct{}
+
+// NewDriveFileVersions returns the repository.
+func NewDriveFileVersions() *DriveFileVersions { return &DriveFileVersions{} }
+
+const driveFileVersionColumns = `id, file_id, mime, size, blob_sha256,
+	created_by, created_at`
+
+// AddVersion records the bytes a save replaced.
+func (v *DriveFileVersions) AddVersion(ctx context.Context, q Querier, in DriveFileVersion) error {
+	_, err := q.ExecContext(ctx, `
+		INSERT INTO drive_file_versions (file_id, mime, size, blob_sha256, created_by)
+		VALUES ($1, $2, $3, $4, $5)`,
+		in.FileID, in.MIME, in.Size, in.BlobSHA256, strings.ToLower(in.CreatedBy))
+	if err != nil {
+		return fmt.Errorf("store: recording a drive file version: %w", err)
+	}
+	return nil
+}
+
+// Versions returns a file's historical versions, newest first.
+func (v *DriveFileVersions) Versions(ctx context.Context, q Querier, fileID int64) ([]DriveFileVersion, error) {
+	var out []DriveFileVersion
+	err := q.SelectContext(ctx, &out, `
+		SELECT `+driveFileVersionColumns+`
+		FROM drive_file_versions
+		WHERE file_id = $1
+		ORDER BY created_at DESC, id DESC`, fileID)
+	if err != nil {
+		return nil, fmt.Errorf("store: listing drive file versions: %w", err)
+	}
+	return out, nil
+}
+
+// GetVersion returns one historical version by id.
+func (v *DriveFileVersions) GetVersion(ctx context.Context, q Querier, id int64) (DriveFileVersion, error) {
+	var out DriveFileVersion
+	err := q.GetContext(ctx, &out, `
+		SELECT `+driveFileVersionColumns+` FROM drive_file_versions WHERE id = $1`, id)
+	if IsNotFound(err) {
+		return DriveFileVersion{}, ErrNotFound
+	}
+	if err != nil {
+		return DriveFileVersion{}, fmt.Errorf("store: reading a drive file version: %w", err)
+	}
+	return out, nil
+}
+
+// PruneVersions keeps the newest keep versions of a file and deletes the rest.
+func (v *DriveFileVersions) PruneVersions(ctx context.Context, q Querier, fileID int64, keep int) error {
+	if keep < 0 {
+		keep = 0
+	}
+	_, err := q.ExecContext(ctx, `
+		DELETE FROM drive_file_versions
+		WHERE file_id = $1 AND id NOT IN (
+		    SELECT id FROM drive_file_versions
+		    WHERE file_id = $1
+		    ORDER BY created_at DESC, id DESC
+		    LIMIT $2
+		)`, fileID, keep)
+	if err != nil {
+		return fmt.Errorf("store: pruning drive file versions: %w", err)
+	}
+	return nil
+}
+
+// DriveFileLink is a capability token for one file, used by a mail message
+// whose attachments were too large to travel with it.
+type DriveFileLink struct {
+	ID        int64     `db:"id"`
+	FileID    int64     `db:"file_id"`
+	Token     string    `db:"token"`
+	CreatedBy string    `db:"created_by"`
+	CreatedAt time.Time `db:"created_at"`
+}
+
+// DriveFileLinks reads and writes drive_file_links.
+type DriveFileLinks struct{}
+
+// NewDriveFileLinks returns the repository.
+func NewDriveFileLinks() *DriveFileLinks { return &DriveFileLinks{} }
+
+// LinkByFile returns the link for a file, if one exists.
+func (l *DriveFileLinks) LinkByFile(ctx context.Context, q Querier, fileID int64) (DriveFileLink, error) {
+	var out DriveFileLink
+	err := q.GetContext(ctx, &out, `
+		SELECT id, file_id, token, created_by, created_at
+		FROM drive_file_links WHERE file_id = $1`, fileID)
+	if IsNotFound(err) {
+		return DriveFileLink{}, ErrNotFound
+	}
+	if err != nil {
+		return DriveFileLink{}, fmt.Errorf("store: reading a drive file link: %w", err)
+	}
+	return out, nil
+}
+
+// CreateLink stores one link. The service checks for an existing link first, so
+// a file keeps the same URL across messages.
+func (l *DriveFileLinks) CreateLink(ctx context.Context, q Querier, in DriveFileLink) (DriveFileLink, error) {
+	var out DriveFileLink
+	err := q.QueryRowxContext(ctx, `
+		INSERT INTO drive_file_links (file_id, token, created_by)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (file_id) DO UPDATE SET created_by = drive_file_links.created_by
+		RETURNING id, file_id, token, created_by, created_at`,
+		in.FileID, in.Token, strings.ToLower(in.CreatedBy)).Scan(
+		&out.ID, &out.FileID, &out.Token, &out.CreatedBy, &out.CreatedAt)
+	if IsConflict(err) {
+		return DriveFileLink{}, ErrConflict
+	}
+	if err != nil {
+		return DriveFileLink{}, fmt.Errorf("store: creating a drive file link: %w", err)
+	}
+	return out, nil
+}
+
+// LinkByToken returns the file a public file link names.
+func (l *DriveFileLinks) LinkByToken(ctx context.Context, q Querier, token string) (DriveFileLink, error) {
+	var out DriveFileLink
+	err := q.GetContext(ctx, &out, `
+		SELECT id, file_id, token, created_by, created_at
+		FROM drive_file_links WHERE token = $1`, strings.TrimSpace(token))
+	if IsNotFound(err) {
+		return DriveFileLink{}, ErrNotFound
+	}
+	if err != nil {
+		return DriveFileLink{}, fmt.Errorf("store: reading a drive file link: %w", err)
+	}
+	return out, nil
+}
+
+// CraftSettings reads and writes per-account craft app settings.
+type CraftSettings struct{}
+
+// NewCraftSettings returns the repository.
+func NewCraftSettings() *CraftSettings { return &CraftSettings{} }
+
+// Get returns a user's saved settings for one craft app, or nil when none exist.
+func (c *CraftSettings) Get(ctx context.Context, q Querier, address, app string) ([]byte, error) {
+	var raw string
+	err := q.GetContext(ctx, &raw, `
+		SELECT settings FROM user_craft_settings
+		WHERE address = $1 AND app = $2`, strings.ToLower(strings.TrimSpace(address)), app)
+	if IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: reading craft settings: %w", err)
+	}
+	return []byte(raw), nil
+}
+
+// Set stores a user's settings for one craft app.
+func (c *CraftSettings) Set(ctx context.Context, q Querier, address, app string, settings []byte) error {
+	if settings == nil {
+		settings = []byte("{}")
+	}
+	_, err := q.ExecContext(ctx, `
+		INSERT INTO user_craft_settings (address, app, settings)
+		VALUES ($1, $2, $3::jsonb)
+		ON CONFLICT (address, app) DO UPDATE
+		    SET settings = EXCLUDED.settings, updated_at = now()`,
+		strings.ToLower(strings.TrimSpace(address)), app, string(settings))
+	if err != nil {
+		return fmt.Errorf("store: saving craft settings: %w", err)
 	}
 	return nil
 }

@@ -12,6 +12,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -57,6 +58,17 @@ const maxZipBytes = int64(512 << 20)
 // defaultMaxUploadBytes is the upload bound when configuration leaves it unset.
 const defaultMaxUploadBytes = 100 << 20
 
+// Versioning defaults. A file below 5 MiB keeps 32 replaced copies; below
+// 20 MiB it keeps 4. Larger files keep none, because the bytes are expensive
+// and the recent copy is usually what matters.
+const (
+	defaultVersionSmallMaxBytes  = 5 << 20
+	defaultVersionSmallKeep      = 32
+	defaultVersionMediumMaxBytes = 20 << 20
+	defaultVersionMediumKeep     = 4
+	defaultTrashRetainDays       = 30
+)
+
 // defaultQuotaBytes is the fallback mailbox quota when an account inherits
 // nothing, matching the mail delivery path.
 const defaultQuotaBytes = 10_737_418_240
@@ -92,11 +104,21 @@ type Service struct {
 	craft     CraftApps
 	folders   *store.DriveFolders
 	files     *store.DriveFiles
+	versions  *store.DriveFileVersions
+	fileLinks *store.DriveFileLinks
+	craftSet  *store.CraftSettings
 	shares    *store.DriveShares
 	favs      *store.DriveFavorites
 	groups    *store.Groups
 	quotas    *store.Quotas
 	users     *store.Users
+
+	// Versioning and trash policy, from the deployment configuration.
+	versionSmallMax   int64
+	versionSmallKeep  int
+	versionMediumMax  int64
+	versionMediumKeep int
+	trashRetainDays   int
 
 	// Craft app open grants: a short-lived capability URL lets a web app that
 	// has no host bridge (SolidCraft) fetch a file without the SPA's bearer
@@ -120,6 +142,14 @@ type Options struct {
 	MaxUploadBytes int64
 	Craft          config.Craft
 	Logger         *slog.Logger
+	// VersionSmallMaxBytes, VersionSmallKeep, VersionMediumMaxBytes and
+	// VersionMediumKeep choose how many replaced copies a file keeps. Zero
+	// values fall back to 5 MiB / 32 and 20 MiB / 4.
+	VersionSmallMaxBytes  int64
+	VersionSmallKeep      int
+	VersionMediumMaxBytes int64
+	VersionMediumKeep     int
+	TrashRetainDays       int
 }
 
 // New builds the drive service.
@@ -135,11 +165,40 @@ func New(opts Options) (*Service, error) {
 	if maxUpload <= 0 {
 		maxUpload = defaultMaxUploadBytes
 	}
+	smallMax := opts.VersionSmallMaxBytes
+	if smallMax <= 0 {
+		smallMax = defaultVersionSmallMaxBytes
+	}
+	smallKeep := opts.VersionSmallKeep
+	if smallKeep < 0 {
+		smallKeep = 0
+	} else if opts.VersionSmallKeep == 0 {
+		smallKeep = defaultVersionSmallKeep
+	}
+	mediumMax := opts.VersionMediumMaxBytes
+	if mediumMax <= 0 {
+		mediumMax = defaultVersionMediumMaxBytes
+	}
+	mediumKeep := opts.VersionMediumKeep
+	if mediumKeep < 0 {
+		mediumKeep = 0
+	} else if opts.VersionMediumKeep == 0 {
+		mediumKeep = defaultVersionMediumKeep
+	}
+	trashDays := opts.TrashRetainDays
+	if trashDays <= 0 {
+		trashDays = defaultTrashRetainDays
+	}
 	return &Service{
-		db:        opts.DB,
-		blobs:     opts.Blobs,
-		log:       log,
-		maxUpload: maxUpload,
+		db:                opts.DB,
+		blobs:             opts.Blobs,
+		log:               log,
+		maxUpload:         maxUpload,
+		versionSmallMax:   smallMax,
+		versionSmallKeep:  smallKeep,
+		versionMediumMax:  mediumMax,
+		versionMediumKeep: mediumKeep,
+		trashRetainDays:   trashDays,
 		craft: CraftApps{
 			WordCraftURL:     opts.Craft.WordCraftURL,
 			GridCraftURL:     opts.Craft.GridCraftURL,
@@ -161,6 +220,9 @@ func New(opts Options) (*Service, error) {
 		},
 		folders:    store.NewDriveFolders(),
 		files:      store.NewDriveFiles(),
+		versions:   store.NewDriveFileVersions(),
+		fileLinks:  store.NewDriveFileLinks(),
+		craftSet:   store.NewCraftSettings(),
 		shares:     store.NewDriveShares(),
 		favs:       store.NewDriveFavorites(),
 		groups:     store.NewGroups(),
@@ -278,6 +340,9 @@ func (s *Service) level(ctx context.Context, owner string, folderID int64) (stri
 	if err != nil {
 		return "", err
 	}
+	if folder.TrashedAt != nil {
+		return "", store.ErrNotFound
+	}
 	if strings.EqualFold(folder.Owner, owner) {
 		return store.DriveShareWrite, nil
 	}
@@ -344,14 +409,24 @@ type BrowseResult struct {
 	Breadcrumb []store.DriveFolder
 	Folders    []store.DriveFolder
 	Files      []store.DriveFile
+	// FilesTotal is the number of live files in the folder, so the UI can
+	// load the next page while it scrolls.
+	FilesTotal int64
 	Shares     []store.DriveShare
 	Level      string
 	// Owner is the account whose drive this is.
 	Owner string
 }
 
-// Browse returns a folder the caller may read.
+// Browse returns a folder the caller may read. It lists every file; the web
+// route uses BrowsePage so a large folder arrives in pages.
 func (s *Service) Browse(ctx context.Context, owner string, folderID int64) (BrowseResult, error) {
+	return s.BrowsePage(ctx, owner, folderID, 0, 0)
+}
+
+// BrowsePage returns one page of a folder's files. A zero limit means every
+// file. FilesTotal is always the live count in the folder.
+func (s *Service) BrowsePage(ctx context.Context, owner string, folderID int64, offset, limit int) (BrowseResult, error) {
 	level, err := s.level(ctx, owner, folderID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -362,6 +437,9 @@ func (s *Service) Browse(ctx context.Context, owner string, folderID int64) (Bro
 	folder, err := s.folders.Get(ctx, s.db, folderID)
 	if err != nil {
 		return BrowseResult{}, err
+	}
+	if folder.TrashedAt != nil {
+		return BrowseResult{}, ErrNotFound
 	}
 	out := BrowseResult{
 		Folder:  folder,
@@ -375,11 +453,12 @@ func (s *Service) Browse(ctx context.Context, owner string, folderID int64) (Bro
 		return BrowseResult{}, err
 	}
 	out.Folders = children
-	list, err := s.files.Files(ctx, s.db, folderID)
+	list, total, err := s.files.FilesPage(ctx, s.db, folderID, limit, offset)
 	if err != nil {
 		return BrowseResult{}, err
 	}
 	out.Files = list
+	out.FilesTotal = total
 	chain, err := s.folders.Ancestors(ctx, s.db, folderID)
 	if err != nil {
 		return BrowseResult{}, err
@@ -471,7 +550,9 @@ func (s *Service) UpdateFolder(ctx context.Context, owner string, folderID int64
 	return s.folders.Get(ctx, s.db, folderID)
 }
 
-// DeleteFolder removes a folder, its descendants and their files.
+// DeleteFolder moves a folder and everything under it into the trash. The
+// bytes stay in the shared quota until the trash is emptied, so a restore does
+// not have to put anything back.
 func (s *Service) DeleteFolder(ctx context.Context, owner string, folderID int64) error {
 	if err := s.requireWrite(ctx, owner, folderID); err != nil {
 		return err
@@ -483,36 +564,26 @@ func (s *Service) DeleteFolder(ctx context.Context, owner string, folderID int64
 	if folder.ParentID == nil {
 		return fmt.Errorf("%w: the drive root cannot be deleted", ErrInvalid)
 	}
-	// Collect the bytes this subtree holds so the shared quota is released in
-	// the same transaction as the rows.
-	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
-		bytes, err := s.subtreeBytes(ctx, tx, folderID)
-		if err != nil {
-			return err
-		}
-		if err := s.folders.DeleteFolder(ctx, tx, folderID); err != nil {
-			return err
-		}
-		if bytes > 0 {
-			if _, err := s.quotas.AdjustBytes(ctx, tx, folder.Owner, -bytes); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	return translate(err)
+	return translate(s.folders.TrashFolder(ctx, s.db, folderID))
 }
 
-// subtreeBytes sums the file sizes under a folder, including descendants.
-func (s *Service) subtreeBytes(ctx context.Context, q store.Querier, folderID int64) (int64, error) {
+// subtreeBytes sums the file sizes under a folder, including descendants. With
+// includeTrashed false it counts only live files, which is what a ZIP should
+// contain; the trash purge counts everything that will be deleted.
+func (s *Service) subtreeBytes(ctx context.Context, q store.Querier, folderID int64, includeTrashed bool) (int64, error) {
 	var bytes int64
+	filter := "trashed_at IS NULL"
+	if includeTrashed {
+		filter = "TRUE"
+	}
 	err := q.GetContext(ctx, &bytes, `
 		WITH RECURSIVE sub AS (
 		    SELECT id FROM drive_folders WHERE id = $1
 		    UNION ALL
 		    SELECT f.id FROM drive_folders f JOIN sub s ON f.parent_id = s.id
 		)
-		SELECT COALESCE(sum(size), 0) FROM drive_files WHERE folder_id IN (SELECT id FROM sub)`, folderID)
+		SELECT COALESCE(sum(size), 0) FROM drive_files
+		WHERE folder_id IN (SELECT id FROM sub) AND `+filter, folderID)
 	if err != nil {
 		return 0, fmt.Errorf("files: summing a folder's bytes: %w", err)
 	}
@@ -587,6 +658,9 @@ func (s *Service) Replace(ctx context.Context, owner string, fileID int64, mime 
 	if err != nil {
 		return store.DriveFile{}, translate(err)
 	}
+	if file.TrashedAt != nil {
+		return store.DriveFile{}, ErrNotFound
+	}
 	if err := s.requireWrite(ctx, owner, file.FolderID); err != nil {
 		return store.DriveFile{}, err
 	}
@@ -612,12 +686,26 @@ func (s *Service) Replace(ctx context.Context, owner string, fileID int64, mime 
 		return store.DriveFile{}, fmt.Errorf("files: storing the file: %w", err)
 	}
 	delta := size - file.Size
+	var keep int
 	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
 		if delta > 0 {
 			if err := s.checkQuota(ctx, tx, folder.Owner, delta); err != nil {
 				return err
 			}
 		}
+		// The bytes being replaced become a historical version before the row
+		// points at the new digest. Versions cost no quota: the blob store is
+		// content-addressed, so an old digest is usually already stored.
+		if err := s.versions.AddVersion(ctx, tx, store.DriveFileVersion{
+			FileID:     fileID,
+			MIME:       file.MIME,
+			Size:       file.Size,
+			BlobSHA256: file.BlobSHA256,
+			CreatedBy:  owner,
+		}); err != nil {
+			return err
+		}
+		keep = s.versionKeepForSize(size)
 		if err := s.files.UpdateFile(ctx, tx, fileID, "", nil, mime, size, digest[:]); err != nil {
 			return err
 		}
@@ -630,6 +718,11 @@ func (s *Service) Replace(ctx context.Context, owner string, fileID int64, mime 
 	})
 	if err != nil {
 		return store.DriveFile{}, translate(err)
+	}
+	// Pruning outside the transaction keeps a save from waiting on deletes of
+	// versions that may already be racing another save.
+	if err := s.versions.PruneVersions(ctx, s.db, fileID, keep); err != nil {
+		s.log.Warn("pruning file versions", "file", fileID, "error", err)
 	}
 	return s.files.Get(ctx, s.db, fileID)
 }
@@ -669,31 +762,20 @@ func (s *Service) UpdateFile(ctx context.Context, owner string, fileID int64, na
 	return s.files.Get(ctx, s.db, fileID)
 }
 
-// Delete removes a file and releases its bytes from the shared quota.
+// Delete moves a file into the trash. Its bytes stay in the shared quota until
+// the trash is emptied, which is what a restore returns without a reupload.
 func (s *Service) Delete(ctx context.Context, owner string, fileID int64) error {
 	file, err := s.files.Get(ctx, s.db, fileID)
 	if err != nil {
 		return translate(err)
 	}
+	if file.TrashedAt != nil {
+		return ErrNotFound
+	}
 	if err := s.requireWrite(ctx, owner, file.FolderID); err != nil {
 		return err
 	}
-	folder, err := s.folders.Get(ctx, s.db, file.FolderID)
-	if err != nil {
-		return translate(err)
-	}
-	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
-		if err := s.files.DeleteFile(ctx, tx, fileID); err != nil {
-			return err
-		}
-		if file.Size > 0 {
-			if _, err := s.quotas.AdjustBytes(ctx, tx, folder.Owner, -file.Size); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	return translate(err)
+	return translate(s.files.TrashFile(ctx, s.db, fileID))
 }
 
 // Get returns a file and its bytes if the caller may read its folder.
@@ -701,6 +783,9 @@ func (s *Service) Get(ctx context.Context, owner string, fileID int64) (store.Dr
 	file, err := s.files.Get(ctx, s.db, fileID)
 	if err != nil {
 		return store.DriveFile{}, nil, translate(err)
+	}
+	if file.TrashedAt != nil {
+		return store.DriveFile{}, nil, ErrNotFound
 	}
 	if _, err := s.level(ctx, owner, file.FolderID); err != nil {
 		if errors.Is(err, ErrDenied) || errors.Is(err, store.ErrNotFound) {
@@ -900,6 +985,9 @@ func (s *Service) LinkScope(ctx context.Context, token string) (store.DriveShare
 	if err != nil {
 		return store.DriveShare{}, store.DriveFolder{}, translate(err)
 	}
+	if folder.TrashedAt != nil {
+		return store.DriveShare{}, store.DriveFolder{}, ErrNotFound
+	}
 	return share, folder, nil
 }
 
@@ -919,6 +1007,9 @@ func (s *Service) BrowseLink(ctx context.Context, token string, folderID int64) 
 	folder, err := s.folders.Get(ctx, s.db, folderID)
 	if err != nil {
 		return BrowseResult{}, translate(err)
+	}
+	if folder.TrashedAt != nil {
+		return BrowseResult{}, ErrNotFound
 	}
 	children, err := s.folders.Children(ctx, s.db, folderID)
 	if err != nil {
@@ -977,6 +1068,9 @@ func (s *Service) DownloadLink(ctx context.Context, token string, fileID int64) 
 	file, err := s.files.Get(ctx, s.db, fileID)
 	if err != nil {
 		return store.DriveFile{}, nil, translate(err)
+	}
+	if file.TrashedAt != nil {
+		return store.DriveFile{}, nil, ErrNotFound
 	}
 	if !s.folderIn(ctx, root.ID, file.FolderID) {
 		return store.DriveFile{}, nil, ErrNotFound
@@ -1145,11 +1239,12 @@ func (s *Service) Search(ctx context.Context, owner, query string, limit int) (S
 	pattern := "%" + strings.ToLower(query) + "%"
 	err = s.db.SelectContext(ctx, &out.Folders, `
 		WITH RECURSIVE sub AS (
-		    SELECT id FROM drive_folders WHERE id = ANY($1)
+		    SELECT id FROM drive_folders WHERE id = ANY($1) AND trashed_at IS NULL
 		    UNION ALL
 		    SELECT f.id FROM drive_folders f JOIN sub s ON f.parent_id = s.id
+		    WHERE f.trashed_at IS NULL
 		)
-		SELECT id, owner, parent_id, name, created_at, updated_at
+		SELECT id, owner, parent_id, name, created_at, updated_at, trashed_at
 		FROM drive_folders
 		WHERE id IN (SELECT id FROM sub) AND lower(name) LIKE $2
 		ORDER BY lower(name)
@@ -1159,14 +1254,16 @@ func (s *Service) Search(ctx context.Context, owner, query string, limit int) (S
 	}
 	err = s.db.SelectContext(ctx, &out.Files, `
 		WITH RECURSIVE sub AS (
-		    SELECT id FROM drive_folders WHERE id = ANY($1)
+		    SELECT id FROM drive_folders WHERE id = ANY($1) AND trashed_at IS NULL
 		    UNION ALL
 		    SELECT f.id FROM drive_folders f JOIN sub s ON f.parent_id = s.id
+		    WHERE f.trashed_at IS NULL
 		)
 		SELECT id, folder_id, name, mime, size, blob_sha256,
-		       created_by, created_at, updated_at
+		       created_by, created_at, updated_at, trashed_at
 		FROM drive_files
-		WHERE folder_id IN (SELECT id FROM sub) AND lower(name) LIKE $2
+		WHERE folder_id IN (SELECT id FROM sub) AND trashed_at IS NULL
+		  AND lower(name) LIKE $2
 		ORDER BY lower(name)
 		LIMIT $3`, roots, pattern, limit)
 	if err != nil {
@@ -1207,7 +1304,7 @@ func (s *Service) SharedFolders(ctx context.Context, owner string) ([]SharedFold
 		}
 		seen[share.FolderID] = true
 		folder, err := s.folders.Get(ctx, s.db, share.FolderID)
-		if errors.Is(err, store.ErrNotFound) {
+		if errors.Is(err, store.ErrNotFound) || (err == nil && folder.TrashedAt != nil) {
 			continue
 		}
 		if err != nil {
@@ -1300,6 +1397,9 @@ func (s *Service) CraftOpenToken(ctx context.Context, owner string, fileID int64
 	file, err := s.files.Get(ctx, s.db, fileID)
 	if err != nil {
 		return "", translate(err)
+	}
+	if file.TrashedAt != nil {
+		return "", ErrNotFound
 	}
 	if err := s.requireRead(ctx, owner, file.FolderID); err != nil {
 		return "", err
@@ -1562,4 +1662,544 @@ func newToken() (string, error) {
 		return "", fmt.Errorf("files: generating a link token: %w", err)
 	}
 	return base64.RawURLEncoding.EncodeToString(buf[:]), nil
+}
+
+// ---------------------------------------------------------------------------
+// Versioning
+
+// versionKeepForSize chooses how many historical versions a file keeps after a
+// save. Files below the small threshold keep the configured small count; files
+// below the medium threshold keep the medium count; larger files keep none.
+func (s *Service) versionKeepForSize(size int64) int {
+	if size < s.versionSmallMax {
+		return s.versionSmallKeep
+	}
+	if size < s.versionMediumMax {
+		return s.versionMediumKeep
+	}
+	return 0
+}
+
+// Versions returns a file and its historical versions. The caller must be able
+// to read the file, and a file in the trash is not visible through this route.
+func (s *Service) Versions(ctx context.Context, owner string, fileID int64) (store.DriveFile, []store.DriveFileVersion, error) {
+	file, err := s.files.Get(ctx, s.db, fileID)
+	if err != nil {
+		return store.DriveFile{}, nil, translate(err)
+	}
+	if file.TrashedAt != nil {
+		return store.DriveFile{}, nil, ErrNotFound
+	}
+	if _, err := s.level(ctx, owner, file.FolderID); err != nil {
+		if errors.Is(err, ErrDenied) || errors.Is(err, store.ErrNotFound) {
+			return store.DriveFile{}, nil, ErrDenied
+		}
+		return store.DriveFile{}, nil, err
+	}
+	versions, err := s.versions.Versions(ctx, s.db, fileID)
+	if err != nil {
+		return store.DriveFile{}, nil, err
+	}
+	return file, versions, nil
+}
+
+// VersionData returns one historical version's bytes.
+func (s *Service) VersionData(ctx context.Context, owner string, fileID, versionID int64) (store.DriveFileVersion, []byte, error) {
+	file, err := s.files.Get(ctx, s.db, fileID)
+	if err != nil {
+		return store.DriveFileVersion{}, nil, translate(err)
+	}
+	if file.TrashedAt != nil {
+		return store.DriveFileVersion{}, nil, ErrNotFound
+	}
+	if _, err := s.level(ctx, owner, file.FolderID); err != nil {
+		if errors.Is(err, ErrDenied) || errors.Is(err, store.ErrNotFound) {
+			return store.DriveFileVersion{}, nil, ErrDenied
+		}
+		return store.DriveFileVersion{}, nil, err
+	}
+	version, err := s.versions.GetVersion(ctx, s.db, versionID)
+	if err != nil {
+		return store.DriveFileVersion{}, nil, translate(err)
+	}
+	if version.FileID != fileID {
+		return store.DriveFileVersion{}, nil, ErrNotFound
+	}
+	data, err := s.blobBytes(store.DriveFile{BlobSHA256: version.BlobSHA256, Size: version.Size})
+	if err != nil {
+		return store.DriveFileVersion{}, nil, err
+	}
+	return version, data, nil
+}
+
+// RestoreVersion replaces the file's current bytes with one historical version.
+// The current bytes become a new version first, so a restore is itself
+// reversible.
+func (s *Service) RestoreVersion(ctx context.Context, owner string, fileID, versionID int64) (store.DriveFile, error) {
+	version, data, err := s.VersionData(ctx, owner, fileID, versionID)
+	if err != nil {
+		return store.DriveFile{}, err
+	}
+	return s.Replace(ctx, owner, fileID, version.MIME, data)
+}
+
+// ---------------------------------------------------------------------------
+// Trash
+
+// TrashResult lists an owner's trashed folders and files.
+type TrashResult struct {
+	Folders    []store.DriveFolder
+	Files      []store.DriveFile
+	RetainDays int
+}
+
+// Trash lists the items in an owner's trash. Items keep their place in the tree
+// and their quota bytes until they are restored or purged.
+func (s *Service) Trash(ctx context.Context, owner string) (TrashResult, error) {
+	folders, err := s.folders.TrashedFolders(ctx, s.db, owner)
+	if err != nil {
+		return TrashResult{}, err
+	}
+	files, err := s.files.TrashedFiles(ctx, s.db, owner)
+	if err != nil {
+		return TrashResult{}, err
+	}
+	return TrashResult{Folders: folders, Files: files, RetainDays: s.trashRetainDays}, nil
+}
+
+// RestoreFolder takes a folder out of the trash. Only the folder's owner may do
+// so; a trashed folder in a shared drive belongs to the owner.
+func (s *Service) RestoreFolder(ctx context.Context, owner string, folderID int64) (store.DriveFolder, error) {
+	folder, err := s.folders.Get(ctx, s.db, folderID)
+	if err != nil {
+		return store.DriveFolder{}, translate(err)
+	}
+	if folder.TrashedAt == nil {
+		return store.DriveFolder{}, ErrNotFound
+	}
+	if !strings.EqualFold(folder.Owner, owner) {
+		return store.DriveFolder{}, ErrDenied
+	}
+	if folder.ParentID != nil {
+		parent, err := s.folders.Get(ctx, s.db, *folder.ParentID)
+		if err == nil && parent.TrashedAt != nil {
+			return store.DriveFolder{}, fmt.Errorf("%w: restore the parent folder first", ErrInvalid)
+		}
+	}
+	if err := s.folders.RestoreFolder(ctx, s.db, folderID); err != nil {
+		return store.DriveFolder{}, translate(err)
+	}
+	return s.folders.Get(ctx, s.db, folderID)
+}
+
+// RestoreFile takes a file out of the trash.
+func (s *Service) RestoreFile(ctx context.Context, owner string, fileID int64) (store.DriveFile, error) {
+	file, err := s.files.Get(ctx, s.db, fileID)
+	if err != nil {
+		return store.DriveFile{}, translate(err)
+	}
+	if file.TrashedAt == nil {
+		return store.DriveFile{}, ErrNotFound
+	}
+	folder, err := s.folders.Get(ctx, s.db, file.FolderID)
+	if err != nil {
+		return store.DriveFile{}, translate(err)
+	}
+	if !strings.EqualFold(folder.Owner, owner) {
+		return store.DriveFile{}, ErrDenied
+	}
+	if folder.TrashedAt != nil {
+		return store.DriveFile{}, fmt.Errorf("%w: restore the folder first", ErrInvalid)
+	}
+	if err := s.files.RestoreFile(ctx, s.db, fileID); err != nil {
+		return store.DriveFile{}, translate(err)
+	}
+	return s.files.Get(ctx, s.db, fileID)
+}
+
+// PurgeFile permanently deletes one trashed file and releases its quota bytes.
+func (s *Service) PurgeFile(ctx context.Context, owner string, fileID int64) error {
+	file, err := s.files.Get(ctx, s.db, fileID)
+	if err != nil {
+		return translate(err)
+	}
+	if file.TrashedAt == nil {
+		return ErrNotFound
+	}
+	folder, err := s.folders.Get(ctx, s.db, file.FolderID)
+	if err != nil {
+		return translate(err)
+	}
+	if !strings.EqualFold(folder.Owner, owner) {
+		return ErrDenied
+	}
+	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
+		if err := s.files.PurgeFile(ctx, tx, fileID); err != nil {
+			return err
+		}
+		if file.Size > 0 {
+			if _, err := s.quotas.AdjustBytes(ctx, tx, folder.Owner, -file.Size); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return translate(err)
+}
+
+// PurgeFolder permanently deletes one trashed folder and everything under it,
+// releasing the bytes the whole tree held.
+func (s *Service) PurgeFolder(ctx context.Context, owner string, folderID int64) error {
+	folder, err := s.folders.Get(ctx, s.db, folderID)
+	if err != nil {
+		return translate(err)
+	}
+	if folder.TrashedAt == nil {
+		return ErrNotFound
+	}
+	if folder.ParentID == nil {
+		return fmt.Errorf("%w: the drive root cannot be purged", ErrInvalid)
+	}
+	if !strings.EqualFold(folder.Owner, owner) {
+		return ErrDenied
+	}
+	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
+		bytes, err := s.subtreeBytes(ctx, tx, folderID, true)
+		if err != nil {
+			return err
+		}
+		if err := s.folders.PurgeFolder(ctx, tx, folderID); err != nil {
+			return err
+		}
+		if bytes > 0 {
+			if _, err := s.quotas.AdjustBytes(ctx, tx, folder.Owner, -bytes); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return translate(err)
+}
+
+// PurgeTrash permanently removes items that have sat in the trash longer than
+// the configured retention. Files are purged first so a folder purge never
+// subtracts the same bytes twice; the quota moves in the same transaction as
+// each row.
+func (s *Service) PurgeTrash(ctx context.Context) error {
+	cutoff := time.Now().UTC().Add(-time.Duration(s.trashRetainDays) * 24 * time.Hour)
+	type trashedFile struct {
+		ID    int64  `db:"id"`
+		Size  int64  `db:"size"`
+		Owner string `db:"owner"`
+	}
+	var files []trashedFile
+	if err := s.db.SelectContext(ctx, &files, `
+		SELECT f.id, f.size, d.owner AS owner
+		FROM drive_files f
+		JOIN drive_folders d ON d.id = f.folder_id
+		WHERE f.trashed_at IS NOT NULL AND f.trashed_at < $1`, cutoff); err != nil {
+		return fmt.Errorf("files: listing expired trash files: %w", err)
+	}
+	for _, row := range files {
+		err := store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
+			if err := s.files.PurgeFile(ctx, tx, row.ID); err != nil {
+				return err
+			}
+			if row.Size > 0 {
+				_, err := s.quotas.AdjustBytes(ctx, tx, row.Owner, -row.Size)
+				return err
+			}
+			return nil
+		})
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			s.log.Warn("purging expired trash file", "file", row.ID, "error", err)
+		}
+	}
+	type trashedFolder struct {
+		ID    int64  `db:"id"`
+		Owner string `db:"owner"`
+	}
+	var folders []trashedFolder
+	if err := s.db.SelectContext(ctx, &folders, `
+		SELECT id, owner FROM drive_folders
+		WHERE trashed_at IS NOT NULL AND trashed_at < $1`, cutoff); err != nil {
+		return fmt.Errorf("files: listing expired trash folders: %w", err)
+	}
+	for _, row := range folders {
+		err := store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
+			bytes, err := s.subtreeBytes(ctx, tx, row.ID, true)
+			if err != nil {
+				return err
+			}
+			if err := s.folders.PurgeFolder(ctx, tx, row.ID); err != nil {
+				return err
+			}
+			if bytes > 0 {
+				_, err = s.quotas.AdjustBytes(ctx, tx, row.Owner, -bytes)
+				return err
+			}
+			return nil
+		})
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			s.log.Warn("purging expired trash folder", "folder", row.ID, "error", err)
+		}
+	}
+	return nil
+}
+
+// TrashRetainDays is the configured retention window.
+func (s *Service) TrashRetainDays() int { return s.trashRetainDays }
+
+// ---------------------------------------------------------------------------
+// Public file links (mail attachments)
+
+// FileLink returns the capability token for one file, creating it on first use.
+// A file keeps one link, so the same URL can travel with several messages.
+func (s *Service) FileLink(ctx context.Context, owner string, fileID int64) (store.DriveFileLink, error) {
+	file, err := s.files.Get(ctx, s.db, fileID)
+	if err != nil {
+		return store.DriveFileLink{}, translate(err)
+	}
+	if file.TrashedAt != nil {
+		return store.DriveFileLink{}, ErrNotFound
+	}
+	if _, err := s.level(ctx, owner, file.FolderID); err != nil {
+		if errors.Is(err, ErrDenied) || errors.Is(err, store.ErrNotFound) {
+			return store.DriveFileLink{}, ErrDenied
+		}
+		return store.DriveFileLink{}, err
+	}
+	if existing, err := s.fileLinks.LinkByFile(ctx, s.db, fileID); err == nil {
+		return existing, nil
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return store.DriveFileLink{}, err
+	}
+	token, err := newToken()
+	if err != nil {
+		return store.DriveFileLink{}, err
+	}
+	return s.fileLinks.CreateLink(ctx, s.db, store.DriveFileLink{
+		FileID:    fileID,
+		Token:     token,
+		CreatedBy: owner,
+	})
+}
+
+// FileLinkData returns a file and its bytes through a public file link.
+func (s *Service) FileLinkData(ctx context.Context, token string) (store.DriveFile, []byte, error) {
+	link, err := s.fileLinks.LinkByToken(ctx, s.db, token)
+	if err != nil {
+		return store.DriveFile{}, nil, translate(err)
+	}
+	file, err := s.files.Get(ctx, s.db, link.FileID)
+	if err != nil {
+		return store.DriveFile{}, nil, translate(err)
+	}
+	if file.TrashedAt != nil {
+		return store.DriveFile{}, nil, ErrNotFound
+	}
+	data, err := s.blobBytes(file)
+	if err != nil {
+		if errors.Is(err, blobstore.ErrNotFound) {
+			return store.DriveFile{}, nil, ErrNotFound
+		}
+		return store.DriveFile{}, nil, err
+	}
+	return file, data, nil
+}
+
+// UploadMailAttachment stores a mail attachment in a "Mail attachments" folder
+// and returns the file and its public link. The folder stays private; only the
+// link exposes the one file.
+func (s *Service) UploadMailAttachment(ctx context.Context, owner, name, mime string, data []byte) (store.DriveFile, store.DriveFileLink, error) {
+	root, err := s.Root(ctx, owner)
+	if err != nil {
+		return store.DriveFile{}, store.DriveFileLink{}, err
+	}
+	folder, err := s.folders.GetByName(ctx, s.db, root.ID, "Mail attachments")
+	if errors.Is(err, store.ErrNotFound) {
+		folder, err = s.CreateFolder(ctx, owner, root.ID, "Mail attachments")
+	}
+	if err != nil {
+		return store.DriveFile{}, store.DriveFileLink{}, translate(err)
+	}
+	safeName := cleanName(name)
+	if safeName == "" {
+		safeName = "attachment"
+	}
+	file, err := s.Upload(ctx, owner, folder.ID, safeName, mime, data)
+	if errors.Is(err, ErrConflict) {
+		// Two messages may carry the same name; the second gets a short suffix
+		// rather than overwriting the first file's link.
+		ext := filepathExt(safeName)
+		base := strings.TrimSuffix(safeName, ext)
+		safeName = fmt.Sprintf("%s-%d%s", base, time.Now().UnixNano(), ext)
+		file, err = s.Upload(ctx, owner, folder.ID, safeName, mime, data)
+	}
+	if err != nil {
+		return store.DriveFile{}, store.DriveFileLink{}, translate(err)
+	}
+	link, err := s.FileLink(ctx, owner, file.ID)
+	if err != nil {
+		return store.DriveFile{}, store.DriveFileLink{}, err
+	}
+	return file, link, nil
+}
+
+// ---------------------------------------------------------------------------
+// Craft settings
+
+// CraftSettings returns the saved settings for one craft app, or nil when the
+// account has none.
+func (s *Service) CraftSettings(ctx context.Context, owner, app string) ([]byte, error) {
+	if !validCraftApp(app) {
+		return nil, fmt.Errorf("%w: unknown craft app", ErrInvalid)
+	}
+	return s.craftSet.Get(ctx, s.db, owner, app)
+}
+
+// SetCraftSettings stores a JSON object for one craft app.
+func (s *Service) SetCraftSettings(ctx context.Context, owner, app string, settings []byte) error {
+	if !validCraftApp(app) {
+		return fmt.Errorf("%w: unknown craft app", ErrInvalid)
+	}
+	if !json.Valid(settings) {
+		return fmt.Errorf("%w: settings must be valid JSON", ErrInvalid)
+	}
+	var object map[string]any
+	if err := json.Unmarshal(settings, &object); err != nil {
+		return fmt.Errorf("%w: settings must be a JSON object", ErrInvalid)
+	}
+	return s.craftSet.Set(ctx, s.db, owner, app, settings)
+}
+
+func validCraftApp(app string) bool {
+	switch app {
+	case "wordcraft", "gridcraft", "cadcraft", "deckcraft", "pdfcraft", "photocraft",
+		"vectorcraft", "filmcraft", "lightcraft", "effectcraft", "designcraft",
+		"figcraft", "texturecraft", "materialcraft", "soundcraft", "craft-anything",
+		"solidcraft":
+		return true
+	}
+	return false
+}
+
+// ZipSelectionName returns the archive name for a selection of files and
+// folders.
+func (s *Service) ZipSelectionName(folderNames []string) string {
+	if len(folderNames) == 1 && folderNames[0] != "" {
+		return cleanName(folderNames[0]) + ".zip"
+	}
+	return "selection.zip"
+}
+
+// WriteZipSelection streams the chosen files and folders as one ZIP. A folder
+// contributes its whole tree; a file contributes itself if it is not already
+// inside one of the chosen folders. Every chosen item is checked for read
+// access before the archive starts.
+func (s *Service) WriteZipSelection(ctx context.Context, owner string, folderIDs, fileIDs []int64, w io.Writer) error {
+	selected := make([]store.DriveFolder, 0, len(folderIDs))
+	seenFolders := map[int64]bool{}
+	for _, id := range folderIDs {
+		if seenFolders[id] {
+			continue
+		}
+		seenFolders[id] = true
+		if err := s.requireRead(ctx, owner, id); err != nil {
+			return err
+		}
+		folder, err := s.folders.Get(ctx, s.db, id)
+		if err != nil {
+			return translate(err)
+		}
+		if folder.TrashedAt != nil {
+			return ErrNotFound
+		}
+		selected = append(selected, folder)
+	}
+	files := make([]store.DriveFile, 0, len(fileIDs))
+	seenFiles := map[int64]bool{}
+	for _, id := range fileIDs {
+		if seenFiles[id] {
+			continue
+		}
+		seenFiles[id] = true
+		file, err := s.files.Get(ctx, s.db, id)
+		if err != nil {
+			return translate(err)
+		}
+		if file.TrashedAt != nil {
+			return ErrNotFound
+		}
+		if _, err := s.level(ctx, owner, file.FolderID); err != nil {
+			if errors.Is(err, ErrDenied) || errors.Is(err, store.ErrNotFound) {
+				return ErrDenied
+			}
+			return err
+		}
+		inSelected := false
+		for _, folder := range selected {
+			if folder.ID == file.FolderID || s.folderIn(ctx, folder.ID, file.FolderID) {
+				inSelected = true
+				break
+			}
+		}
+		if !inSelected {
+			files = append(files, file)
+		}
+	}
+	var total int64
+	for _, folder := range selected {
+		bytes, err := s.subtreeBytes(ctx, s.db, folder.ID, false)
+		if err != nil {
+			return err
+		}
+		total += bytes
+	}
+	for _, file := range files {
+		total += file.Size
+	}
+	if total > maxZipBytes {
+		return ErrZipTooLarge
+	}
+	zw := zip.NewWriter(w)
+	defer zw.Close()
+	for _, folder := range selected {
+		if _, err := zw.CreateHeader(&zip.FileHeader{Name: folder.Name + "/", Method: zip.Store, Modified: folder.UpdatedAt}); err != nil {
+			return err
+		}
+		if err := s.writeZipFolder(ctx, owner, folder.ID, folder.Name+"/", zw); err != nil {
+			return err
+		}
+	}
+	for _, file := range files {
+		data, err := s.blobBytes(file)
+		if err != nil {
+			return err
+		}
+		header := &zip.FileHeader{Name: file.Name, Method: zip.Store, Modified: file.UpdatedAt}
+		fw, err := zw.CreateHeader(header)
+		if err != nil {
+			return err
+		}
+		if _, err := fw.Write(data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Folder returns a folder the caller may read.
+func (s *Service) Folder(ctx context.Context, owner string, folderID int64) (store.DriveFolder, error) {
+	if err := s.requireRead(ctx, owner, folderID); err != nil {
+		return store.DriveFolder{}, err
+	}
+	folder, err := s.folders.Get(ctx, s.db, folderID)
+	if err != nil {
+		return store.DriveFolder{}, translate(err)
+	}
+	if folder.TrashedAt != nil {
+		return store.DriveFolder{}, ErrNotFound
+	}
+	return folder, nil
 }

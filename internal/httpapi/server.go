@@ -88,6 +88,9 @@ type Server struct {
 	// is a separate object from the HTTP layer so that the same operations are
 	// reachable by delivery and by the tests, not only by a request.
 	mail *webmail.Service
+	// mailAttachmentLinkBytes is the total attachment size above which the
+	// composer stores files in the drive and adds public links to the message.
+	mailAttachmentLinkBytes int64
 	// calendar is the calendar service: occurrences, free/busy, iTIP.
 	// It is separate so that an inbound scheduling message and the HTTP API
 	// both apply the same logic.
@@ -258,6 +261,9 @@ func New(opts Options) (*Server, error) {
 	if cfg == nil {
 		return nil, errors.New("httpapi: config is required")
 	}
+	if cfg.Mail.AttachmentLinkThresholdBytes == 0 {
+		cfg.Mail.AttachmentLinkThresholdBytes = 20 << 20
+	}
 	log := opts.Logger
 	if log == nil {
 		log = slog.Default()
@@ -399,11 +405,16 @@ func New(opts Options) (*Server, error) {
 	// The document drive shares the blob store and, through quota_usage, the
 	// same byte quota as mail.
 	driveService, err := files.New(files.Options{
-		DB:             opts.DB,
-		Blobs:          opts.Blobs,
-		MaxUploadBytes: cfg.Files.MaxUploadBytes,
-		Craft:          cfg.Files.Craft,
-		Logger:         log,
+		DB:                    opts.DB,
+		Blobs:                 opts.Blobs,
+		MaxUploadBytes:        cfg.Files.MaxUploadBytes,
+		Craft:                 cfg.Files.Craft,
+		Logger:                log,
+		VersionSmallMaxBytes:  cfg.Files.VersionSmallMaxBytes,
+		VersionSmallKeep:      cfg.Files.VersionSmallKeep,
+		VersionMediumMaxBytes: cfg.Files.VersionMediumMaxBytes,
+		VersionMediumKeep:     cfg.Files.VersionMediumKeep,
+		TrashRetainDays:       cfg.Files.TrashRetainDays,
 	})
 	if err != nil {
 		return nil, err
@@ -605,54 +616,55 @@ If you did not ask for this, you can ignore this message.
 	}
 
 	return &Server{
-		db:                 opts.DB,
-		log:                log,
-		auth:               auth,
-		reset:              r,
-		captcha:            captchaManager,
-		admin:              adm,
-		tokens:             tokens,
-		sessions:           sessions,
-		policies:           pol,
-		mail:               mailService,
-		calendar:           calService,
-		caldav:             caldavServer,
-		autodiscover:       autodiscoverService,
-		ews:                ewsService,
-		eas:                easService,
-		mapihttp:           mapihttpService,
-		aliases:            store.NewAliases(),
-		shared:             store.NewSharedMailboxes(),
-		grants:             store.NewSharedMailboxGrants(),
-		workgroups:         store.NewWorkgroups(),
-		themes:             store.NewThemes(),
-		defaultTheme:       defaultTheme(cfg.Web.Theme),
-		blobs:              opts.Blobs,
-		staticDir:          opts.StaticDir,
-		publicURL:          strings.TrimSuffix(cfg.MeetingsPublicURL(), "/"),
-		imports:            opts.Imports,
-		pstImports:         pstImporter,
-		meetings:           meetingsService,
-		chat:               chatService,
-		chatHub:            chatHub,
-		webrtc:             opts.WebRTC,
-		drive:              driveService,
-		webdav:             webdavService,
-		contacts:           contactsService,
-		carddav:            carddavServer,
-		totpVerifier:       verifier,
-		argon2:             cfg.Auth.Local.Argon2,
-		minPasswordLength:  cfg.Auth.Local.MinPasswordLength,
-		resetIPLimits:      newRateLimiter(10, 15*time.Minute),
-		resetAddressLimits: newRateLimiter(5, 15*time.Minute),
-		appTokenIPLimits:   newRateLimiter(30, 15*time.Minute),
-		dnsCheck:           dnsCheck,
-		healthPoller:       opts.Health,
-		healthChecker:      healthChecker,
-		hostname:           cfg.Server.Hostname,
-		trustedProxies:     trustedProxies,
-		proxyPrefixes:      proxyPrefixes,
-		behindTLSProxy:     cfg.Server.HTTPBehindTLSProxy,
+		db:                      opts.DB,
+		log:                     log,
+		auth:                    auth,
+		reset:                   r,
+		captcha:                 captchaManager,
+		admin:                   adm,
+		tokens:                  tokens,
+		sessions:                sessions,
+		policies:                pol,
+		mail:                    mailService,
+		calendar:                calService,
+		caldav:                  caldavServer,
+		autodiscover:            autodiscoverService,
+		ews:                     ewsService,
+		eas:                     easService,
+		mapihttp:                mapihttpService,
+		aliases:                 store.NewAliases(),
+		shared:                  store.NewSharedMailboxes(),
+		grants:                  store.NewSharedMailboxGrants(),
+		workgroups:              store.NewWorkgroups(),
+		themes:                  store.NewThemes(),
+		defaultTheme:            defaultTheme(cfg.Web.Theme),
+		blobs:                   opts.Blobs,
+		staticDir:               opts.StaticDir,
+		publicURL:               strings.TrimSuffix(cfg.MeetingsPublicURL(), "/"),
+		imports:                 opts.Imports,
+		pstImports:              pstImporter,
+		meetings:                meetingsService,
+		chat:                    chatService,
+		chatHub:                 chatHub,
+		webrtc:                  opts.WebRTC,
+		drive:                   driveService,
+		mailAttachmentLinkBytes: cfg.Mail.AttachmentLinkThresholdBytes,
+		webdav:                  webdavService,
+		contacts:                contactsService,
+		carddav:                 carddavServer,
+		totpVerifier:            verifier,
+		argon2:                  cfg.Auth.Local.Argon2,
+		minPasswordLength:       cfg.Auth.Local.MinPasswordLength,
+		resetIPLimits:           newRateLimiter(10, 15*time.Minute),
+		resetAddressLimits:      newRateLimiter(5, 15*time.Minute),
+		appTokenIPLimits:        newRateLimiter(30, 15*time.Minute),
+		dnsCheck:                dnsCheck,
+		healthPoller:            opts.Health,
+		healthChecker:           healthChecker,
+		hostname:                cfg.Server.Hostname,
+		trustedProxies:          trustedProxies,
+		proxyPrefixes:           proxyPrefixes,
+		behindTLSProxy:          cfg.Server.HTTPBehindTLSProxy,
 	}, nil
 }
 
@@ -1285,4 +1297,31 @@ func methodNotAllowed(w http.ResponseWriter, r *http.Request) {
 // secondsUntil is a duration-to-seconds helper for the expires_in fields.
 func secondsUntil(t time.Time) int64 {
 	return int64(time.Until(t).Seconds())
+}
+
+// StartDriveMaintenance permanently removes trash that has sat past its
+// retention window. The first pass runs immediately so a server that was
+// offline for a while catches up on its first request cycle, then once a day.
+func (s *Server) StartDriveMaintenance(ctx context.Context) {
+	if s.drive == nil {
+		return
+	}
+	go func() {
+		pass := func() {
+			if err := s.drive.PurgeTrash(ctx); err != nil && ctx.Err() == nil {
+				s.log.Warn("purging drive trash", "error", err)
+			}
+		}
+		pass()
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				pass()
+			}
+		}
+	}()
 }

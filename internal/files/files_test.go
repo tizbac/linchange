@@ -3,6 +3,7 @@ package files_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -59,8 +60,8 @@ func TestDriveRootIsMadeOnce(t *testing.T) {
 }
 
 // Files share the mailbox quota with mail: an upload moves the same
-// quota_usage counter the mail path reads, a delete releases it, and an upload
-// over the limit is refused.
+// quota_usage counter the mail path reads, and the trash keeps the bytes until
+// the item is permanently removed.
 func TestDriveSharesMailboxQuota(t *testing.T) {
 	db := testdb.Migrated(t)
 	seedUser(t, db, "alice@example.com")
@@ -99,8 +100,18 @@ func TestDriveSharesMailboxQuota(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if usage.UsedBytes != int64(len(first)) {
+		t.Errorf("quota after trashing = %d, want %d (bytes stay in the trash)", usage.UsedBytes, len(first))
+	}
+	if err := svc.PurgeFile(ctx, "alice@example.com", file.ID); err != nil {
+		t.Fatalf("PurgeFile: %v", err)
+	}
+	usage, err = store.NewQuotas().Get(ctx, db, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if usage.UsedBytes != 0 {
-		t.Errorf("quota after delete = %d, want 0", usage.UsedBytes)
+		t.Errorf("quota after purge = %d, want 0", usage.UsedBytes)
 	}
 }
 
@@ -324,5 +335,297 @@ func TestCraftAppForExtensions(t *testing.T) {
 		if got != app {
 			t.Errorf("CraftAppFor(%q) = %q, want %q", name, got, app)
 		}
+	}
+}
+
+func TestDriveTrashRestoreAndBrowse(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	svc := newService(t, db, 0)
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := svc.Upload(ctx, "alice@example.com", root.ID, "draft.txt", "text/plain", bytesOf(64))
+	if err != nil {
+		t.Fatalf("upload: %v", err)
+	}
+	if err := svc.Delete(ctx, "alice@example.com", file.ID); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	result, err := svc.Browse(ctx, "alice@example.com", root.ID)
+	if err != nil {
+		t.Fatalf("browse: %v", err)
+	}
+	for _, f := range result.Files {
+		if f.ID == file.ID {
+			t.Fatalf("trashed file still in browse: %+v", f)
+		}
+	}
+	trash, err := svc.Trash(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatalf("trash: %v", err)
+	}
+	if len(trash.Files) != 1 || trash.Files[0].ID != file.ID {
+		t.Fatalf("trash files = %+v", trash.Files)
+	}
+	if trash.RetainDays <= 0 {
+		t.Fatalf("retain days = %d", trash.RetainDays)
+	}
+	restored, err := svc.RestoreFile(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if restored.ID != file.ID || restored.TrashedAt != nil {
+		t.Fatalf("restored = %+v", restored)
+	}
+	result, err = svc.Browse(ctx, "alice@example.com", root.ID)
+	if err != nil {
+		t.Fatalf("browse after restore: %v", err)
+	}
+	found := false
+	for _, f := range result.Files {
+		if f.ID == file.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("restored file is not back in the folder")
+	}
+}
+
+func TestDriveFolderTrashKeepsTreeAndPurgesQuota(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	svc := newService(t, db, 0)
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder, err := svc.CreateFolder(ctx, "alice@example.com", root.ID, "Archive")
+	if err != nil {
+		t.Fatalf("folder: %v", err)
+	}
+	if _, err := svc.Upload(ctx, "alice@example.com", folder.ID, "inside.bin", "", bytesOf(512)); err != nil {
+		t.Fatalf("upload: %v", err)
+	}
+	if err := svc.DeleteFolder(ctx, "alice@example.com", folder.ID); err != nil {
+		t.Fatalf("delete folder: %v", err)
+	}
+	if _, err := svc.Browse(ctx, "alice@example.com", folder.ID); !errors.Is(err, files.ErrNotFound) {
+		t.Fatalf("browse trashed folder = %v, want ErrNotFound", err)
+	}
+	restored, err := svc.RestoreFolder(ctx, "alice@example.com", folder.ID)
+	if err != nil {
+		t.Fatalf("restore folder: %v", err)
+	}
+	if restored.TrashedAt != nil {
+		t.Fatalf("restored folder = %+v", restored)
+	}
+	result, err := svc.Browse(ctx, "alice@example.com", folder.ID)
+	if err != nil {
+		t.Fatalf("browse restored folder: %v", err)
+	}
+	if len(result.Files) != 1 {
+		t.Fatalf("restored folder files = %+v", result.Files)
+	}
+	if err := svc.DeleteFolder(ctx, "alice@example.com", folder.ID); err != nil {
+		t.Fatalf("delete folder again: %v", err)
+	}
+	if err := svc.PurgeFolder(ctx, "alice@example.com", folder.ID); err != nil {
+		t.Fatalf("purge folder: %v", err)
+	}
+	usage, err := store.NewQuotas().Get(ctx, db, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usage.UsedBytes != 0 {
+		t.Errorf("quota after folder purge = %d, want 0", usage.UsedBytes)
+	}
+}
+
+func TestDriveVersionsKeepAndRestore(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	svc := newService(t, db, 0)
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := bytesOf(300)
+	file, err := svc.Upload(ctx, "alice@example.com", root.ID, "notes.txt", "text/plain", first)
+	if err != nil {
+		t.Fatalf("upload: %v", err)
+	}
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(400)); err != nil {
+		t.Fatalf("replace 1: %v", err)
+	}
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(500)); err != nil {
+		t.Fatalf("replace 2: %v", err)
+	}
+	current, versions, err := svc.Versions(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatalf("versions: %v", err)
+	}
+	if current.Size != 500 || len(versions) != 2 {
+		t.Fatalf("current = %+v, versions = %d, want size 500 and 2 versions", current, len(versions))
+	}
+	oldest := versions[len(versions)-1]
+	if _, data, err := svc.VersionData(ctx, "alice@example.com", file.ID, oldest.ID); err != nil || int64(len(data)) != 300 {
+		t.Fatalf("oldest version = %d bytes, %v", len(data), err)
+	}
+	restored, err := svc.RestoreVersion(ctx, "alice@example.com", file.ID, oldest.ID)
+	if err != nil {
+		t.Fatalf("restore version: %v", err)
+	}
+	if restored.Size != 300 {
+		t.Fatalf("restored size = %d, want 300", restored.Size)
+	}
+	// A restore itself becomes a version, so the current bytes stay reachable.
+	_, versions, err = svc.Versions(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(versions) != 3 {
+		t.Fatalf("versions after restore = %d, want 3", len(versions))
+	}
+}
+
+func TestDriveVersionsPruneAboveMediumSize(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	blobs, err := blobstore.Open(blobstore.Options{Root: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := files.New(files.Options{
+		DB: db, Blobs: blobs,
+		// Keep only 4 versions below 20 MiB, none above it.
+		VersionSmallMaxBytes: 5 << 20, VersionSmallKeep: 32,
+		VersionMediumMaxBytes: 20 << 20, VersionMediumKeep: 4,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := svc.Upload(ctx, "alice@example.com", root.ID, "big.bin", "", bytesOf(21<<20))
+	if err != nil {
+		t.Fatalf("upload: %v", err)
+	}
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "", bytesOf(21<<20)); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	_, versions, err := svc.Versions(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(versions) != 0 {
+		t.Fatalf("versions for a file above the medium threshold = %d, want 0", len(versions))
+	}
+}
+
+func TestDriveBrowsePages(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	svc := newService(t, db, 0)
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 205; i++ {
+		if _, err := svc.Upload(ctx, "alice@example.com", root.ID, fmt.Sprintf("f%03d.txt", i), "text/plain", bytesOf(8)); err != nil {
+			t.Fatalf("upload %d: %v", i, err)
+		}
+	}
+	first, err := svc.BrowsePage(ctx, "alice@example.com", root.ID, 0, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Files) != 200 || first.FilesTotal != 205 {
+		t.Fatalf("first page = %d files, total %d", len(first.Files), first.FilesTotal)
+	}
+	second, err := svc.BrowsePage(ctx, "alice@example.com", root.ID, 200, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second.Files) != 5 || second.FilesTotal != 205 {
+		t.Fatalf("second page = %d files, total %d", len(second.Files), second.FilesTotal)
+	}
+}
+
+func TestDriveFileLinkAndMailAttachment(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	svc := newService(t, db, 0)
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := svc.Upload(ctx, "alice@example.com", root.ID, "report.pdf", "application/pdf", bytesOf(128))
+	if err != nil {
+		t.Fatalf("upload: %v", err)
+	}
+	link, err := svc.FileLink(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatalf("file link: %v", err)
+	}
+	again, err := svc.FileLink(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatalf("second file link: %v", err)
+	}
+	if again.Token != link.Token {
+		t.Fatalf("link token changed: %q then %q", link.Token, again.Token)
+	}
+	got, data, err := svc.FileLinkData(ctx, link.Token)
+	if err != nil || got.ID != file.ID || len(data) != 128 {
+		t.Fatalf("file link data = %+v, %d bytes, %v", got, len(data), err)
+	}
+	mailFile, mailLink, err := svc.UploadMailAttachment(ctx, "alice@example.com", "report.pdf", "application/pdf", bytesOf(256))
+	if err != nil {
+		t.Fatalf("mail attachment: %v", err)
+	}
+	if mailFile.Name != "report.pdf" || mailLink.Token == "" {
+		t.Fatalf("mail attachment = %+v link %+v", mailFile, mailLink)
+	}
+	if _, err := svc.Replace(ctx, "alice@example.com", mailFile.ID, "", bytesOf(100)); err != nil {
+		t.Fatalf("replace mail attachment: %v", err)
+	}
+	if err := svc.Delete(ctx, "alice@example.com", mailFile.ID); err != nil {
+		t.Fatalf("trash mail attachment: %v", err)
+	}
+	if _, _, err := svc.FileLinkData(ctx, mailLink.Token); err == nil {
+		t.Fatal("file link after trash = nil error, want not found")
+	}
+}
+
+func TestDriveCraftSettings(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	svc := newService(t, db, 0)
+	ctx := context.Background()
+	if raw, err := svc.CraftSettings(ctx, "alice@example.com", "wordcraft"); err != nil || raw != nil {
+		t.Fatalf("empty craft settings = %q, %v", raw, err)
+	}
+	if err := svc.SetCraftSettings(ctx, "alice@example.com", "wordcraft", []byte(`{"theme":"dark","font":"16"}`)); err != nil {
+		t.Fatalf("set craft settings: %v", err)
+	}
+	raw, err := svc.CraftSettings(ctx, "alice@example.com", "wordcraft")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"dark"`) == false {
+		t.Fatalf("craft settings = %s", raw)
+	}
+	if err := svc.SetCraftSettings(ctx, "alice@example.com", "wordcraft", []byte(`[]`)); !errors.Is(err, files.ErrInvalid) {
+		t.Fatalf("non-object settings = %v, want ErrInvalid", err)
 	}
 }

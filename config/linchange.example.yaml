@@ -206,6 +206,15 @@ files:
   # Largest file one upload may carry. Files count against the same mailbox
   # quota as mail, so this is a per-request bound rather than a per-account one.
   max_upload_bytes: 104857600
+  # Replaced versions kept for files below each size threshold. A file below
+  # 5 MiB keeps 32 historical versions; below 20 MiB, 4; larger files keep none.
+  version_small_max_bytes: 5242880
+  version_small_keep: 32
+  version_medium_max_bytes: 20971520
+  version_medium_keep: 4
+  # Deleted files and folders stay in the trash for this many days before they
+  # are permanently removed.
+  trash_retain_days: 30
   # The StoryTold craft apps a document can be opened with. A file is handed to
   # the app with its download URL and name. Leave an address empty to disable
   # that app for this deployment.
@@ -229,6 +238,9 @@ files:
     solidcraft_url: ""
 
 mail:
+  # Attachments totalling more than this are stored in Files and the message
+  # carries public links instead of the bytes. Default: 20 MiB.
+  attachment_link_threshold_bytes: 20971520
   import:
     # Remote-IMAP migration is refused for loopback and private addresses
     # unless this is enabled. Turn it on only when the source server is on the

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -45,6 +46,19 @@ func (s *Server) mountFiles(r chi.Router) {
 		r.Put("/files/{id}/content", s.handleReplaceDriveFile)
 		r.Patch("/files/{id}", s.handleUpdateDriveFile)
 		r.Delete("/files/{id}", s.handleDeleteDriveFile)
+		r.Post("/mail-attachments", s.handleUploadMailAttachment)
+		r.Post("/files/{id}/link", s.handleDriveFileLink)
+		r.Get("/files/{id}/versions", s.handleDriveFileVersions)
+		r.Get("/files/{id}/versions/{versionID}/download", s.handleDriveVersionDownload)
+		r.Post("/files/{id}/versions/{versionID}/restore", s.handleRestoreDriveVersion)
+		r.Get("/trash", s.handleDriveTrash)
+		r.Post("/trash/folders/{id}/restore", s.handleRestoreDriveFolderTrash)
+		r.Post("/trash/files/{id}/restore", s.handleRestoreDriveFileTrash)
+		r.Delete("/trash/folders/{id}", s.handlePurgeDriveFolder)
+		r.Delete("/trash/files/{id}", s.handlePurgeDriveFile)
+		r.Post("/zip", s.handleZipSelection)
+		r.Get("/craft-settings/{app}", s.handleGetCraftSettings)
+		r.Put("/craft-settings/{app}", s.handleSetCraftSettings)
 	})
 }
 
@@ -58,6 +72,7 @@ func (s *Server) mountPublicFiles(r chi.Router) {
 	// Craft apps without a host bridge (SolidCraft) fetch an ?open URL
 	// themselves, so this route is unauthenticated and capability-token based.
 	r.Get("/craft/open/{token}", s.handleCraftOpen)
+	r.Get("/public/file/{token}", s.handlePublicFileLink)
 }
 
 // mountSharePages serves the plain HTML landing page a public link points a
@@ -75,6 +90,7 @@ type driveFileView struct {
 	Size        int64  `json:"size"`
 	CreatedAt   string `json:"created_at"`
 	UpdatedAt   string `json:"updated_at"`
+	TrashedAt   string `json:"trashed_at,omitempty"`
 	DownloadURL string `json:"download_url"`
 	// CraftApp names the StoryTold app that edits this file, and CraftURL its
 	// configured base address. Both are empty when the file is not a craft
@@ -96,6 +112,7 @@ type driveFolderView struct {
 	Level     string `json:"level,omitempty"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
+	TrashedAt string `json:"trashed_at,omitempty"`
 	// Favorite marks a folder the caller has starred. It is set on the folder
 	// lists a browse returns, not by the repository.
 	Favorite bool `json:"favorite"`
@@ -125,6 +142,9 @@ type driveView struct {
 	Level           string            `json:"level"`
 	Owner           string            `json:"owner"`
 	Quota           driveQuotaView    `json:"quota"`
+	// FilesTotal is the live file count, so the UI loads the next page while
+	// scrolling a large folder.
+	FilesTotal int64 `json:"files_total"`
 }
 
 type driveQuotaView struct {
@@ -133,16 +153,20 @@ type driveQuotaView struct {
 }
 
 func viewDriveFolder(f store.DriveFolder, level string) driveFolderView {
-	return driveFolderView{
+	v := driveFolderView{
 		ID: f.ID, Name: f.Name, ParentID: f.ParentID, Owner: f.Owner, Level: level,
 		CreatedAt: f.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt: f.UpdatedAt.UTC().Format(time.RFC3339),
 	}
+	if f.TrashedAt != nil {
+		v.TrashedAt = f.TrashedAt.UTC().Format(time.RFC3339)
+	}
+	return v
 }
 
 func (s *Server) viewDriveFile(r *http.Request, f store.DriveFile) driveFileView {
 	app, url := s.drive.CraftAppFor(f.Name)
-	return driveFileView{
+	v := driveFileView{
 		ID: f.ID, FolderID: f.FolderID, Name: f.Name, MIME: f.MIME, Size: f.Size,
 		CreatedAt:   f.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:   f.UpdatedAt.UTC().Format(time.RFC3339),
@@ -150,6 +174,10 @@ func (s *Server) viewDriveFile(r *http.Request, f store.DriveFile) driveFileView
 		CraftApp:    app, CraftURL: url,
 		CraftAvailable: s.craftAvailable(app),
 	}
+	if f.TrashedAt != nil {
+		v.TrashedAt = f.TrashedAt.UTC().Format(time.RFC3339)
+	}
+	return v
 }
 
 func viewDriveShare(sh store.DriveShare, tokenURL string) driveShareView {
@@ -246,6 +274,7 @@ func (s *Server) driveView(r *http.Request, result files.BrowseResult) driveView
 		Breadcrumb: make([]driveFolderView, 0, len(result.Breadcrumb)),
 		Folders:    make([]driveFolderView, 0, len(result.Folders)),
 		Files:      make([]driveFileView, 0, len(result.Files)),
+		FilesTotal: result.FilesTotal,
 		Level:      result.Level,
 		Owner:      result.Owner,
 	}
@@ -358,7 +387,8 @@ func (s *Server) handleDriveHome(w http.ResponseWriter, r *http.Request) {
 		s.writeFileError(w, err)
 		return
 	}
-	result, err := s.drive.Browse(r.Context(), Principal(r.Context()).Address, root.ID)
+	offset, limit := drivePage(r)
+	result, err := s.drive.BrowsePage(r.Context(), Principal(r.Context()).Address, root.ID, offset, limit)
 	if err != nil {
 		s.writeFileError(w, err)
 		return
@@ -373,7 +403,8 @@ func (s *Server) handleBrowseFolder(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	result, err := s.drive.Browse(r.Context(), Principal(r.Context()).Address, id)
+	offset, limit := drivePage(r)
+	result, err := s.drive.BrowsePage(r.Context(), Principal(r.Context()).Address, id, offset, limit)
 	if err != nil {
 		s.writeFileError(w, err)
 		return
@@ -840,7 +871,7 @@ func (s *Server) handleSharePage(w http.ResponseWriter, r *http.Request) {
 	b.WriteString("</ul></body></html>")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox allow-downloads")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(b.String()))
 }
@@ -902,4 +933,316 @@ func (s *Server) writeFileError(w http.ResponseWriter, err error) {
 		s.log.Error("drive request failed", "error", err)
 		s.writeError(w, http.StatusInternalServerError, "the drive request failed")
 	}
+}
+
+// drivePage reads the file page a browse should return. The Files UI asks for
+// 200 files first and then loads pages as the user scrolls; WebDAV and the
+// server-side list still see every file through the service.
+func drivePage(r *http.Request) (offset, limit int) {
+	limit = 200
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			if n > 1000 {
+				n = 1000
+			}
+			limit = n
+		}
+	}
+	if raw := strings.TrimSpace(r.URL.Query().Get("offset")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
+			offset = n
+		}
+	}
+	return offset, limit
+}
+
+type driveVersionView struct {
+	ID          int64  `json:"id"`
+	FileID      int64  `json:"file_id"`
+	MIME        string `json:"mime"`
+	Size        int64  `json:"size"`
+	CreatedAt   string `json:"created_at"`
+	DownloadURL string `json:"download_url"`
+}
+
+type driveVersionsView struct {
+	File     driveFileView      `json:"file"`
+	Versions []driveVersionView `json:"versions"`
+}
+
+func (s *Server) handleDriveFileVersions(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	file, versions, err := s.drive.Versions(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	out := driveVersionsView{File: s.viewDriveFile(r, file)}
+	for _, v := range versions {
+		out.Versions = append(out.Versions, driveVersionView{
+			ID: v.ID, FileID: v.FileID, MIME: v.MIME, Size: v.Size,
+			CreatedAt: v.CreatedAt.UTC().Format(time.RFC3339),
+			DownloadURL: "/api/v1/files/files/" + strconv.FormatInt(v.FileID, 10) +
+				"/versions/" + strconv.FormatInt(v.ID, 10) + "/download",
+		})
+	}
+	s.writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleDriveVersionDownload(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	versionID, ok := driveID(w, r, "versionID")
+	if !ok {
+		return
+	}
+	_, data, err := s.drive.VersionData(r.Context(), Principal(r.Context()).Address, id, versionID)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	// The version keeps the file it belonged to; the name is the file's current
+	// name, with the version's timestamp in the archive-friendly suffix.
+	name := "version-" + strconv.FormatInt(versionID, 10)
+	serveDownload(w, "application/octet-stream", name, data)
+}
+
+func (s *Server) handleRestoreDriveVersion(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	versionID, ok := driveID(w, r, "versionID")
+	if !ok {
+		return
+	}
+	file, err := s.drive.RestoreVersion(r.Context(), Principal(r.Context()).Address, id, versionID)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, s.viewDriveFile(r, file))
+}
+
+func (s *Server) handleDriveFileLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	link, err := s.drive.FileLink(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.writeJSON(w, http.StatusCreated, map[string]any{
+		"token":   link.Token,
+		"file_id": link.FileID,
+		"url":     "/api/v1/public/file/" + link.Token,
+	})
+}
+
+// handleDriveTrash lists the signed-in owner's trash. There is no separate
+// per-share trash: a folder shared with another drive belongs to its owner.
+func (s *Server) handleDriveTrash(w http.ResponseWriter, r *http.Request) {
+	result, err := s.drive.Trash(r.Context(), Principal(r.Context()).Address)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	folders := make([]driveFolderView, 0, len(result.Folders))
+	files := make([]driveFileView, 0, len(result.Files))
+	for _, f := range result.Folders {
+		folders = append(folders, viewDriveFolder(f, ""))
+	}
+	for _, f := range result.Files {
+		files = append(files, s.viewDriveFile(r, f))
+	}
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"folders":     folders,
+		"files":       files,
+		"retain_days": result.RetainDays,
+	})
+}
+
+func (s *Server) handleRestoreDriveFolderTrash(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	folder, err := s.drive.RestoreFolder(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, viewDriveFolder(folder, store.DriveShareWrite))
+}
+
+func (s *Server) handleRestoreDriveFileTrash(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	file, err := s.drive.RestoreFile(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, s.viewDriveFile(r, file))
+}
+
+func (s *Server) handlePurgeDriveFolder(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := s.drive.PurgeFolder(r.Context(), Principal(r.Context()).Address, id); err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handlePurgeDriveFile(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := s.drive.PurgeFile(r.Context(), Principal(r.Context()).Address, id); err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleZipSelection streams the files and folders selected in the Files view
+// as one archive. The request names ids rather than a folder, so the archive
+// can mix a folder's whole tree with individual files from elsewhere.
+func (s *Server) handleZipSelection(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		FolderIDs []int64 `json:"folder_ids"`
+		FileIDs   []int64 `json:"file_ids"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		s.writeError(w, http.StatusBadRequest, "malformed request")
+		return
+	}
+	if len(in.FolderIDs) == 0 && len(in.FileIDs) == 0 {
+		s.writeError(w, http.StatusBadRequest, "select at least one file or folder")
+		return
+	}
+	owner := Principal(r.Context()).Address
+	name := "selection.zip"
+	if len(in.FolderIDs) == 1 && len(in.FileIDs) == 0 {
+		if folder, err := s.drive.Folder(r.Context(), owner, in.FolderIDs[0]); err == nil {
+			name = s.drive.ZipSelectionName([]string{folder.Name})
+		}
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", contentDisposition("attachment", name))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if err := s.drive.WriteZipSelection(r.Context(), owner, in.FolderIDs, in.FileIDs, w); err != nil {
+		// The archive has already started, so an error can only end the stream;
+		// the client reports a truncated download.
+		s.driveLogError(r, err)
+		return
+	}
+}
+
+func (s *Server) driveLogError(r *http.Request, err error) {
+	// Keep the response from pretending a failed stream succeeded. The logger
+	// is in Server.log; a nil logger is not possible after New.
+	if s.log != nil {
+		s.log.Warn("drive stream failed", "path", r.URL.Path, "error", err)
+	}
+}
+
+func (s *Server) handleGetCraftSettings(w http.ResponseWriter, r *http.Request) {
+	app := strings.TrimSpace(chi.URLParam(r, "app"))
+	raw, err := s.drive.CraftSettings(r.Context(), Principal(r.Context()).Address, app)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	if raw == nil {
+		raw = []byte("{}")
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(raw)
+}
+
+func (s *Server) handleSetCraftSettings(w http.ResponseWriter, r *http.Request) {
+	app := strings.TrimSpace(chi.URLParam(r, "app"))
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var in map[string]json.RawMessage
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		s.writeError(w, http.StatusBadRequest, "malformed settings")
+		return
+	}
+	raw, err := json.Marshal(in)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "malformed settings")
+		return
+	}
+	if err := s.drive.SetCraftSettings(r.Context(), Principal(r.Context()).Address, app, raw); err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handlePublicFileLink(w http.ResponseWriter, r *http.Request) {
+	file, data, err := s.drive.FileLinkData(r.Context(), chi.URLParam(r, "token"))
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	serveDownload(w, file.MIME, file.Name, data)
+}
+
+// handleUploadMailAttachment stores one composer attachment in the drive's
+// Mail attachments folder and returns the public file link the message will
+// carry instead of the bytes.
+func (s *Server) handleUploadMailAttachment(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, s.drive.MaxUploadBytes()+1<<20)
+	if err := r.ParseMultipartForm(8 << 20); err != nil {
+		s.writeError(w, http.StatusBadRequest, "expected a multipart file upload")
+		return
+	}
+	part, header, err := r.FormFile("file")
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "a file field is required")
+		return
+	}
+	defer part.Close()
+	data, err := io.ReadAll(io.LimitReader(part, s.drive.MaxUploadBytes()+1))
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "could not read the file")
+		return
+	}
+	if int64(len(data)) > s.drive.MaxUploadBytes() {
+		s.writeError(w, http.StatusRequestEntityTooLarge, "the file is too large")
+		return
+	}
+	name := strings.TrimSpace(r.FormValue("name"))
+	if name == "" {
+		name = header.Filename
+	}
+	file, link, err := s.drive.UploadMailAttachment(r.Context(), Principal(r.Context()).Address,
+		name, header.Header.Get("Content-Type"), data)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusCreated, map[string]any{
+		"file":  s.viewDriveFile(r, file),
+		"url":   "/api/v1/public/file/" + link.Token,
+		"token": link.Token,
+	})
 }

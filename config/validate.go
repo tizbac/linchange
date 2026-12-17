@@ -672,6 +672,20 @@ func (v *validator) validateFiles() {
 	if c.Files.MaxUploadBytes < 1 {
 		v.addf("files.max_upload_bytes must be positive, got %d", c.Files.MaxUploadBytes)
 	}
+	if c.Files.VersionSmallMaxBytes < 0 || c.Files.VersionSmallKeep < 0 ||
+		c.Files.VersionMediumMaxBytes < 0 || c.Files.VersionMediumKeep < 0 {
+		v.addf("files version limits must not be negative")
+	}
+	if c.Files.VersionSmallMaxBytes > c.Files.VersionMediumMaxBytes && c.Files.VersionMediumMaxBytes > 0 {
+		v.addf("files.version_small_max_bytes (%d) must not exceed files.version_medium_max_bytes (%d)",
+			c.Files.VersionSmallMaxBytes, c.Files.VersionMediumMaxBytes)
+	}
+	if c.Files.TrashRetainDays < 1 {
+		v.addf("files.trash_retain_days must be positive, got %d", c.Files.TrashRetainDays)
+	}
+	if c.Mail.AttachmentLinkThresholdBytes < 0 {
+		v.addf("mail.attachment_link_threshold_bytes must not be negative")
+	}
 }
 
 func (v *validator) validateLog() {
