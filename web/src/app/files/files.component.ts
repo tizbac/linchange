@@ -1072,6 +1072,11 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     const roots: DroppedNode[] = [];
+    // DataTransfer entries and files are only readable while the drop event is
+    // dispatching, so collect every entry/file synchronously first and resolve
+    // them to nodes afterwards. Awaiting inside the collection loop would leave
+    // every item after the first reporting no entry, uploading a single file.
+    const pending: Array<FileSystemEntry | File> = [];
     const items = Array.from(transfer.items).filter((item) => item.kind === 'file');
     if (items.length > 0) {
       for (const item of items) {
@@ -1080,16 +1085,21 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         };
         const entry = withEntry.webkitGetAsEntry?.();
         if (entry) {
-          const node = await this.readDropEntry(entry);
-          if (node) roots.push(node);
+          pending.push(entry);
         } else {
           const file = item.getAsFile();
-          if (file) roots.push({ name: file.name, file });
+          if (file) pending.push(file);
         }
       }
     } else {
-      for (const file of Array.from(transfer.files)) {
-        roots.push({ name: file.name, file });
+      for (const file of Array.from(transfer.files)) pending.push(file);
+    }
+    for (const item of pending) {
+      if (item instanceof File) {
+        roots.push({ name: item.name, file: item });
+      } else {
+        const node = await this.readDropEntry(item);
+        if (node) roots.push(node);
       }
     }
     if (roots.length === 0) return;
