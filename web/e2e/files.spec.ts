@@ -16,6 +16,38 @@ async function signIn(page: Page, address: string): Promise<void> {
   await page.waitForURL(/\/dashboard$/);
 }
 
+test('rectangle selection stays selected after the pointer is released', async ({ page }) => {
+  const RUN = Date.now().toString(36);
+  await signIn(page, USER);
+  await page.goto('/files');
+  await page.getByRole('heading', { name: 'Files' }).waitFor();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  for (let i = 0; i < 4; i++) {
+    const name = `drag-${RUN}-${i}.zip`;
+    await page.locator('input[type="file"]').setInputFiles({ name, mimeType: 'application/zip', buffer: Buffer.from(name) });
+    await expect(page.locator('tbody tr').filter({ hasText: name })).toBeVisible({ timeout: 15_000 });
+  }
+
+  const rows = page.locator('tbody tr[data-select-kind="file"]');
+  const first = await rows.nth(0).boundingBox();
+  const last = await rows.nth(3).boundingBox();
+  await page.mouse.move(first.x + 30, first.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(last.x + 300, last.y + 10, { steps: 8 });
+  await page.mouse.up();
+  await expect(rows.locator('input:checked')).toHaveCount(4, { timeout: 5_000 });
+
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  const cards = page.locator('div[data-select-kind="file"]');
+  const cardFirst = await cards.nth(0).boundingBox();
+  const cardLast = await cards.nth(3).boundingBox();
+  await page.mouse.move(cardFirst.x + cardFirst.width / 2, cardFirst.y + cardFirst.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(cardLast.x + cardLast.width / 2, cardLast.y + cardLast.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(cards.locator('input:checked')).toHaveCount(4, { timeout: 5_000 });
+});
+
 test('a profile preference makes single click select and double click open', async ({ page }) => {
   const RUN = Date.now().toString(36);
   const firstName = `click-select-${RUN}.zip`;

@@ -2058,6 +2058,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   // clearSelectionFromSurface lets an empty click in the table or grid drop the
   // selection without turning a row click into a clear.
   protected clearSelectionFromSurface(event: MouseEvent): void {
+    // A rectangle drag ends with a click whose target is the shared surface
+    // (tbody or the grid) rather than the row under the pointer. That click
+    // must not clear the selection the drag just made.
+    if (Date.now() < this.ignoreClickUntil) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest('[data-select-id], input, button, a')) return;
     this.clearSelection();
