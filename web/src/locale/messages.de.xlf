@@ -3405,6 +3405,202 @@ carol@outside.example</source>
       
         <target>Wiederherstellungscodes kopiert.</target>
       </trans-unit>
+      <trans-unit id="files.title" datatype="html">
+        <source>Files</source>
+        <target>Dateien</target>
+      </trans-unit>
+      <trans-unit id="files.intro" datatype="html">
+        <source> Your drive. Files share the mailbox quota with mail and can be shared with people, groups or a public link. </source>
+        <target>Ihre Drive. Dateien teilen das Postfach-Kontingent mit Mail und können mit Personen, Gruppen oder einem öffentlichen Link geteilt werden.</target>
+      </trans-unit>
+      <trans-unit id="files.hint" datatype="html">
+        <source>Right-click for actions · drag files or folders here to upload</source>
+        <target>Rechtsklick für Aktionen · Dateien oder Ordner hierher ziehen, um sie hochzuladen</target>
+      </trans-unit>
+      <trans-unit id="files.favorites" datatype="html">
+        <source>Favorites</source>
+        <target>Favoriten</target>
+      </trans-unit>
+      <trans-unit id="files.home" datatype="html">
+        <source>Home</source>
+        <target>Start</target>
+      </trans-unit>
+      <trans-unit id="files.starHint" datatype="html">
+        <source>Star a folder or file to keep it here.</source>
+        <target>Einen Ordner oder eine Datei mit einem Stern markieren, um sie hier zu behalten.</target>
+      </trans-unit>
+      <trans-unit id="files.shared" datatype="html">
+        <source>Shared with me</source>
+        <target>Mit mir geteilt</target>
+      </trans-unit>
+      <trans-unit id="files.sharedEmpty" datatype="html">
+        <source>Nothing shared with you yet.</source>
+        <target>Noch nichts mit Ihnen geteilt.</target>
+      </trans-unit>
+      <trans-unit id="files.trash" datatype="html">
+        <source>Trash</source>
+        <target>Papierkorb</target>
+      </trans-unit>
+      <trans-unit id="files.trashTitle" datatype="html">
+        <source>Trash</source>
+        <target>Papierkorb</target>
+      </trans-unit>
+      <trans-unit id="files.trashRetention" datatype="html">
+        <source>Items stay here for <x id="INTERPOLATION" equiv-text="{{ t.retain_days }}"/> days, then they are permanently removed.</source>
+        <target>Elemente bleiben hier <x id="INTERPOLATION"/> Tage, dann werden sie endgültig entfernt.</target>
+      </trans-unit>
+      <trans-unit id="files.backToFiles" datatype="html">
+        <source>Back to files</source>
+        <target>Zurück zu den Dateien</target>
+      </trans-unit>
+      <trans-unit id="files.emptyTrash" datatype="html">
+        <source>Empty trash</source>
+        <target>Papierkorb leeren</target>
+      </trans-unit>
+      <trans-unit id="files.trashEmpty" datatype="html">
+        <source>The trash is empty.</source>
+        <target>Der Papierkorb ist leer.</target>
+      </trans-unit>
+      <trans-unit id="files.name" datatype="html">
+        <source>Name</source>
+        <target>Name</target>
+      </trans-unit>
+      <trans-unit id="files.type" datatype="html">
+        <source>Type</source>
+        <target>Typ</target>
+      </trans-unit>
+      <trans-unit id="files.deleted" datatype="html">
+        <source>Deleted</source>
+        <target>Gelöscht</target>
+      </trans-unit>
+      <trans-unit id="files.actions" datatype="html">
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </trans-unit>
+      <trans-unit id="files.folder" datatype="html">
+        <source>Folder</source>
+        <target>Ordner</target>
+      </trans-unit>
+      <trans-unit id="files.restore" datatype="html">
+        <source>Restore</source>
+        <target>Wiederherstellen</target>
+      </trans-unit>
+      <trans-unit id="files.deletePermanently" datatype="html">
+        <source>Delete permanently</source>
+        <target>Endgültig löschen</target>
+      </trans-unit>
+      <trans-unit id="files.loading" datatype="html">
+        <source>Loading files…</source>
+        <target>Dateien werden geladen…</target>
+      </trans-unit>
+      <trans-unit id="files.list" datatype="html">
+        <source>List</source>
+        <target>Liste</target>
+      </trans-unit>
+      <trans-unit id="files.grid" datatype="html">
+        <source>Grid</source>
+        <target>Raster</target>
+      </trans-unit>
+      <trans-unit id="files.new" datatype="html">
+        <source>New ▾</source>
+        <target>Neu ▾</target>
+      </trans-unit>
+      <trans-unit id="files.upload" datatype="html">
+        <source>Upload</source>
+        <target>Hochladen</target>
+      </trans-unit>
+      <trans-unit id="files.size" datatype="html">
+        <source>Size</source>
+        <target>Größe</target>
+      </trans-unit>
+      <trans-unit id="files.modified" datatype="html">
+        <source>Modified</source>
+        <target>Geändert</target>
+      </trans-unit>
+      <trans-unit id="files.upperLevel" datatype="html">
+        <source>Upper level</source>
+        <target>Übergeordnete Ebene</target>
+      </trans-unit>
+      <trans-unit id="files.loadingMore" datatype="html">
+        <source>Loading more files…</source>
+        <target>Weitere Dateien werden geladen…</target>
+      </trans-unit>
+      <trans-unit id="files.showingMore" datatype="html">
+        <source>Showing <x id="INTERPOLATION" equiv-text="{{ displayFiles().length }}"/> of <x id="INTERPOLATION_1" equiv-text="{{ filesTotal() }}"/> files. Scroll for more.</source>
+        <target>Zeige <x id="INTERPOLATION"/> von <x id="INTERPOLATION_1"/> Dateien. Zum Laden weiter scrollen.</target>
+      </trans-unit>
+      <trans-unit id="files.quotaLabel" datatype="html">
+        <source>Storage shared with mail</source>
+        <target>Speicher, geteilt mit Mail</target>
+      </trans-unit>
+      <trans-unit id="files.webdavHint" datatype="html">
+        <source>WebDAV: connect with your account address and an application password at</source>
+        <target>WebDAV: Verbinden Sie sich mit der Kontoadresse und einem Anwendungspasswort unter</target>
+      </trans-unit>
+      <trans-unit id="files.selected" datatype="html">
+        <source><x id="INTERPOLATION" equiv-text="{{ selectionCount() }}"/> selected</source>
+        <target><x id="INTERPOLATION"/> ausgewählt</target>
+      </trans-unit>
+      <trans-unit id="files.downloadSelectedZip" datatype="html">
+        <source>Download selected as ZIP</source>
+        <target>Ausgewählte als ZIP herunterladen</target>
+      </trans-unit>
+      <trans-unit id="files.deleteSelected" datatype="html">
+        <source>Delete selected</source>
+        <target>Ausgewählte löschen</target>
+      </trans-unit>
+      <trans-unit id="files.open" datatype="html">
+        <source>Open</source>
+        <target>Öffnen</target>
+      </trans-unit>
+      <trans-unit id="files.openContainingFolder" datatype="html">
+        <source>Open containing folder</source>
+        <target>Enthaltenen Ordner öffnen</target>
+      </trans-unit>
+      <trans-unit id="files.downloadZip" datatype="html">
+        <source>Download as ZIP</source>
+        <target>Als ZIP herunterladen</target>
+      </trans-unit>
+      <trans-unit id="files.share" datatype="html">
+        <source>Share</source>
+        <target>Teilen</target>
+      </trans-unit>
+      <trans-unit id="files.rename" datatype="html">
+        <source>Rename</source>
+        <target>Umbenennen</target>
+      </trans-unit>
+      <trans-unit id="files.delete" datatype="html">
+        <source>Delete</source>
+        <target>Löschen</target>
+      </trans-unit>
+      <trans-unit id="files.preview" datatype="html">
+        <source>Preview</source>
+        <target>Vorschau</target>
+      </trans-unit>
+      <trans-unit id="files.versionHistory" datatype="html">
+        <source>Version history</source>
+        <target>Versionsverlauf</target>
+      </trans-unit>
+      <trans-unit id="files.versionDescription" datatype="html">
+        <source><x id="INTERPOLATION" equiv-text="{{ vf.name }}"/> · only replaced copies are shown; the current file is always available.</source>
+        <target><x id="INTERPOLATION"/> · nur ersetzte Kopien werden angezeigt; die aktuelle Datei ist immer verfügbar.</target>
+      </trans-unit>
+      <trans-unit id="files.loadingVersions" datatype="html">
+        <source>Loading versions…</source>
+        <target>Versionen werden geladen…</target>
+      </trans-unit>
+      <trans-unit id="files.current" datatype="html">
+        <source>Current</source>
+        <target>Aktuell</target>
+      </trans-unit>
+      <trans-unit id="files.download" datatype="html">
+        <source>Download</source>
+        <target>Herunterladen</target>
+      </trans-unit>
+      <trans-unit id="files.noVersions" datatype="html">
+        <source>No replaced versions yet. Saving a new copy of this file keeps the previous one here.</source>
+        <target>Noch keine ersetzten Versionen. Beim Speichern einer neuen Kopie dieser Datei wird die vorherige hier behalten.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
