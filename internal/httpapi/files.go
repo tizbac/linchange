@@ -42,6 +42,7 @@ func (s *Server) mountFiles(r chi.Router) {
 		r.Delete("/files/{id}/favorite", s.handleUnfavoriteFile)
 		r.Get("/files/{id}/download", s.handleDownloadDriveFile)
 		r.Post("/files/{id}/craft-link", s.handleCraftDriveLink)
+		r.Post("/files/{id}/stream-link", s.handleMediaStreamLink)
 		r.Get("/craft/{app}/available", s.handleCraftAvailable)
 		r.Put("/files/{id}/content", s.handleReplaceDriveFile)
 		r.Patch("/files/{id}", s.handleUpdateDriveFile)
@@ -73,6 +74,9 @@ func (s *Server) mountPublicFiles(r chi.Router) {
 	// themselves, so this route is unauthenticated and capability-token based.
 	r.Get("/craft/open/{token}", s.handleCraftOpen)
 	r.Get("/public/file/{token}", s.handlePublicFileLink)
+	// A <video> element streams media through this capability URL; it cannot
+	// attach the SPA's bearer token, so playback rides on the short-lived token.
+	r.Get("/media/{token}", s.handleMediaStream)
 }
 
 // mountSharePages serves the plain HTML landing page a public link points a
@@ -548,6 +552,48 @@ func (s *Server) handleCraftOpen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	serveDownload(w, file.MIME, file.Name, data)
+}
+
+// handleMediaStreamLink returns a short-lived URL a <video> element can stream
+// and seek through. Media elements cannot attach the SPA's bearer token, so
+// playback rides on a capability URL, the same way SolidCraft fetches an ?open
+// URL. The token grants read access to this one file until it expires.
+func (s *Server) handleMediaStreamLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	token, err := s.drive.CraftOpenToken(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.writeJSON(w, http.StatusCreated, map[string]string{
+		"url": "/api/v1/media/" + token,
+	})
+}
+
+// handleMediaStream serves a file's bytes with HTTP range support so a video
+// player can buffer and seek without downloading the whole file first. The
+// token is a short-lived capability, so this route is unauthenticated.
+func (s *Server) handleMediaStream(w http.ResponseWriter, r *http.Request) {
+	token := chi.URLParam(r, "token")
+	file, f, _, err := s.drive.CraftOpenStream(r.Context(), token)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	defer f.Close()
+	mime := file.MIME
+	if mime == "" {
+		mime = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	// ServeContent answers range requests with 206 Partial Content and streams
+	// from the seekable handle, setting Content-Length and Accept-Ranges itself.
+	http.ServeContent(w, r, file.Name, file.UpdatedAt, f)
 }
 
 func (s *Server) handleDownloadDriveFile(w http.ResponseWriter, r *http.Request) {

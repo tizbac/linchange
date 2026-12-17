@@ -240,6 +240,13 @@ export class FilesApi {
     return this.post(`/files/files/${fileID}/craft-link`, {});
   }
 
+  // streamLink gives a short-lived URL a <video> element can stream and seek
+  // through. Media elements cannot send the SPA's bearer token, so playback
+  // rides on this capability URL instead of a downloaded blob.
+  streamLink(fileID: number): Promise<{ url: string }> {
+    return this.post(`/files/files/${fileID}/stream-link`, {});
+  }
+
   craftAvailable(app: string): Promise<{ available: boolean; url: string }> {
     return this.get(`/files/craft/${encodeURIComponent(app)}/available`);
   }

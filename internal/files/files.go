@@ -18,6 +18,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"path"
 	"sort"
 	"strings"
@@ -1473,6 +1474,45 @@ func (s *Service) CraftOpenData(ctx context.Context, token string) (store.DriveF
 		return store.DriveFile{}, nil, err
 	}
 	return file, data, nil
+}
+
+// CraftOpenStream resolves the same capability token as CraftOpenData but hands
+// back a seekable handle over the file's bytes instead of loading them all into
+// memory, so a <video> element can stream and seek through a large file.
+func (s *Service) CraftOpenStream(ctx context.Context, token string) (store.DriveFile, *os.File, int64, error) {
+	s.mu.Lock()
+	grant, ok := s.openGrants[token]
+	s.mu.Unlock()
+	if !ok || time.Now().After(grant.expires) {
+		return store.DriveFile{}, nil, 0, ErrNotFound
+	}
+	file, err := s.files.Get(ctx, s.db, grant.fileID)
+	if err != nil {
+		return store.DriveFile{}, nil, 0, translate(err)
+	}
+	if file.TrashedAt != nil {
+		return store.DriveFile{}, nil, 0, ErrNotFound
+	}
+	if s.blobs == nil {
+		return store.DriveFile{}, nil, 0, errors.New("files: no blob store is configured")
+	}
+	digest, err := digestFromBytes(file.BlobSHA256)
+	if err != nil {
+		return store.DriveFile{}, nil, 0, err
+	}
+	f, err := s.blobs.Open(digest)
+	if err != nil {
+		if errors.Is(err, blobstore.ErrNotFound) {
+			return store.DriveFile{}, nil, 0, ErrNotFound
+		}
+		return store.DriveFile{}, nil, 0, fmt.Errorf("files: opening the file: %w", err)
+	}
+	size, err := s.blobs.GetSize(digest)
+	if err != nil {
+		f.Close()
+		return store.DriveFile{}, nil, 0, fmt.Errorf("files: sizing the file: %w", err)
+	}
+	return file, f, size, nil
 }
 
 // ZipNameLink validates a folder archive through a public link and returns

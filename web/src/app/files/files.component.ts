@@ -8,6 +8,7 @@ import { errorMessage } from '../core/http-error';
 import { DriveFile, DriveFolder, DriveShare, DriveView, DriveVersion, DriveVersions, DriveTrash, FilesApi } from '../core/files/files-api';
 import { OrganizationApi, OrganizationGroup } from '../core/organization/organization-api';
 import { ProfileApi } from '../core/profile/profile-api';
+import { VideoPlayerComponent } from './video-player.component';
 
 interface FilePreview {
   file: DriveFile;
@@ -69,7 +70,7 @@ interface DroppedNode {
 @Component({
   selector: 'app-files',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, VideoPlayerComponent],
   template: `
     <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -566,7 +567,7 @@ interface DroppedNode {
             </div>
             @if (preview.kind === 'text') { <pre class="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{{ preview.text }}</pre> }
             @else if (preview.kind === 'image') { <img [src]="preview.url" alt="{{ preview.file.name }}" class="mx-auto max-h-[70vh] object-contain" /> }
-            @else if (preview.kind === 'video') { <video [src]="preview.url" controls preload="metadata" class="mx-auto max-h-[70vh] w-full rounded-lg bg-black"></video> }
+            @else if (preview.kind === 'video') { <app-video-player [src]="preview.url!" /> }
             @else if (preview.kind === 'pdf') { <iframe [src]="preview.trustedUrl" title="{{ preview.file.name }}" class="h-[70vh] w-full rounded-lg border border-slate-200"></iframe> }
             @else {
               <p class="text-sm text-slate-500">No inline preview for this file. Download it@if (preview.file.craft_app) {, or edit it in {{ craftLabel(preview.file) }} }.</p>
@@ -1305,8 +1306,15 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected async preview(file: DriveFile): Promise<void> {
     this.error.set('');
     try {
-      const blob = await this.api.download(file.id);
       const kind = previewKind(file);
+      if (kind === 'video') {
+        // Stream from a short-lived capability URL so the player buffers and seeks
+        // on demand instead of waiting for the whole file to download first.
+        const { url } = await this.api.streamLink(file.id);
+        this.previewFile.set({ file, kind, url });
+        return;
+      }
+      const blob = await this.api.download(file.id);
       const url = URL.createObjectURL(blob);
       if (kind === 'text') {
         this.previewFile.set({ file, kind, text: await blob.text() });
