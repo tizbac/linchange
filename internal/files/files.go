@@ -632,9 +632,6 @@ func (s *Service) Upload(ctx context.Context, owner string, folderID int64, name
 	if len([]rune(name)) > maxNameRunes {
 		return store.DriveFile{}, fmt.Errorf("%w: the name is too long", ErrInvalid)
 	}
-	if len(data) == 0 {
-		return store.DriveFile{}, fmt.Errorf("%w: a file cannot be empty", ErrInvalid)
-	}
 	if int64(len(data)) > s.maxUpload {
 		return store.DriveFile{}, fmt.Errorf("%w: the file is larger than the configured upload limit", ErrInvalid)
 	}
@@ -694,9 +691,6 @@ func (s *Service) Replace(ctx context.Context, owner string, fileID int64, mime 
 	folder, err := s.folders.Get(ctx, s.db, file.FolderID)
 	if err != nil {
 		return store.DriveFile{}, translate(err)
-	}
-	if len(data) == 0 {
-		return store.DriveFile{}, fmt.Errorf("%w: a file cannot be empty", ErrInvalid)
 	}
 	if int64(len(data)) > s.maxUpload {
 		return store.DriveFile{}, fmt.Errorf("%w: the file is larger than the configured upload limit", ErrInvalid)

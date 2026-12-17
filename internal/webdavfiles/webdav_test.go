@@ -111,6 +111,17 @@ func TestWebDAVDrive(t *testing.T) {
 	if code != http.StatusOK || got != "hello webdav" {
 		t.Fatalf("GET = %d %q", code, got)
 	}
+	// Empty files are legal: a zero-byte placeholder (the kind a sync client
+	// carries, e.g. devices.idx) must upload and download like any other file
+	// instead of being refused.
+	code, _ = dav(t, srv, "PUT", "/webdav/notes/empty.idx", "", true)
+	if code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("PUT empty = %d, want 201/204", code)
+	}
+	code, got = dav(t, srv, "GET", "/webdav/notes/empty.idx", "", true)
+	if code != http.StatusOK || got != "" {
+		t.Fatalf("GET empty = %d %q, want 200 and no body", code, got)
+	}
 	code, listing := dav(t, srv, "PROPFIND", "/webdav/notes/", "", true)
 	if code != http.StatusMultiStatus || !strings.Contains(listing, "plan.txt") {
 		t.Fatalf("PROPFIND folder = %d, listing %q", code, listing)

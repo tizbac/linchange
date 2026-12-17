@@ -411,12 +411,27 @@ func (fs *fileSystem) Create(ctx context.Context, name string, body io.ReadClose
 	}
 	file, created, err := fs.svc.UploadPath(ctx, owner, parent.ID, leaf, data, overwrite)
 	if err != nil {
-		return nil, false, err
+		return nil, false, createError(err)
 	}
 	return &webdav.FileInfo{
 		Path: path.Clean(name), Size: file.Size, ModTime: file.UpdatedAt,
 		MIMEType: file.MIME, ETag: digestETag(file.BlobSHA256),
 	}, created, nil
+}
+
+// createError maps a files-service error onto the WebDAV status a client
+// expects: a request the caller can fix is a 400, and a clash with
+// If-None-Match is a 412. Answering either with 500 tells a syncing client the
+// server broke when the request was the problem.
+func createError(err error) error {
+	switch {
+	case errors.Is(err, files.ErrInvalid):
+		return webdav.NewHTTPError(http.StatusBadRequest, err)
+	case errors.Is(err, files.ErrConflict):
+		return webdav.NewHTTPError(http.StatusPreconditionFailed, err)
+	default:
+		return err
+	}
 }
 
 func (fs *fileSystem) RemoveAll(ctx context.Context, name string, opts *webdav.RemoveAllOptions) error {
