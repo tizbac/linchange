@@ -27,6 +27,7 @@ func init() {
 	// CalDAV" ends up refusing every PROPFIND.
 	chi.RegisterMethod("PROPFIND")
 	chi.RegisterMethod("REPORT")
+	chi.RegisterMethod("MKCOL")
 	chi.RegisterMethod("MKCALENDAR")
 	chi.RegisterMethod("PROPPATCH")
 	chi.RegisterMethod("MOVE")
