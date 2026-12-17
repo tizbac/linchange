@@ -333,7 +333,11 @@ interface DroppedNode {
               <span>{{ searchQuery() ? 'No match in this drive.' : 'This folder is empty. Upload a file or create a folder.' }}</span>
             </p>
           } @else if (viewMode() === 'list') {
-            <table class="w-full">
+            <table #fileList class="w-full" [class.select-none]="dragging()"
+              (pointerdown)="startDragSelect($event)"
+              (pointermove)="dragSelect($event)"
+              (pointerup)="endDragSelect($event)"
+              (pointercancel)="endDragSelect($event)">
               <thead class="border-b border-slate-100 bg-slate-50">
                 <tr>
                   <th class="w-10 px-2 py-2 text-left text-xs font-semibold uppercase text-slate-500">
@@ -363,11 +367,12 @@ interface DroppedNode {
                 }
                 @for (folder of displayFolders(); track folder.id) {
                   <tr class="cursor-pointer hover:bg-slate-50" [class.bg-brand-50]="isFolderSelected(folder.id)"
+                    data-select-kind="folder" [attr.data-select-id]="folder.id"
                     (click)="clickFolder($event, folder)" (contextmenu)="openContext($event, folder, undefined)">
                     <td class="px-2 py-2">
                       <input type="checkbox" [checked]="isFolderSelected(folder.id)" aria-label="Select {{ folder.name }}"
                         (click)="$event.stopPropagation()" (change)="toggleFolderSelection(folder)"
-                        class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+                        class="drive-select" />
                     </td>
                     <td class="px-4 py-2">
                       <span class="flex items-center gap-2 text-left text-sm font-medium text-slate-800">
@@ -385,11 +390,12 @@ interface DroppedNode {
                 }
                 @for (file of displayFiles(); track file.id) {
                   <tr class="cursor-pointer hover:bg-slate-50" [class.bg-brand-50]="isFileSelected(file.id)"
+                    data-select-kind="file" [attr.data-select-id]="file.id"
                     (click)="clickFile($event, file)" (contextmenu)="openContext($event, undefined, file)">
                     <td class="px-2 py-2">
                       <input type="checkbox" [checked]="isFileSelected(file.id)" aria-label="Select {{ file.name }}"
                         (click)="$event.stopPropagation()" (change)="toggleFileSelection(file)"
-                        class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+                        class="drive-select" />
                     </td>
                     <td class="px-4 py-2">
                       <span class="flex items-center gap-2 text-left text-sm text-slate-800">
@@ -409,14 +415,15 @@ interface DroppedNode {
             </table>
           } @else {
             <div #fileGrid class="relative grid grid-cols-3 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-6"
+              [class.select-none]="dragging()"
               (pointerdown)="startDragSelect($event)"
               (pointermove)="dragSelect($event)"
               (pointerup)="endDragSelect($event)"
               (pointercancel)="endDragSelect($event)">
               @if (parentFolder(v); as up) {
                 <div role="button" tabindex="0" (click)="open(up.id)"
-                  class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40">
-                  <span class="text-xl" aria-hidden="true">⬆️</span>
+                  class="flex min-h-28 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white p-2 text-center hover:border-brand-300 hover:bg-brand-50/40">
+                  <span class="text-2xl" aria-hidden="true">⬆️</span>
                   <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">..</span>
                   <span class="text-xs text-slate-500">Upper level</span>
                 </div>
@@ -424,12 +431,12 @@ interface DroppedNode {
               @for (folder of displayFolders(); track folder.id) {
                 <div role="button" tabindex="0" data-select-kind="folder" [attr.data-select-id]="folder.id"
                   [class.bg-brand-50]="isFolderSelected(folder.id)"
-                  class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40"
+                  class="relative flex min-h-28 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white p-2 pt-7 text-center hover:border-brand-300 hover:bg-brand-50/40"
                   (click)="clickFolder($event, folder)" (contextmenu)="openContext($event, folder, undefined)">
                   <input type="checkbox" [checked]="isFolderSelected(folder.id)" aria-label="Select {{ folder.name }}"
                     (click)="$event.stopPropagation()" (change)="toggleFolderSelection(folder)"
-                    class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
-                  <span class="text-xl" aria-hidden="true">📁</span>
+                    class="drive-select absolute right-2 top-2" />
+                  <span class="text-2xl" aria-hidden="true">📁</span>
                   <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">{{ folder.name }}</span>
                   <span class="text-xs text-slate-500">Folder · {{ modifiedLabel(folder.updated_at) }}</span>
                 </div>
@@ -437,12 +444,12 @@ interface DroppedNode {
               @for (file of displayFiles(); track file.id) {
                 <div role="button" tabindex="0" data-select-kind="file" [attr.data-select-id]="file.id"
                   [class.bg-brand-50]="isFileSelected(file.id)"
-                  class="flex min-h-24 w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left hover:border-brand-300 hover:bg-brand-50/40"
+                  class="relative flex min-h-28 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white p-2 pt-7 text-center hover:border-brand-300 hover:bg-brand-50/40"
                   (click)="clickFile($event, file)" (contextmenu)="openContext($event, undefined, file)">
                   <input type="checkbox" [checked]="isFileSelected(file.id)" aria-label="Select {{ file.name }}"
                     (click)="$event.stopPropagation()" (change)="toggleFileSelection(file)"
-                    class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
-                  <span class="text-xl" aria-hidden="true">{{ fileIcon(file) }}</span>
+                    class="drive-select absolute right-2 top-2" />
+                  <span class="text-2xl" aria-hidden="true">{{ fileIcon(file) }}</span>
                   <span class="line-clamp-2 break-words text-sm font-medium leading-tight text-slate-800">{{ file.name }}</span>
                   <span class="text-xs text-slate-500">{{ human(file.size) }} · {{ modifiedLabel(file.updated_at) }}</span>
                 </div>
@@ -636,6 +643,37 @@ interface DroppedNode {
       }
     </main>
   `,
+  styles: [`
+    .drive-select {
+      appearance: none;
+      width: 1.15rem;
+      height: 1.15rem;
+      flex: none;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 0.4rem;
+      background: #ffffff;
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+    }
+    .drive-select:hover { border-color: #94a3b8; }
+    .drive-select:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    }
+    .drive-select:checked {
+      border-color: #1d4ed8;
+      background-color: #1d4ed8;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+      background-size: 72%;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+    :host-context([data-theme="dark"]) .drive-select {
+      background-color: #1e293b;
+      border-color: #475569;
+    }
+    :host-context([data-theme="dark"]) .drive-select:hover { border-color: #94a3b8; }
+  `],
 })
 export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly api = inject(FilesApi);
@@ -672,7 +710,9 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly versions = signal<DriveVersion[]>([]);
   protected readonly versionsLoading = signal(false);
   protected readonly dragRect = signal<{ x: number; y: number; w: number; h: number } | null>(null);
+  protected readonly dragging = signal(false);
   private readonly fileGrid = viewChild<ElementRef<HTMLDivElement>>('fileGrid');
+  private readonly fileList = viewChild<ElementRef<HTMLTableElement>>('fileList');
   private loadOffset = 0;
   private dragStart: { x: number; y: number } | null = null;
   private dragMoved = false;
@@ -1995,15 +2035,27 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  // selectionContainer is whichever view is on screen. Both the grid and the
+  // list use the same data-select-id rows, so one rectangle implementation
+  // works for either.
+  private selectionContainer(): HTMLElement | null {
+    return this.viewMode() === 'grid'
+      ? this.fileGrid()?.nativeElement ?? null
+      : this.fileList()?.nativeElement ?? null;
+  }
+
   protected startDragSelect(event: PointerEvent): void {
     if (event.button !== 0) return;
-    if (this.viewMode() !== 'grid') return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('input, button')) return;
+    if (target?.closest('input, button, select, a')) return;
+    // Text selection is not a drive selection: stop the browser from starting
+    // a text range under the pointer while the rectangle is drawn.
+    event.preventDefault();
     if (!event.metaKey && !event.ctrlKey && !event.shiftKey) this.clearSelection();
     this.dragStart = { x: event.clientX, y: event.clientY };
     this.dragMoved = false;
     this.dragRect.set(null);
+    this.dragging.set(true);
   }
 
   protected dragSelect(event: PointerEvent): void {
@@ -2017,11 +2069,14 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     const w = Math.abs(dx);
     const h = Math.abs(dy);
     this.dragRect.set({ x, y, w, h });
-    const grid = this.fileGrid()?.nativeElement;
-    if (!grid) return;
+    // The pointer has already started a text range in some browsers despite
+    // the pointerdown prevention; clear it while dragging.
+    window.getSelection()?.removeAllRanges();
+    const container = this.selectionContainer();
+    if (!container) return;
     const files: number[] = [];
     const folders: number[] = [];
-    for (const card of Array.from(grid.querySelectorAll('[data-select-id]'))) {
+    for (const card of Array.from(container.querySelectorAll('[data-select-id]'))) {
       const rect = card.getBoundingClientRect();
       // A card intersects the rectangle when any part of it does, so a drag
       // that starts inside a card selects that card too.
@@ -2044,6 +2099,8 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.dragStart = null;
     this.dragMoved = false;
     this.dragRect.set(null);
+    this.dragging.set(false);
+    window.getSelection()?.removeAllRanges();
   }
 
   // --- trash ---------------------------------------------------------------
