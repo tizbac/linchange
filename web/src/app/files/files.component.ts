@@ -27,6 +27,9 @@ interface SharePerson {
   name: string;
 }
 
+// SortKey is a list-view column the server orders a folder by.
+type SortKey = 'name' | 'type' | 'size' | 'modified';
+
 type CraftApp =
   | 'wordcraft'
   | 'gridcraft'
@@ -379,10 +382,26 @@ interface DroppedNode {
                   <th class="w-10 px-2 py-2 text-left text-xs font-semibold uppercase text-slate-500">
                     <span class="sr-only">Select</span>
                   </th>
-                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.name">Name</th>
-                  <th class="w-32 px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.type">Type</th>
-                  <th class="w-20 px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.size">Size</th>
-                  <th class="w-40 px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500" i18n="@@files.modified">Modified</th>
+                  <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">
+                    <button type="button" class="inline-flex items-center gap-1 hover:text-slate-800" (click)="setSort('name')">
+                      <span i18n="@@files.name">Name</span><span class="text-[10px]">{{ sortIndicator('name') }}</span>
+                    </button>
+                  </th>
+                  <th class="w-32 px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">
+                    <button type="button" class="inline-flex items-center gap-1 hover:text-slate-800" (click)="setSort('type')">
+                      <span i18n="@@files.type">Type</span><span class="text-[10px]">{{ sortIndicator('type') }}</span>
+                    </button>
+                  </th>
+                  <th class="w-20 px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">
+                    <button type="button" class="inline-flex items-center gap-1 hover:text-slate-800" (click)="setSort('size')">
+                      <span i18n="@@files.size">Size</span><span class="text-[10px]">{{ sortIndicator('size') }}</span>
+                    </button>
+                  </th>
+                  <th class="w-40 px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">
+                    <button type="button" class="inline-flex items-center gap-1 hover:text-slate-800" (click)="setSort('modified')">
+                      <span i18n="@@files.modified">Modified</span><span class="text-[10px]">{{ sortIndicator('modified') }}</span>
+                    </button>
+                  </th>
                   <th class="w-28 px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500" i18n="@@files.actions">Actions</th>
                 </tr>
               </thead>
@@ -803,6 +822,8 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected shareDraft = '';
   protected shareSuggestions = signal<Suggestion[]>([]);
   private shareSearchTimer: ReturnType<typeof setTimeout> | null = null;
+  protected readonly sortKey = signal<SortKey>('name');
+  protected readonly sortDir = signal<'asc' | 'desc'>('asc');
   protected shareLevel: 'read' | 'write' = 'read';
   protected shareGroupID = 0;
 
@@ -861,6 +882,9 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       this.loadOffset = loaded.files?.length ?? 0;
       this.filesTotal.set(loaded.files_total ?? this.loadOffset);
       this.view.set(loaded);
+      // The server already ordered the page; load the saved sort so the list
+      // headers can mark the active column.
+      void this.loadSortPref(loaded.folder.id);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -879,6 +903,40 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     await this.run(() => this.api.browsePage(current.folder.id, 0, 200));
+  }
+
+  // loadSortPref marks the column the folder was last sorted by; the ordering
+  // itself is applied server-side when the folder is listed.
+  private async loadSortPref(folderID: number): Promise<void> {
+    try {
+      const res = await this.api.getSort(folderID);
+      if (res.key === 'name' || res.key === 'type' || res.key === 'size' || res.key === 'modified') {
+        this.sortKey.set(res.key);
+        this.sortDir.set(res.dir === 'desc' ? 'desc' : 'asc');
+      } else {
+        this.sortKey.set('name');
+        this.sortDir.set('asc');
+      }
+    } catch {
+      // a failed preference read leaves the current indicator in place
+    }
+  }
+
+  // setSort changes the folder's sort: it is saved for this account+folder and
+  // the folder is re-listed ordered by it.
+  protected setSort(key: SortKey): void {
+    const dir = this.sortKey() === key && this.sortDir() === 'asc' ? 'desc' : 'asc';
+    this.sortKey.set(key);
+    this.sortDir.set(dir);
+    const folderID = this.view()?.folder?.id;
+    if (folderID) {
+      void this.api.setSort(folderID, key, dir).then(() => this.refresh());
+    }
+  }
+
+  protected sortIndicator(key: SortKey): string {
+    if (this.sortKey() !== key) return '';
+    return this.sortDir() === 'asc' ? '▲' : '▼';
   }
 
   // open navigates rather than loading directly: the URL becomes the folder

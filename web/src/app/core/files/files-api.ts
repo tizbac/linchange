@@ -213,6 +213,17 @@ export class FilesApi {
     return this.get(`/files/folders/${folderID}/shares`);
   }
 
+  // getSort returns the column this folder was last sorted by (empty when the
+  // user never sorted it); the server applies it when listing the folder.
+  getSort(folderID: number): Promise<{ key: string; dir: string }> {
+    return this.get(`/files/folders/${folderID}/sort`);
+  }
+
+  // setSort remembers the sort for this folder; the server re-lists ordered by it.
+  setSort(folderID: number, key: string, dir: string): Promise<void> {
+    return this.put(`/files/folders/${folderID}/sort`, { key, dir });
+  }
+
   shareUser(folderID: number, address: string, level: 'read' | 'write'): Promise<ShareResult> {
     return this.post(`/files/folders/${folderID}/shares`, {
       subject_kind: 'user',
@@ -364,8 +375,8 @@ export class FilesApi {
     return firstValueFrom(this.http.patch<T>(`${API}${path}`, body));
   }
 
-  private put(path: string): Promise<void> {
-    return firstValueFrom(this.http.put<void>(`${API}${path}`, {}));
+  private put(path: string, body?: unknown): Promise<void> {
+    return firstValueFrom(this.http.put<void>(`${API}${path}`, body ?? {}));
   }
 
   private request(method: 'delete', path: string): Promise<void> {

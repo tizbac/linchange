@@ -578,7 +578,7 @@ func (f *DriveFavorites) RemoveFile(ctx context.Context, q Querier, owner string
 // FilesPage returns one page of a folder's files plus the total number of live
 // files in the folder. A zero limit returns every file, which is what WebDAV
 // needs; the browser asks for pages of 200.
-func (f *DriveFiles) FilesPage(ctx context.Context, q Querier, folderID int64, limit, offset int) ([]DriveFile, int64, error) {
+func (f *DriveFiles) FilesPage(ctx context.Context, q Querier, folderID int64, limit, offset int, sortKey, sortDir string) ([]DriveFile, int64, error) {
 	var total int64
 	if err := q.GetContext(ctx, &total, `
 		SELECT count(*) FROM drive_files
@@ -589,7 +589,7 @@ func (f *DriveFiles) FilesPage(ctx context.Context, q Querier, folderID int64, l
 		SELECT ` + driveFileColumns + `
 		FROM drive_files
 		WHERE folder_id = $1 AND trashed_at IS NULL
-		ORDER BY lower(name)`
+		ORDER BY ` + filesOrderBy(sortKey, sortDir)
 	args := []any{folderID}
 	if limit > 0 {
 		query += ` LIMIT $2 OFFSET $3`
@@ -600,6 +600,29 @@ func (f *DriveFiles) FilesPage(ctx context.Context, q Querier, folderID int64, l
 		return nil, 0, fmt.Errorf("store: listing drive files: %w", err)
 	}
 	return out, total, nil
+}
+
+// filesOrderBy maps a validated sort key and direction to an ORDER BY clause.
+// The column is chosen from a fixed whitelist so the sort can never inject
+// SQL; a name tiebreaker keeps the order stable.
+func filesOrderBy(key, dir string) string {
+	col := "lower(name)"
+	switch key {
+	case "type":
+		col = "lower(coalesce(mime, ''))"
+	case "size":
+		col = "size"
+	case "modified":
+		col = "updated_at"
+	}
+	desc := ""
+	if dir == "desc" {
+		desc = " DESC"
+	}
+	if key == "name" {
+		return col + desc
+	}
+	return col + desc + ", lower(name) ASC"
 }
 
 // TrashFolder moves a folder into the trash. Descendants keep their own state;

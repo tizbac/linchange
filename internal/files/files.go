@@ -467,7 +467,15 @@ func (s *Service) BrowsePage(ctx context.Context, owner string, folderID int64, 
 		return BrowseResult{}, err
 	}
 	out.Folders = children
-	list, total, err := s.files.FilesPage(ctx, s.db, folderID, limit, offset)
+	// The folder's saved sort (per account) drives the ORDER BY so reopening a
+	// folder restores the view the user left it in; name ascending is the default.
+	sortKey, sortDir := "name", "asc"
+	if pref, err := store.GetSortPref(ctx, s.db, owner, folderID); err == nil {
+		if pref.SortKey != "" {
+			sortKey, sortDir = pref.SortKey, pref.SortDir
+		}
+	}
+	list, total, err := s.files.FilesPage(ctx, s.db, folderID, limit, offset, sortKey, sortDir)
 	if err != nil {
 		return BrowseResult{}, err
 	}

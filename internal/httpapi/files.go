@@ -27,6 +27,8 @@ func (s *Server) mountFiles(r chi.Router) {
 		r.Use(s.requirePasswordChanged)
 		r.Get("/", s.handleDriveHome)
 		r.Get("/folders/{id}", s.handleBrowseFolder)
+		r.Get("/folders/{id}/sort", s.handleGetFolderSort)
+		r.Put("/folders/{id}/sort", s.handleSetFolderSort)
 		r.Post("/folders", s.handleCreateDriveFolder)
 		r.Patch("/folders/{id}", s.handleUpdateDriveFolder)
 		r.Delete("/folders/{id}", s.handleDeleteDriveFolder)
@@ -840,6 +842,58 @@ func (s *Server) mailShareLink(ctx context.Context, owner, to, linkURL string) e
 		owner, linkURL)
 	_, err := s.mail.SendExternal(ctx, owner, to, subject, body)
 	return err
+}
+
+// handleGetFolderSort returns the sort the user last used in a folder, or an
+// empty key when they never sorted it.
+func (s *Server) handleGetFolderSort(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	pref, err := store.GetSortPref(r.Context(), s.db, Principal(r.Context()).Address, id)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			s.writeJSON(w, http.StatusOK, map[string]string{"key": "", "dir": ""})
+			return
+		}
+		s.writeError(w, http.StatusInternalServerError, "could not read the sort preference")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]string{"key": pref.SortKey, "dir": pref.SortDir})
+}
+
+// handleSetFolderSort remembers the sort the user picked for a folder.
+func (s *Server) handleSetFolderSort(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	var in struct {
+		Key string `json:"key"`
+		Dir string `json:"dir"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		s.writeError(w, http.StatusBadRequest, "malformed request")
+		return
+	}
+	if !validSortKey(in.Key) || (in.Dir != "asc" && in.Dir != "desc") {
+		s.writeError(w, http.StatusBadRequest, "unknown sort column or direction")
+		return
+	}
+	if err := store.SetSortPref(r.Context(), s.db, Principal(r.Context()).Address, id, in.Key, in.Dir); err != nil {
+		s.writeError(w, http.StatusInternalServerError, "could not save the sort preference")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]string{"key": in.Key, "dir": in.Dir})
+}
+
+func validSortKey(key string) bool {
+	switch key {
+	case "name", "type", "size", "modified":
+		return true
+	}
+	return false
 }
 
 func (s *Server) handleCreateDriveLink(w http.ResponseWriter, r *http.Request) {
