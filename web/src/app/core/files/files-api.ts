@@ -247,6 +247,11 @@ export class FilesApi {
     return this.post(`/files/files/${fileID}/stream-link`, {});
   }
 
+  // duplicate makes a copy of a file in the same folder, named "… (copy)".
+  duplicate(fileID: number): Promise<DriveFile> {
+    return this.post(`/files/files/${fileID}/duplicate`, {});
+  }
+
   craftAvailable(app: string): Promise<{ available: boolean; url: string }> {
     return this.get(`/files/craft/${encodeURIComponent(app)}/available`);
   }

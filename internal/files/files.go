@@ -1200,6 +1200,77 @@ func (s *Service) UploadPath(ctx context.Context, owner string, folderID int64, 
 	return created, true, nil
 }
 
+// Duplicate creates a second copy of a file in the same folder. The bytes are
+// already in the blob store and content-addressed, so a duplicate is just a new
+// row pointing at the same digest — nothing is re-uploaded. The copy gets a
+// " (copy)" suffix, numbered until the name is unique in the folder.
+func (s *Service) Duplicate(ctx context.Context, owner string, fileID int64) (store.DriveFile, error) {
+	file, err := s.files.Get(ctx, s.db, fileID)
+	if err != nil {
+		return store.DriveFile{}, translate(err)
+	}
+	if file.TrashedAt != nil {
+		return store.DriveFile{}, ErrNotFound
+	}
+	if err := s.requireWrite(ctx, owner, file.FolderID); err != nil {
+		return store.DriveFile{}, err
+	}
+	folder, err := s.folders.Get(ctx, s.db, file.FolderID)
+	if err != nil {
+		return store.DriveFile{}, translate(err)
+	}
+	name, err := s.copyName(ctx, file.FolderID, file.Name)
+	if err != nil {
+		return store.DriveFile{}, err
+	}
+	var out store.DriveFile
+	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
+		if err := s.checkQuota(ctx, tx, folder.Owner, file.Size); err != nil {
+			return err
+		}
+		row, err := s.files.CreateFile(ctx, tx, store.DriveFile{
+			FolderID:   file.FolderID,
+			Name:       name,
+			MIME:       file.MIME,
+			Size:       file.Size,
+			BlobSHA256: file.BlobSHA256,
+			CreatedBy:  owner,
+		})
+		if err != nil {
+			return err
+		}
+		if _, err := s.quotas.AdjustBytes(ctx, tx, folder.Owner, file.Size); err != nil {
+			return err
+		}
+		out = row
+		return nil
+	})
+	if err != nil {
+		return store.DriveFile{}, translate(err)
+	}
+	s.touchFolder(ctx, file.FolderID)
+	return out, nil
+}
+
+// copyName builds "name (copy).ext", then "name (copy 2).ext", … until the
+// folder has no file with that name.
+func (s *Service) copyName(ctx context.Context, folderID int64, name string) (string, error) {
+	ext := filepathExt(name)
+	base := strings.TrimSuffix(name, ext)
+	candidate := base + " (copy)" + ext
+	for i := 2; i < 1000; i++ {
+		_, err := s.files.GetByName(ctx, s.db, folderID, candidate)
+		if errors.Is(err, store.ErrNotFound) {
+			return candidate, nil
+		}
+		if err != nil {
+			return "", translate(err)
+		}
+		candidate = fmt.Sprintf("%s (copy %d)%s", base, i, ext)
+	}
+	return "", fmt.Errorf("%w: too many copies of %q", ErrInvalid, name)
+}
+
 // DeletePath removes a file by id.
 func (s *Service) DeletePath(ctx context.Context, owner string, fileID int64) error {
 	return s.Delete(ctx, owner, fileID)

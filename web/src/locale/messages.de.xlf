@@ -3565,6 +3565,10 @@ carol@outside.example</source>
         <source>Share</source>
         <target>Teilen</target>
       </trans-unit>
+      <trans-unit id="files.duplicate" datatype="html">
+        <source>Duplicate</source>
+        <target>Duplizieren</target>
+      </trans-unit>
       <trans-unit id="files.rename" datatype="html">
         <source>Rename</source>
         <target>Umbenennen</target>

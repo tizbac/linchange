@@ -1545,6 +1545,9 @@
           <context context-type="linenumber">522,523</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="files.duplicate" datatype="html">
+        <source>Duplicate</source>
+      </trans-unit>
       <trans-unit id="files.rename" datatype="html">
         <source>Rename</source>
         <context-group purpose="location">

@@ -43,6 +43,7 @@ func (s *Server) mountFiles(r chi.Router) {
 		r.Get("/files/{id}/download", s.handleDownloadDriveFile)
 		r.Post("/files/{id}/craft-link", s.handleCraftDriveLink)
 		r.Post("/files/{id}/stream-link", s.handleMediaStreamLink)
+		r.Post("/files/{id}/duplicate", s.handleDuplicateDriveFile)
 		r.Get("/craft/{app}/available", s.handleCraftAvailable)
 		r.Put("/files/{id}/content", s.handleReplaceDriveFile)
 		r.Patch("/files/{id}", s.handleUpdateDriveFile)
@@ -572,6 +573,21 @@ func (s *Server) handleMediaStreamLink(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusCreated, map[string]string{
 		"url": "/api/v1/media/" + token,
 	})
+}
+
+// handleDuplicateDriveFile creates a copy of a file in the same folder.
+func (s *Server) handleDuplicateDriveFile(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	file, err := s.drive.Duplicate(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.writeJSON(w, http.StatusCreated, s.viewDriveFile(r, file))
 }
 
 // handleMediaStream serves a file's bytes with HTTP range support so a video

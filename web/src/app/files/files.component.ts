@@ -546,6 +546,7 @@ interface DroppedNode {
               }
               <button type="button" (click)="shareFolderFor(menu.file.folder_id); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Share</button>
               <button type="button" (click)="renameFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Rename</button>
+              <button type="button" (click)="duplicateFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.duplicate">Duplicate</button>
               <button type="button" (click)="deleteFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50">Delete</button>
             }
           </div>
@@ -1978,6 +1979,19 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.busy.set(true);
     try {
       await this.api.renameFile(file.id, name.trim());
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  // duplicateFile makes a copy of the file in the same folder ("… (copy)").
+  protected async duplicateFile(file: DriveFile): Promise<void> {
+    this.busy.set(true);
+    try {
+      const copy = await this.api.duplicate(file.id);
+      this.ok.set(`Created “${copy.name}”.`);
       await this.refresh();
     } catch (err) {
       this.error.set(errorMessage(err));

@@ -2818,6 +2818,10 @@ carol@esterno.example</target></trans-unit>
         <source>Share</source>
         <target>Condividi</target>
       </trans-unit>
+      <trans-unit id="files.duplicate" datatype="html">
+        <source>Duplicate</source>
+        <target>Duplica</target>
+      </trans-unit>
       <trans-unit id="files.rename" datatype="html">
         <source>Rename</source>
         <target>Rinomina</target>
