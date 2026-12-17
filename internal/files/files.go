@@ -308,7 +308,10 @@ func (s *Service) CraftAppFor(name string) (app, url string) {
 		return "deckcraft", s.craft.DeckCraftURL
 	case ".pdf":
 		return "pdfcraft", s.craft.PdfCraftURL
-	case ".psd", ".psb", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff":
+	case ".psd", ".psb":
+		// PhotoCraft's web build only accepts PSD; it does not load raster
+		// images (jpg/png/…) through the host bridge, so plain images are left
+		// without a craft app and preview inline instead.
 		return "photocraft", s.craft.PhotoCraftURL
 	case ".vectorcraft", ".svg", ".svgz", ".ai", ".eps":
 		return "vectorcraft", s.craft.VectorCraftURL
