@@ -654,7 +654,7 @@ func TestEventExportRequiresCalendarAccess(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("creating event = %d %v", code, event)
 	}
-	eventID := int64(event["ID"].(float64))
+	eventID := int64(event["eventId"].(float64))
 
 	base := fmt.Sprintf("/api/v1/calendars/%d/events/%d.ics", calID, eventID)
 	if code, body := do(t, srv, http.MethodGet, base, nil, bob); code != http.StatusForbidden {

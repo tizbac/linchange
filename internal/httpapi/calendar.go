@@ -467,6 +467,30 @@ type createEventRequest struct {
 	Event ical.Event `json:"event"`
 }
 
+// eventView maps a stored row to the same view shape the list endpoint serves,
+// so a create or update response carries eventId/calendarId rather than the
+// store's Go field names (ID, CalendarID). Clients read one shape everywhere.
+func eventView(row store.Event) calendar.View {
+	return calendar.View{
+		EventID:          row.ID,
+		CalendarID:       row.CalendarID,
+		UID:              row.UID,
+		RecurrenceID:     row.RecurrenceID,
+		Summary:          row.Summary,
+		Location:         row.Location,
+		Start:            row.DTStart,
+		End:              row.DTEnd,
+		AllDay:           row.AllDay,
+		Timezone:         row.Timezone,
+		Status:           row.Status,
+		ShowAs:           row.ShowAs,
+		Organizer:        row.Organizer,
+		OrganizerAddress: row.OrganizerAddress,
+		Sequence:         row.Sequence,
+		Attendees:        row.Attendees,
+	}
+}
+
 func (s *Server) handleCreateEvent(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
@@ -495,7 +519,7 @@ func (s *Server) handleCreateEvent(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, mapErrorCode(err), err.Error())
 		return
 	}
-	s.writeJSON(w, http.StatusCreated, created)
+	s.writeJSON(w, http.StatusCreated, eventView(created))
 }
 
 func (s *Server) handleGetEvent(w http.ResponseWriter, r *http.Request) {
@@ -581,7 +605,7 @@ func (s *Server) handleUpdateEvent(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, mapErrorCode(err), err.Error())
 		return
 	}
-	s.writeJSON(w, http.StatusOK, updated)
+	s.writeJSON(w, http.StatusOK, eventView(updated))
 }
 
 func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request) {
