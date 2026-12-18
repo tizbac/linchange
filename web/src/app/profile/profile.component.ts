@@ -264,7 +264,7 @@ import { ApplicationToken, OutOfOffice, Profile, ProfileApi, TwoFactorStart } fr
                   name="oooSubject"
                   [(ngModel)]="oooSubject"
                   maxlength="200"
-                  placeholder="Out of office"
+                  i18n-placeholder="@@profile.out-of-office" placeholder="Out of office"
                   class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
               </label>

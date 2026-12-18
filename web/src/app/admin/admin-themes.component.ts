@@ -49,7 +49,7 @@ import { AdminListFooter, AdminSearch } from '../core/admin/admin-list';
             together with any images the stylesheet references. A custom theme can be chosen
             by users from the top bar and set as an organization's default."
         >
-          <admin-button (pressed)="reload()">Refresh</admin-button>
+          <admin-button i18n="@@adminThemes.refresh" (pressed)="reload()">Refresh</admin-button>
         </admin-page-header>
 
         <admin-notice [message]="error()" tone="error" />
@@ -67,7 +67,7 @@ import { AdminListFooter, AdminSearch } from '../core/admin/admin-list';
               <input type="file" accept=".zip,application/zip" (change)="choose($event)" />
             </admin-field>
             <div class="sm:col-span-2 flex items-center gap-3">
-              <admin-button variant="primary" type="submit" [disabled]="busy() || !file">
+              <admin-button i18n="@@adminThemes.upload" variant="primary" type="submit" [disabled]="busy() || !file">
                 Upload
               </admin-button>
               <admin-busy [busy]="busy()" label="Uploading…" />
@@ -79,8 +79,8 @@ import { AdminListFooter, AdminSearch } from '../core/admin/admin-list';
           <table class="w-full">
             <thead class="border-b border-slate-200 bg-slate-50">
               <tr>
-                <th class="{{ head }}">Name</th>
-                <th class="{{ head }}">Mode</th>
+                <th i18n="@@adminThemes.name" class="{{ head }}">Name</th>
+                <th i18n="@@adminThemes.mode" class="{{ head }}">Mode</th>
                 <th class="{{ head }}"></th>
               </tr>
             </thead>
@@ -88,9 +88,9 @@ import { AdminListFooter, AdminSearch } from '../core/admin/admin-list';
               @for (b of builtins; track b.name) {
                 <tr class="border-b border-slate-100">
                   <td class="{{ cell }} font-medium">{{ b.name }}</td>
-                  <td class="{{ cell }} text-slate-500">Read-only</td>
+                  <td i18n="@@adminThemes.read-only" class="{{ cell }} text-slate-500">Read-only</td>
                   <td class="{{ cell }} text-right">
-                    <admin-button [disabled]="busy()" (pressed)="download(b.name)">
+                    <admin-button i18n="@@adminThemes.export-package" [disabled]="busy()" (pressed)="download(b.name)">
                       Export package
                     </admin-button>
                   </td>
@@ -114,9 +114,9 @@ import { AdminListFooter, AdminSearch } from '../core/admin/admin-list';
             <table class="w-full">
               <thead class="border-b border-slate-200 bg-slate-50">
                 <tr>
-                  <th class="{{ head }}">Name</th>
-                  <th class="{{ head }}">Uploaded by</th>
-                  <th class="{{ head }}">Stylesheet</th>
+                  <th i18n="@@adminThemes.name-2" class="{{ head }}">Name</th>
+                  <th i18n="@@adminThemes.uploaded-by" class="{{ head }}">Uploaded by</th>
+                  <th i18n="@@adminThemes.stylesheet" class="{{ head }}">Stylesheet</th>
                   <th class="{{ head }}"></th>
                 </tr>
               </thead>
@@ -126,12 +126,12 @@ import { AdminListFooter, AdminSearch } from '../core/admin/admin-list';
                     <td class="{{ cell }} font-medium">{{ t.name }}</td>
                     <td class="{{ cell }}">{{ t.created_by }}</td>
                     <td class="{{ cell }}">
-                      <a [href]="t.css" target="_blank" rel="noopener" class="text-brand-700 hover:underline">
+                      <a i18n="@@adminThemes.theme-css" [href]="t.css" target="_blank" rel="noopener" class="text-brand-700 hover:underline">
                         theme.css
                       </a>
                     </td>
                     <td class="{{ cell }} text-right">
-                      <admin-button variant="danger" [disabled]="busy()" (pressed)="remove(t)">
+                      <admin-button i18n="@@adminThemes.delete" variant="danger" [disabled]="busy()" (pressed)="remove(t)">
                         Delete
                       </admin-button>
                     </td>

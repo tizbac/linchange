@@ -108,11 +108,11 @@ function flattenFolders(folders: Folder[]): Folder[] {
             class="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-brand-700"
             (click)="compose()"
           >
-            <app-mail-icon name="send" /> New message
+            <app-mail-icon i18n="@@mail.new-message" name="send" /> New message
           </button>
         </div>
         <nav class="min-h-0 flex-1 overflow-y-auto p-2">
-          <div class="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <div i18n="@@mail.mailboxes" class="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
             Mailboxes
           </div>
           @for (f of sortedFolders(); track f.id) {
@@ -142,7 +142,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
                   [style.padding-left.px]="folderPadding(f)"
                 >
                   @if (f.deletable) {
-                    <button
+                    <button i18n="@@mail.rename"
                       class="text-[11px] font-medium text-blue-600 hover:underline"
                       (click)="renameFolder(f)"
                     >
@@ -150,7 +150,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
                     </button>
                   }
                   @if (f.total > 0) {
-                    <button
+                    <button i18n="@@mail.empty"
                       class="text-[11px] font-medium text-blue-600 hover:underline"
                       (click)="emptyFolder(f)"
                     >
@@ -158,7 +158,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
                     </button>
                   }
                   @if (f.deletable) {
-                    <button
+                    <button i18n="@@mail.delete"
                       class="text-[11px] font-medium text-rose-600 hover:underline"
                       (click)="deleteFolder(f)"
                     >
@@ -173,10 +173,10 @@ function flattenFolders(folders: Folder[]): Folder[] {
             class="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-600 transition hover:bg-slate-100"
             (click)="newFolder()"
           >
-            <app-mail-icon name="plus" /> New folder
+            <app-mail-icon i18n="@@mail.new-folder" name="plus" /> New folder
           </button>
           @if (readableShared().length > 0) {
-            <div
+            <div i18n="@@mail.shared-with-you"
               class="px-2 pb-1.5 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-400"
             >
               Shared with you
@@ -233,7 +233,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
                         [style.padding-left.px]="folderPadding(f, s.address)"
                       >
                         @if (f.deletable) {
-                          <button
+                          <button i18n="@@mail.rename-2"
                             class="text-[11px] font-medium text-blue-600 hover:underline"
                             (click)="renameFolder(f)"
                           >
@@ -241,7 +241,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
                           </button>
                         }
                         @if (f.total > 0) {
-                          <button
+                          <button i18n="@@mail.empty-2"
                             class="text-[11px] font-medium text-blue-600 hover:underline"
                             (click)="emptyFolder(f)"
                           >
@@ -249,7 +249,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
                           </button>
                         }
                         @if (f.deletable) {
-                          <button
+                          <button i18n="@@mail.delete-2"
                             class="text-[11px] font-medium text-rose-600 hover:underline"
                             (click)="deleteFolder(f)"
                           >
@@ -265,7 +265,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
                     class="ml-6 flex w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg px-2 py-1 text-[13px] text-slate-500 transition hover:bg-slate-100"
                     (click)="newFolder()"
                   >
-                    <app-mail-icon name="plus" /> New folder
+                    <app-mail-icon i18n="@@mail.new-folder-2" name="plus" /> New folder
                   </button>
                 }
               }
@@ -277,13 +277,13 @@ function flattenFolders(folders: Folder[]): Folder[] {
             routerLink="/mail/rules"
             class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 transition hover:bg-slate-100"
           >
-            <app-mail-icon name="sliders" /> Rules
+            <app-mail-icon i18n="@@mail.rules" name="sliders" /> Rules
           </a>
           <a
             routerLink="/mail/import"
             class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 transition hover:bg-slate-100"
           >
-            <app-mail-icon name="download" /> Import mail
+            <app-mail-icon i18n="@@mail.import-mail" name="download" /> Import mail
           </a>
         </div>
       </aside>
@@ -312,7 +312,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
           <div class="relative">
             <input
               class="w-full rounded-lg border border-slate-300 py-1.5 pl-3 pr-8 text-sm focus:border-brand-500 focus:outline-none"
-              placeholder="Search mail"
+              i18n-placeholder="@@mail.search-mail" placeholder="Search mail"
               name="search"
               [ngModel]="searchInput"
               (ngModelChange)="searchInput = $event"
@@ -327,7 +327,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
           </div>
           @if (!searchQuery()) {
             <div class="mt-2 flex flex-wrap gap-1.5">
-              <button
+              <button i18n="@@mail.unread"
                 type="button"
                 class="rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition"
                 [class.border-brand-600]="unreadOnly()"
@@ -341,7 +341,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
               >
                 Unread
               </button>
-              <button
+              <button i18n="@@mail.flagged"
                 type="button"
                 class="rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition"
                 [class.border-brand-600]="flaggedOnly()"
@@ -359,7 +359,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
           } @else {
             <div class="mt-2 flex items-center gap-2 text-xs text-slate-500">
               <span>Results for “{{ searchQuery() }}”</span>
-              <button
+              <button i18n="@@mail.clear"
                 type="button"
                 class="ml-auto font-medium text-blue-600 hover:underline"
                 (click)="clearSearch()"
@@ -382,7 +382,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
               aria-label="Move selected to folder"
               (change)="onBatchMove($event)"
             >
-              <option value="">Move to…</option>
+              <option i18n="@@mail.move-to" value="">Move to…</option>
               @for (f of moveTargets(); track f.id) {
                 <option [value]="f.id">{{ f.name }}</option>
               }
@@ -448,10 +448,10 @@ function flattenFolders(folders: Folder[]): Folder[] {
             </p>
           }
           @if (listLoading()) {
-            <p class="p-4 text-sm text-slate-400">Loading…</p>
+            <p i18n="@@mail.loading" class="p-4 text-sm text-slate-400">Loading…</p>
           } @else if (viewMode() === 'threads' && !searchQuery()) {
             @if (threads().length === 0) {
-              <p class="p-4 text-sm text-slate-400">No conversations in this folder.</p>
+              <p i18n="@@mail.no-conversations-in-this-folder" class="p-4 text-sm text-slate-400">No conversations in this folder.</p>
             } @else {
               @for (t of threads(); track t.thread_key) {
                 <div
@@ -484,7 +484,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
           } @else {
             @if (listData().messages.length === 0) {
               <p class="p-4 text-sm text-slate-400">
-                {{ searchQuery() ? 'No messages match.' : 'No messages here.' }}
+                @if (searchQuery()) { <span i18n="@@mail.no-messages-match">No messages match.</span> } @else { <span i18n="@@mail.no-messages-here">No messages here.</span> }
               </p>
             } @else {
               @for (m of listData().messages; track m.id) {
@@ -545,7 +545,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
                   [disabled]="moreLoading()"
                   (click)="loadOlder()"
                 >
-                  {{ moreLoading() ? 'Loading…' : 'Load older' }}
+                  @if (moreLoading()) { <span i18n="@@mail.loading">Loading…</span> } @else { <span i18n="@@mail.load-older">Load older</span> }
                 </button>
               }
             }
@@ -573,9 +573,9 @@ function flattenFolders(folders: Folder[]): Folder[] {
             (click)="$event.stopPropagation()"
             (ngSubmit)="createFolder()"
           >
-            <h2 class="text-lg font-semibold text-slate-900">New folder</h2>
+            <h2 i18n="@@mail.new-folder-3" class="text-lg font-semibold text-slate-900">New folder</h2>
             <label class="mt-4 block">
-              <span class="text-sm font-medium text-slate-700">Name</span>
+              <span i18n="@@mail.name" class="text-sm font-medium text-slate-700">Name</span>
               <input
                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 name="folderName"
@@ -585,13 +585,13 @@ function flattenFolders(folders: Folder[]): Folder[] {
               />
             </label>
             <label class="mt-3 block">
-              <span class="text-sm font-medium text-slate-700">Inside</span>
+              <span i18n="@@mail.inside" class="text-sm font-medium text-slate-700">Inside</span>
               <select
                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 name="folderParent"
                 [(ngModel)]="folderParent"
               >
-                <option [ngValue]="0">Top level</option>
+                <option i18n="@@mail.top-level" [ngValue]="0">Top level</option>
                 @for (f of currentFolders(); track f.id) {
                   <option [ngValue]="f.id">{{ f.name }}</option>
                 }
@@ -601,14 +601,14 @@ function flattenFolders(folders: Folder[]): Folder[] {
               <p class="mt-3 text-sm text-rose-600">{{ error() }}</p>
             }
             <div class="mt-5 flex justify-end gap-2">
-              <button
+              <button i18n="@@mail.cancel"
                 type="button"
                 class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                 (click)="folderFormOpen.set(false)"
               >
                 Cancel
               </button>
-              <button
+              <button i18n="@@mail.create"
                 type="submit"
                 [disabled]="!folderName.trim()"
                 class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"

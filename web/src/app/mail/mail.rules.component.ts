@@ -16,8 +16,8 @@ import { MailIcon } from '../core/mail/ui';
     <main class="mx-auto max-w-4xl px-6 py-8">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="text-lg font-semibold text-slate-900">Rules</h1>
-          <p class="mt-1 max-w-xl text-sm text-slate-500">
+          <h1 i18n="@@mailRules.rules" class="text-lg font-semibold text-slate-900">Rules</h1>
+          <p i18n="@@mailRules.rules-run-in-priority-order" class="mt-1 max-w-xl text-sm text-slate-500">
             Rules run in priority order on every arriving message. When all of a rule's conditions
             match, its actions run.
           </p>
@@ -26,7 +26,7 @@ import { MailIcon } from '../core/mail/ui';
           class="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700"
           (click)="newRule()"
         >
-          <app-mail-icon name="plus" /> New rule
+          <app-mail-icon i18n="@@mailRules.new-rule" name="plus" /> New rule
         </button>
       </div>
 
@@ -36,9 +36,9 @@ import { MailIcon } from '../core/mail/ui';
 
       <div class="mt-4 space-y-2">
         @if (loading()) {
-          <p class="p-2 text-sm text-slate-400">Loading…</p>
+          <p i18n="@@mailRules.loading" class="p-2 text-sm text-slate-400">Loading…</p>
         } @else if (rules().length === 0) {
-          <p class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400">
+          <p i18n="@@mailRules.no-rules-yet-new-mail" class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400">
             No rules yet. New mail is filed in your Inbox.
           </p>
         } @else {
@@ -58,11 +58,11 @@ import { MailIcon } from '../core/mail/ui';
                   [class.line-through]="!r.enabled"
                   >{{ r.name }}</span
                 >
-                <span class="ml-2 text-xs text-slate-400">priority {{ r.priority }}</span>
+                <span i18n="@@mailRules.priority-r-priority" class="ml-2 text-xs text-slate-400">priority {{ r.priority }}</span>
                 <p class="mt-0.5 break-words text-xs text-slate-500">{{ summarize(r) }}</p>
               </div>
-              <button class="rule-link" (click)="editRule(r)">Edit</button>
-              <button class="rule-link rule-link-danger" (click)="deleteRule(r)">Delete</button>
+              <button i18n="@@mailRules.edit" class="rule-link" (click)="editRule(r)">Edit</button>
+              <button i18n="@@mailRules.delete" class="rule-link rule-link-danger" (click)="deleteRule(r)">Delete</button>
             </div>
           }
         }
@@ -70,19 +70,19 @@ import { MailIcon } from '../core/mail/ui';
 
       @if (editing(); as d) {
         <form class="mt-6 rounded-xl border border-slate-300 bg-white p-5" (ngSubmit)="save()">
-          <h2 class="text-base font-semibold text-slate-900">{{ d.id ? 'Edit rule' : 'New rule' }}</h2>
+          <h2 class="text-base font-semibold text-slate-900">@if (d.id) { <span i18n="@@mailRules.edit-rule">Edit rule</span> } @else { <span i18n="@@mailRules.new-rule">New rule</span> }</h2>
 
           <div class="mt-4 flex flex-wrap items-end gap-4">
-            <label class="flex flex-col gap-1 text-xs font-medium text-slate-600">
+            <label i18n="@@mailRules.name" class="flex flex-col gap-1 text-xs font-medium text-slate-600">
               Name
               <input
                 class="rrule rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-normal focus:border-brand-500 focus:outline-none"
-                placeholder="e.g. Invoices to the archive"
+                i18n-placeholder="@@mailRules.e-g-invoices-to-the" placeholder="e.g. Invoices to the archive"
                 [ngModel]="d.name"
                 (ngModelChange)="d.name = $event"
               />
             </label>
-            <label class="flex flex-col gap-1 text-xs font-medium text-slate-600">
+            <label i18n="@@mailRules.priority" class="flex flex-col gap-1 text-xs font-medium text-slate-600">
               Priority
               <input
                 type="number"
@@ -98,7 +98,7 @@ import { MailIcon } from '../core/mail/ui';
             </label>
           </div>
 
-          <h3 class="mt-6 text-sm font-semibold text-slate-900">Conditions — all must match</h3>
+          <h3 i18n="@@mailRules.conditions-all-must-match" class="mt-6 text-sm font-semibold text-slate-900">Conditions — all must match</h3>
           <div class="mt-2 space-y-2">
             @for (c of d.conditions; track $index) {
               <div class="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2">
@@ -118,7 +118,7 @@ import { MailIcon } from '../core/mail/ui';
                 @if (c.field === 'header') {
                   <input
                     class="rrule w-40"
-                    placeholder="Header name"
+                    i18n-placeholder="@@mailRules.header-name" placeholder="Header name"
                     [ngModel]="c.header"
                     (ngModelChange)="c.header = $event"
                   />
@@ -135,18 +135,18 @@ import { MailIcon } from '../core/mail/ui';
                   <input type="checkbox" [ngModel]="c.case_sensitive" (ngModelChange)="c.case_sensitive = $event" />
                   case-sensitive
                 </label>
-                <button type="button" class="rule-link rule-link-danger" (click)="removeCondition(d, $index)">
+                <button i18n="@@mailRules.remove" type="button" class="rule-link rule-link-danger" (click)="removeCondition(d, $index)">
                   Remove
                 </button>
               </div>
             }
             @if (d.conditions.length === 0) {
-              <p class="text-xs text-slate-400">No conditions — the rule will not save.</p>
+              <p i18n="@@mailRules.no-conditions-the-rule-will" class="text-xs text-slate-400">No conditions — the rule will not save.</p>
             }
           </div>
-          <button type="button" class="rule-link mt-2" (click)="addCondition(d)">+ Add condition</button>
+          <button i18n="@@mailRules.add-condition" type="button" class="rule-link mt-2" (click)="addCondition(d)">+ Add condition</button>
 
-          <h3 class="mt-6 text-sm font-semibold text-slate-900">Actions</h3>
+          <h3 i18n="@@mailRules.actions" class="mt-6 text-sm font-semibold text-slate-900">Actions</h3>
           <div class="mt-2 space-y-2">
             @for (a of d.actions; track $index) {
               <div class="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2">
@@ -174,16 +174,16 @@ import { MailIcon } from '../core/mail/ui';
                   <input type="checkbox" [ngModel]="a.stop" (ngModelChange)="a.stop = $event" />
                   stop after
                 </label>
-                <button type="button" class="rule-link rule-link-danger" (click)="removeAction(d, $index)">
+                <button i18n="@@mailRules.remove-2" type="button" class="rule-link rule-link-danger" (click)="removeAction(d, $index)">
                   Remove
                 </button>
               </div>
             }
             @if (d.actions.length === 0) {
-              <p class="text-xs text-slate-400">No actions — the rule will not save.</p>
+              <p i18n="@@mailRules.no-actions-the-rule-will" class="text-xs text-slate-400">No actions — the rule will not save.</p>
             }
           </div>
-          <button type="button" class="rule-link mt-2" (click)="addAction(d)">+ Add action</button>
+          <button i18n="@@mailRules.add-action" type="button" class="rule-link mt-2" (click)="addAction(d)">+ Add action</button>
 
           <div class="mt-6 flex items-center gap-2 border-t border-slate-200 pt-4">
             <button
@@ -191,9 +191,9 @@ import { MailIcon } from '../core/mail/ui';
               [disabled]="saving()"
               class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:opacity-50"
             >
-              {{ saving() ? 'Saving…' : 'Save rule' }}
+              @if (saving()) { <span i18n="@@mailRules.saving">Saving…</span> } @else { <span i18n="@@mailRules.save-rule">Save rule</span> }
             </button>
-            <button
+            <button i18n="@@mailRules.cancel"
               type="button"
               (click)="editing.set(null)"
               class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"

@@ -50,13 +50,13 @@ interface CallParticipant {
   }
   @if (loading()) {
     <div class="flex flex-1 items-center justify-center">
-      <p class="text-sm text-slate-400">Joining the meeting…</p>
+      <p i18n="@@callRoom.joining-the-meeting" class="text-sm text-slate-400">Joining the meeting…</p>
     </div>
   } @else if (pageError()) {
     <div class="flex flex-1 items-center justify-center p-6">
       <div class="max-w-md rounded-2xl border border-white/10 bg-slate-900 p-8 text-center">
         <p class="text-sm text-slate-300">{{ pageError() }}</p>
-        <a
+        <a i18n="@@callRoom.back"
           [routerLink]="meeting() ? ['/meetings', meeting()!.uid] : ['/']"
           [queryParams]="guestParams()"
           class="mt-5 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
@@ -377,7 +377,7 @@ interface CallParticipant {
           @if (chatError()) {
             <div class="p-4 text-xs text-rose-300">
               <p>{{ chatError() }}</p>
-              <button type="button" (click)="openChat()" class="mt-2 rounded-lg border border-white/15 px-3 py-1.5 font-medium text-slate-200 hover:bg-white/5">
+              <button i18n="@@callRoom.try-again" type="button" (click)="openChat()" class="mt-2 rounded-lg border border-white/15 px-3 py-1.5 font-medium text-slate-200 hover:bg-white/5">
                 Try again
               </button>
             </div>
@@ -460,12 +460,12 @@ interface CallParticipant {
           } @else if (chat.state() === 'error') {
             <div class="p-4 text-xs text-rose-300">
               <p>{{ chat.error() || 'The chat connection could not be opened.' }}</p>
-              <button type="button" (click)="openChat()" class="mt-2 rounded-lg border border-white/15 px-3 py-1.5 font-medium text-slate-200 hover:bg-white/5">
+              <button i18n="@@callRoom.try-again-2" type="button" (click)="openChat()" class="mt-2 rounded-lg border border-white/15 px-3 py-1.5 font-medium text-slate-200 hover:bg-white/5">
                 Try again
               </button>
             </div>
           } @else {
-            <p class="p-4 text-xs text-slate-400">Connecting to the chat…</p>
+            <p i18n="@@callRoom.connecting-to-the-chat" class="p-4 text-xs text-slate-400">Connecting to the chat…</p>
           }
         </aside>
       }

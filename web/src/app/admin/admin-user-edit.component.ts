@@ -43,7 +43,7 @@ import { AdminPageComponent } from '../core/admin/admin-page.component';
           [title]="user()?.address || 'Edit mailbox'"
           hint="Name, personal email, quota, locale and administration rights in one place."
         >
-          <a
+          <a i18n="@@adminUserEdit.back-to-mailboxes"
             routerLink="/admin/users"
             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
@@ -84,16 +84,16 @@ import { AdminPageComponent } from '../core/admin/admin-page.component';
                 <input class="{{ inputClass }}" name="sendLimit" type="number" min="0" [(ngModel)]="sendLimit" />
               </admin-field>
               @if (u.daily_send_used !== undefined) {
-                <p class="sm:col-span-2 text-xs text-slate-500">
+                <p i18n="@@adminUserEdit.sent-today-u-daily-send" class="sm:col-span-2 text-xs text-slate-500">
                   Sent today: {{ u.daily_send_used }} of
                   {{ u.effective_daily_send_limit > 0 ? u.effective_daily_send_limit : 'unlimited' }}.
                 </p>
               }
               <admin-field label="Timezone" hint="IANA name, for example Europe/Rome.">
-                <input class="{{ inputClass }}" name="timezone" [(ngModel)]="timezone" placeholder="UTC" />
+                <input class="{{ inputClass }}" name="timezone" [(ngModel)]="timezone" i18n-placeholder="@@adminUserEdit.utc" placeholder="UTC" />
               </admin-field>
               <admin-field label="Language" hint="The UI language for this account: en or it.">
-                <input class="{{ inputClass }}" name="language" [(ngModel)]="language" placeholder="en" />
+                <input class="{{ inputClass }}" name="language" [(ngModel)]="language" i18n-placeholder="@@adminUserEdit.en" placeholder="en" />
               </admin-field>
               @if (u.source !== 'shared' && u.source !== 'domain_admin') {
                 <label class="sm:col-span-2 flex items-start gap-2 text-sm text-slate-700">
@@ -103,7 +103,7 @@ import { AdminPageComponent } from '../core/admin/admin-page.component';
                     class="mt-0.5 h-4 w-4 rounded border-slate-300"
                     [(ngModel)]="isDomainAdmin"
                   />
-                  <span>
+                  <span i18n="@@adminUserEdit.may-administer-this-domain">
                     May administer this domain
                     <span class="block text-xs text-slate-500">
                       A domain_admin source always holds this; a shared mailbox never can.
@@ -112,9 +112,9 @@ import { AdminPageComponent } from '../core/admin/admin-page.component';
                 </label>
               }
               <div class="sm:col-span-2 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
-                <admin-button variant="primary" type="submit" [disabled]="busy()">Save changes</admin-button>
+                <admin-button i18n="@@adminUserEdit.save-changes" variant="primary" type="submit" [disabled]="busy()">Save changes</admin-button>
                 <admin-button type="button" [disabled]="busy()" (pressed)="toggleEnabled(u)">
-                  {{ u.enabled ? 'Disable account' : 'Enable account' }}
+                  @if (u.enabled) { <span i18n="@@adminUserEdit.disable-account">Disable account</span> } @else { <span i18n="@@adminUserEdit.enable-account">Enable account</span> }
                 </admin-button>
                 <admin-busy [busy]="busy()" label="Saving…" />
               </div>
@@ -141,20 +141,20 @@ import { AdminPageComponent } from '../core/admin/admin-page.component';
                     [(ngModel)]="newPassword"
                   />
                 </admin-field>
-                <admin-button type="submit" [disabled]="busy() || !newPassword">Set password</admin-button>
+                <admin-button i18n="@@adminUserEdit.set-password" type="submit" [disabled]="busy() || !newPassword">Set password</admin-button>
               </form>
               <div class="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
-                <span class="text-sm text-slate-600">
+                <span i18n="@@adminUserEdit.send-a-single-use-set" class="text-sm text-slate-600">
                   Send a single-use set-password link to the personal email.
                 </span>
-                <admin-button
+                <admin-button i18n="@@adminUserEdit.send-invitation"
                   [disabled]="busy() || !u.recovery_email"
                   (pressed)="sendInvite(u)"
                 >
                   Send invitation
                 </admin-button>
                 @if (!u.recovery_email) {
-                  <span class="text-xs text-slate-400">Set a personal email first.</span>
+                  <span i18n="@@adminUserEdit.set-a-personal-email-first" class="text-xs text-slate-400">Set a personal email first.</span>
                 }
               </div>
             </div>

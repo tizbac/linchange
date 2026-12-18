@@ -71,14 +71,14 @@ interface MailCraftEditor {
           <div class="flex flex-1 items-center justify-center p-8">
             <div class="text-center text-sm text-slate-400">
               <app-mail-icon name="inbox" [size]="40" />
-              <p class="mt-3">Select a message to read it.</p>
+              <p i18n="@@mailReader.select-a-message-to-read" class="mt-3">Select a message to read it.</p>
             </div>
           </div>
         }
 
         @case ('thread') {
           <div class="border-b border-slate-200 px-4 py-3">
-            <h2 class="text-base font-semibold text-slate-900">Conversation</h2>
+            <h2 i18n="@@mailReader.conversation" class="text-base font-semibold text-slate-900">Conversation</h2>
             <p class="mt-0.5 text-xs text-slate-500">
               {{ thread().length }} message(s) · click one to read it
             </p>
@@ -108,19 +108,19 @@ interface MailCraftEditor {
 
         @case ('message') {
           @if (loading()) {
-            <div class="flex flex-1 items-center justify-center text-sm text-slate-400">
+            <div i18n="@@mailReader.loading" class="flex flex-1 items-center justify-center text-sm text-slate-400">
               Loading…
             </div>
           } @else if (detail()) {
             <div class="flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-slate-200 px-3 py-1.5">
               <button class="mail-btn" (click)="reply(false)">
-                <app-mail-icon name="reply" /> Reply
+                <app-mail-icon i18n="@@mailReader.reply" name="reply" /> Reply
               </button>
               <button class="mail-btn" (click)="reply(true)">
-                <app-mail-icon name="users" /> Reply all
+                <app-mail-icon i18n="@@mailReader.reply-all" name="users" /> Reply all
               </button>
               <button class="mail-btn" (click)="forward()">
-                <app-mail-icon name="arrow" /> Forward
+                <app-mail-icon i18n="@@mailReader.forward" name="arrow" /> Forward
               </button>
               <span class="mx-1 h-5 w-px bg-slate-200"></span>
               <select
@@ -129,30 +129,30 @@ interface MailCraftEditor {
                 [value]="moveTarget()"
                 (change)="onMoveSelect($event)"
               >
-                <option value="" disabled>Move to…</option>
+                <option i18n="@@mailReader.move-to" value="" disabled>Move to…</option>
                 @for (f of folders(); track f.id) {
                   <option [value]="f.id">{{ f.name }}</option>
                 }
               </select>
               <button class="mail-btn" (click)="trash()" [disabled]="busy()">
-                <app-mail-icon name="trash" /> Trash
+                <app-mail-icon i18n="@@mailReader.trash" name="trash" /> Trash
               </button>
               <button class="mail-btn mail-btn-danger" (click)="deleteForever($event)" [disabled]="busy()">
-                <app-mail-icon name="x" /> Delete
+                <app-mail-icon i18n="@@mailReader.delete" name="x" /> Delete
               </button>
               <span class="mx-1 h-5 w-px bg-slate-200"></span>
               <button class="mail-btn" (click)="toggleRead()" [disabled]="busy()">
-                <app-mail-icon name="inbox" /> {{ hasSeen() ? 'Unread' : 'Read' }}
+                <app-mail-icon name="inbox" /> @if (hasSeen()) { <span i18n="@@mailReader.unread">Unread</span> } @else { <span i18n="@@mailReader.read">Read</span> }
               </button>
               <button class="mail-btn" (click)="toggleFlag()" [disabled]="busy()">
-                <app-mail-icon name="flag" /> {{ hasFlagged() ? 'Unflag' : 'Flag' }}
+                <app-mail-icon name="flag" /> @if (hasFlagged()) { <span i18n="@@mailReader.unflag">Unflag</span> } @else { <span i18n="@@mailReader.flag">Flag</span> }
               </button>
               <button class="mail-btn" (click)="downloadEml()" [disabled]="busy()">
-                <app-mail-icon name="download" /> .eml
+                <app-mail-icon i18n="@@mailReader.eml" name="download" /> .eml
               </button>
               @if (detail()?.thread_key) {
                 <button class="mail-btn ml-auto" (click)="viewConversation()">
-                  <app-mail-icon name="conversation" /> Conversation
+                  <app-mail-icon i18n="@@mailReader.conversation-2" name="conversation" /> Conversation
                 </button>
               }
             </div>
@@ -193,13 +193,13 @@ interface MailCraftEditor {
                   >{{ detail()?.text_body }}</pre
                 >
               } @else {
-                <p class="p-4 text-sm text-slate-500">This message has no readable body.</p>
+                <p i18n="@@mailReader.this-message-has-no-readable" class="p-4 text-sm text-slate-500">This message has no readable body.</p>
               }
             </div>
 
             @if ((detail()?.attachments ?? []).length > 0) {
               <div class="border-t border-slate-200 px-4 py-3">
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <h3 i18n="@@mailReader.attachments" class="text-xs font-semibold uppercase tracking-wide text-slate-400">
                   Attachments
                 </h3>
                 <div class="mt-2 flex flex-wrap gap-2">
@@ -226,7 +226,7 @@ interface MailCraftEditor {
             }
 
             <details class="border-t border-slate-200 px-4 py-3">
-              <summary class="cursor-pointer text-xs font-medium text-slate-500">Details</summary>
+              <summary i18n="@@mailReader.details" class="cursor-pointer text-xs font-medium text-slate-500">Details</summary>
               <dl class="mt-2 max-h-48 overflow-y-auto text-xs">
                 @for (h of detail()?.headers ?? []; track h.name) {
                   <div class="flex gap-2 border-b border-slate-100 py-1">
@@ -244,10 +244,10 @@ interface MailCraftEditor {
         <div class="fixed inset-0 z-40" (click)="closeAttachmentMenu()" (contextmenu)="closeAttachmentMenu()">
           <div class="fixed z-50 min-w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
             [style.left.px]="m.x" [style.top.px]="m.y" (click)="$event.stopPropagation()">
-            <button type="button" (click)="closeAttachmentMenu(); downloadAttachment(m.attachment)"
+            <button i18n="@@mailReader.download" type="button" (click)="closeAttachmentMenu(); downloadAttachment(m.attachment)"
               class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download</button>
             @if (craftForAttachment(m.attachment.filename); as craft) {
-              <button type="button" (click)="openAttachmentWithCraft(m.attachment)"
+              <button i18n="@@mailReader.open-in-craft-label" type="button" (click)="openAttachmentWithCraft(m.attachment)"
                 class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craft.label }}</button>
             }
           </div>
@@ -261,7 +261,7 @@ interface MailCraftEditor {
               <p class="truncate text-sm font-semibold text-slate-900">{{ ed.file.name }}</p>
               <p class="text-xs text-slate-500">{{ ed.dirty ? 'unsaved changes' : 'saved' }}{{ craftMessage() ? ' · ' + craftMessage() : '' }}</p>
             </div>
-            <button type="button" (click)="closeCraft()" class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-900">Close</button>
+            <button i18n="@@mailReader.close" type="button" (click)="closeCraft()" class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-900">Close</button>
           </header>
           <iframe data-mail-craft [src]="ed.srcTrusted" title="{{ ed.file.name }}" class="min-h-0 w-full flex-1 border-0"></iframe>
         </div>

@@ -102,7 +102,7 @@ interface DroppedNode {
         <div class="mb-4 flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
           <span>{{ ok() }}</span>
           @if (okEditFile()) {
-            <button type="button" class="shrink-0 rounded bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+            <button i18n="@@files.edit" type="button" class="shrink-0 rounded bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
               (click)="editNotedFile()">Edit</button>
           }
         </div>
@@ -173,7 +173,7 @@ interface DroppedNode {
         <div class="min-w-0 flex-1">
           @if (trashMode()) {
             @if (loading()) {
-              <p class="text-sm text-slate-500">Loading trash…</p>
+              <p i18n="@@files.loading-trash" class="text-sm text-slate-500">Loading trash…</p>
             } @else if (trash(); as t) {
               <section class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
@@ -219,8 +219,8 @@ interface DroppedNode {
                           <td class="px-4 py-2 text-sm text-slate-500">{{ fileTypeLabel(file) }}</td>
                           <td class="px-4 py-2 text-sm text-slate-500">{{ modifiedLabel(file.trashed_at ?? file.updated_at) }}</td>
                           <td class="px-4 py-2 text-right text-sm">
-                            <button type="button" (click)="restoreFile(file)" [disabled]="busy()" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-50">Restore</button>
-                            <button type="button" (click)="purgeFile(file)" [disabled]="busy()" class="ml-1 rounded border border-rose-300 px-2 py-1 text-rose-700 hover:bg-rose-50 disabled:opacity-50">Delete permanently</button>
+                            <button i18n="@@files.restore" type="button" (click)="restoreFile(file)" [disabled]="busy()" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-50">Restore</button>
+                            <button i18n="@@files.delete-permanently" type="button" (click)="purgeFile(file)" [disabled]="busy()" class="ml-1 rounded border border-rose-300 px-2 py-1 text-rose-700 hover:bg-rose-50 disabled:opacity-50">Delete permanently</button>
                           </td>
                         </tr>
                       }
@@ -241,7 +241,7 @@ interface DroppedNode {
           @if (dropActive()) {
             <div class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand-500 bg-brand-50/85">
               <span class="text-3xl" aria-hidden="true">📥</span>
-              <p class="text-sm font-medium text-brand-800">Drop files or folders to upload</p>
+              <p i18n="@@files.drop-files-or-folders-to" class="text-sm font-medium text-brand-800">Drop files or folders to upload</p>
             </div>
           }
           @if (dropBusy()) {
@@ -253,7 +253,7 @@ interface DroppedNode {
             <nav class="flex flex-wrap items-center gap-1 text-sm text-slate-600">
               @if (searchQuery()) {
                 <span class="px-2 py-1 font-medium text-slate-900">Search results for “{{ searchQuery() }}”</span>
-                <button type="button" (click)="clearSearch()" class="rounded px-2 py-1 text-brand-700 hover:bg-slate-100">Clear</button>
+                <button i18n="@@files.clear" type="button" (click)="clearSearch()" class="rounded px-2 py-1 text-brand-700 hover:bg-slate-100">Clear</button>
               } @else {
                 @for (crumb of parentCrumbs(v.breadcrumb); track crumb.id) {
                   <button type="button" (click)="open(crumb.id)" class="rounded px-2 py-1 hover:bg-slate-100">{{ crumb.name }}</button>
@@ -267,7 +267,7 @@ interface DroppedNode {
                 name="driveSearch"
                 [ngModel]="searchText"
                 (ngModelChange)="onSearchInput($event)"
-                placeholder="Search drive"
+                i18n-placeholder="@@files.search-drive" placeholder="Search drive"
                 class="w-56 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
               />
               <div class="inline-flex overflow-hidden rounded-lg border border-slate-300">
@@ -293,7 +293,7 @@ interface DroppedNode {
                 <input type="file" class="hidden" (change)="upload($event)" [disabled]="busy() || v.level !== 'write'" />
               </label>
               <button type="button" (click)="toggleShare(v.folder)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
-                <span>{{ shareOpen() ? 'Hide shares' : 'Share' }}</span>
+                <span>@if (shareOpen()) { <span i18n="@@files.hide-shares">Hide shares</span> } @else { <span i18n="@@files.share">Share</span> }</span>
               </button>
             </div>
           </div>
@@ -303,9 +303,9 @@ interface DroppedNode {
               <div class="max-h-[85vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
                 <div class="mb-2 flex items-start justify-between gap-3">
                   <h2 class="text-sm font-semibold text-slate-800">Share “{{ shareTarget()!.name }}”</h2>
-                  <button type="button" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100" (click)="closeShareModal()">Close</button>
+                  <button i18n="@@files.close" type="button" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100" (click)="closeShareModal()">Close</button>
                 </div>
-                <p class="mt-1 text-xs text-slate-500">A share covers this folder and everything under it. Public links are read-only.</p>
+                <p i18n="@@files.a-share-covers-this-folder" class="mt-1 text-xs text-slate-500">A share covers this folder and everything under it. Public links are read-only.</p>
               <ul class="mt-3 divide-y divide-slate-200">
                 @for (share of shares(); track share.id) {
                   <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -316,15 +316,15 @@ interface DroppedNode {
                       <span class="ml-2 text-xs text-slate-500">{{ share.level }}</span>
                     </span>
                     <span class="flex items-center gap-2">
-                      @if (share.url) { <button type="button" (click)="copyLink(share.url)" class="text-xs text-brand-700 hover:underline">Copy link</button> }
-                      <button type="button" (click)="removeShare(share)" class="text-xs text-rose-600 hover:underline">Remove</button>
+                      @if (share.url) { <button i18n="@@files.copy-link" type="button" (click)="copyLink(share.url)" class="text-xs text-brand-700 hover:underline">Copy link</button> }
+                      <button i18n="@@files.remove" type="button" (click)="removeShare(share)" class="text-xs text-rose-600 hover:underline">Remove</button>
                     </span>
                   </li>
-                } @empty { <li class="py-2 text-sm text-slate-500">Not shared yet.</li> }
+                } @empty { <li i18n="@@files.not-shared-yet" class="py-2 text-sm text-slate-500">Not shared yet.</li> }
               </ul>
               <div class="mt-3 flex flex-wrap items-end gap-2">
                 <div class="block">
-                  <span class="mb-1 block text-xs font-medium text-slate-600">People</span>
+                  <span i18n="@@files.people" class="mb-1 block text-xs font-medium text-slate-600">People</span>
                   <div class="relative w-80">
                     <div class="flex min-h-9 flex-wrap items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1">
                       @for (p of sharePeople(); track p.address; let i = $index) {
@@ -334,7 +334,7 @@ interface DroppedNode {
                             [attr.aria-label]="'Remove ' + p.address">×</button>
                         </span>
                       }
-                      <input [(ngModel)]="shareDraft" name="shareDraft" placeholder="add a person…"
+                      <input [(ngModel)]="shareDraft" name="shareDraft" i18n-placeholder="@@files.add-a-person" placeholder="add a person…"
                         class="min-w-24 flex-1 border-0 bg-transparent p-0 text-sm outline-none"
                         (input)="onShareDraft()" (keydown)="onShareDraftKey($event)" />
                     </div>
@@ -354,25 +354,25 @@ interface DroppedNode {
                   </div>
                 </div>
                 <label class="block">
-                  <span class="mb-1 block text-xs font-medium text-slate-600">Access</span>
+                  <span i18n="@@files.access" class="mb-1 block text-xs font-medium text-slate-600">Access</span>
                   <select [(ngModel)]="shareLevel" name="shareLevel" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
-                    <option value="read">Read</option><option value="write">Read and write</option>
+                    <option i18n="@@files.read" value="read">Read</option><option i18n="@@files.read-and-write" value="write">Read and write</option>
                   </select>
                 </label>
-                <button type="button" (click)="sharePerson()" [disabled]="busy() || !sharePeople().length"
+                <button i18n="@@files.share-with-people" type="button" (click)="sharePerson()" [disabled]="busy() || !sharePeople().length"
                   class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">Share with people</button>
                 @if (groups().length) {
                   <label class="block">
-                    <span class="mb-1 block text-xs font-medium text-slate-600">Group</span>
+                    <span i18n="@@files.group" class="mb-1 block text-xs font-medium text-slate-600">Group</span>
                     <select [(ngModel)]="shareGroupID" name="shareGroupID" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
-                      <option [ngValue]="0">Choose a group</option>
+                      <option i18n="@@files.choose-a-group" [ngValue]="0">Choose a group</option>
                       @for (g of groups(); track g.id) { <option [ngValue]="g.id">{{ g.everyone ? 'Everyone' : g.name }}</option> }
                     </select>
                   </label>
-                  <button type="button" (click)="shareGroup()" [disabled]="busy() || !shareGroupID"
+                  <button i18n="@@files.share-with-group" type="button" (click)="shareGroup()" [disabled]="busy() || !shareGroupID"
                     class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">Share with group</button>
                 }
-                <button type="button" (click)="createLink()" [disabled]="busy()"
+                <button i18n="@@files.create-public-link" type="button" (click)="createLink()" [disabled]="busy()"
                   class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-white disabled:opacity-50">Create public link</button>
               </div>
               </div>
@@ -381,7 +381,7 @@ interface DroppedNode {
 
           @if (displayFolders().length === 0 && displayFiles().length === 0 && !parentFolder(v)) {
             <p class="px-4 py-8 text-center text-sm text-slate-400">
-              <span>{{ searchQuery() ? 'No match in this drive.' : 'This folder is empty. Upload a file or create a folder.' }}</span>
+              <span>@if (searchQuery()) { <span i18n="@@files.no-match-in-this-drive">No match in this drive.</span> } @else { <span i18n="@@files.this-folder-is-empty-upload">This folder is empty. Upload a file or create a folder.</span> }</span>
             </p>
           } @else if (viewMode() === 'list') {
             <table #fileList class="w-full table-fixed" [class.select-none]="dragging()"
@@ -393,7 +393,7 @@ interface DroppedNode {
               <thead class="border-b border-slate-100 bg-slate-50">
                 <tr>
                   <th class="w-10 px-2 py-2 text-left text-xs font-semibold uppercase text-slate-500">
-                    <span class="sr-only">Select</span>
+                    <span i18n="@@files.select" class="sr-only">Select</span>
                   </th>
                   <th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">
                     <button type="button" class="inline-flex items-center gap-1 hover:text-slate-800" (click)="setSort('name')">
@@ -449,11 +449,11 @@ interface DroppedNode {
                         <span class="min-w-0 flex-1 truncate" (mouseenter)="nameHover($event, folder.name)" (mouseleave)="nameLeave()">{{ folder.name }}</span>
                       </span>
                     </td>
-                    <td class="px-4 py-2 text-sm text-slate-500">Folder</td>
+                    <td i18n="@@files.folder" class="px-4 py-2 text-sm text-slate-500">Folder</td>
                     <td class="px-4 py-2 text-sm text-slate-400">—</td>
                     <td class="px-4 py-2 text-sm text-slate-500">{{ modifiedLabel(folder.updated_at) }}</td>
                     <td class="px-4 py-2 text-right text-sm">
-                      <button type="button" (click)="$event.stopPropagation(); openActionMenu($event, folder, undefined)"
+                      <button i18n="@@files.actions" type="button" (click)="$event.stopPropagation(); openActionMenu($event, folder, undefined)"
                         class="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600 hover:bg-slate-50">Actions <span aria-hidden="true">▾</span></button>
                     </td>
                   </tr>
@@ -478,7 +478,7 @@ interface DroppedNode {
                     <td class="px-4 py-2 text-sm text-slate-500">{{ human(file.size) }}</td>
                     <td class="px-4 py-2 text-sm text-slate-500">{{ modifiedLabel(file.updated_at) }}</td>
                     <td class="px-4 py-2 text-right text-sm">
-                      <button type="button" (click)="$event.stopPropagation(); openActionMenu($event, undefined, file)"
+                      <button i18n="@@files.actions-2" type="button" (click)="$event.stopPropagation(); openActionMenu($event, undefined, file)"
                         class="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600 hover:bg-slate-50">Actions <span aria-hidden="true">▾</span></button>
                     </td>
                   </tr>
@@ -498,7 +498,7 @@ interface DroppedNode {
                   class="flex min-h-28 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white p-2 text-center hover:border-brand-300 hover:bg-brand-50/40">
                   <span class="text-2xl" aria-hidden="true">⬆️</span>
                   <span class="line-clamp-2 w-full max-w-full break-words text-sm font-medium leading-tight text-slate-800 [overflow-wrap:anywhere]">..</span>
-                  <span class="w-full max-w-full text-xs text-slate-500 [overflow-wrap:anywhere]">Upper level</span>
+                  <span i18n="@@files.upper-level" class="w-full max-w-full text-xs text-slate-500 [overflow-wrap:anywhere]">Upper level</span>
                 </div>
               }
               @for (folder of displayFolders(); track folder.id) {
@@ -589,7 +589,7 @@ interface DroppedNode {
               }
               <button type="button" (click)="zipFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.downloadZip">Download as ZIP</button>
               <button type="button" (click)="toggleFavoriteFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">
-                {{ menu.folder.favorite ? 'Remove from favorites' : 'Add to favorites' }}
+                @if (menu.folder.favorite) { <span i18n="@@files.remove-from-favorites">Remove from favorites</span> } @else { <span i18n="@@files.add-to-favorites">Add to favorites</span> }
               </button>
               <button type="button" (click)="shareFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.share">Share</button>
               <button type="button" (click)="renameFolder(menu.folder); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.rename">Rename</button>
@@ -597,22 +597,22 @@ interface DroppedNode {
             }
             @if (menu.file) {
               <button type="button" (click)="preview(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.preview">Preview</button>
-              <button type="button" (click)="download(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download</button>
+              <button i18n="@@files.download" type="button" (click)="download(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download</button>
               @if (searchQuery()) {
-                <button type="button" (click)="openContainingFolder(menu.file.folder_id)" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open containing folder</button>
+                <button i18n="@@files.open-containing-folder" type="button" (click)="openContainingFolder(menu.file.folder_id)" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open containing folder</button>
               }
               <button type="button" (click)="showVersions(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.versionHistory">Version history</button>
               <button type="button" (click)="toggleFavoriteFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">
-                {{ menu.file.favorite ? 'Remove from favorites' : 'Add to favorites' }}
+                @if (menu.file.favorite) { <span i18n="@@files.remove-from-favorites-2">Remove from favorites</span> } @else { <span i18n="@@files.add-to-favorites-2">Add to favorites</span> }
               </button>
               @if (menu.file.craft_app) {
                 <button type="button" (click)="openCraft(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craftLabel(menu.file) }}</button>
                 <button type="button" (click)="openCraftNewWindow(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craftLabel(menu.file) }} in new window</button>
               }
-              <button type="button" (click)="shareFolderFor(menu.file.folder_id); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Share</button>
-              <button type="button" (click)="renameFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Rename</button>
+              <button i18n="@@files.share" type="button" (click)="shareFolderFor(menu.file.folder_id); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Share</button>
+              <button i18n="@@files.rename" type="button" (click)="renameFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Rename</button>
               <button type="button" (click)="duplicateFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.duplicate">Duplicate</button>
-              <button type="button" (click)="deleteFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50">Delete</button>
+              <button i18n="@@files.delete" type="button" (click)="deleteFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50">Delete</button>
             }
           </div>
         </div>
@@ -628,7 +628,7 @@ interface DroppedNode {
                   <button type="button" (click)="openCraftFromPreview(preview.file)"
                     class="rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800">Open in {{ craftLabel(preview.file) }}</button>
                 }
-                <button type="button" (click)="previewFile.set(null)" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+                <button i18n="@@files.close-2" type="button" (click)="previewFile.set(null)" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
               </div>
             </div>
             @if (preview.kind === 'text') { <pre class="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{{ preview.text }}</pre> }
@@ -654,7 +654,7 @@ interface DroppedNode {
                 <h2 class="text-base font-semibold text-slate-900" i18n="@@files.versionHistory">Version history</h2>
                 <p class="mt-0.5 text-xs text-slate-500" i18n="@@files.versionDescription">{{ vf.name }} · only replaced copies are shown; the current file is always available.</p>
               </div>
-              <button type="button" (click)="closeVersions()" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+              <button i18n="@@files.close-3" type="button" (click)="closeVersions()" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
             </div>
             @if (versionsLoading()) {
               <p class="text-sm text-slate-500" i18n="@@files.loadingVersions">Loading versions…</p>
@@ -662,10 +662,10 @@ interface DroppedNode {
               <table class="w-full">
                 <thead class="border-b border-slate-100 bg-slate-50">
                   <tr>
-                    <th class="px-3 py-2 text-left text-xs font-semibold uppercase text-slate-500">Version</th>
-                    <th class="px-3 py-2 text-left text-xs font-semibold uppercase text-slate-500">Saved</th>
-                    <th class="px-3 py-2 text-left text-xs font-semibold uppercase text-slate-500">Size</th>
-                    <th class="px-3 py-2 text-right text-xs font-semibold uppercase text-slate-500">Actions</th>
+                    <th i18n="@@files.version" class="px-3 py-2 text-left text-xs font-semibold uppercase text-slate-500">Version</th>
+                    <th i18n="@@files.saved" class="px-3 py-2 text-left text-xs font-semibold uppercase text-slate-500">Saved</th>
+                    <th i18n="@@files.size" class="px-3 py-2 text-left text-xs font-semibold uppercase text-slate-500">Size</th>
+                    <th i18n="@@files.actions-3" class="px-3 py-2 text-right text-xs font-semibold uppercase text-slate-500">Actions</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -683,7 +683,7 @@ interface DroppedNode {
                       <td class="px-3 py-2 text-sm text-slate-500">{{ modifiedLabel(version.created_at) }}</td>
                       <td class="px-3 py-2 text-sm text-slate-500">{{ human(version.size) }}</td>
                       <td class="px-3 py-2 text-right text-sm">
-                        <button type="button" (click)="downloadVersion(vf, version)" [disabled]="busy()" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-50">Download</button>
+                        <button i18n="@@files.download-2" type="button" (click)="downloadVersion(vf, version)" [disabled]="busy()" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-50">Download</button>
                         <button type="button" (click)="restoreVersion(vf, version)" [disabled]="busy()" class="ml-1 rounded border border-brand-300 px-2 py-1 text-brand-700 hover:bg-brand-50 disabled:opacity-50" i18n="@@files.restore">Restore</button>
                       </td>
                     </tr>
@@ -705,8 +705,8 @@ interface DroppedNode {
               <p class="text-xs text-slate-500">{{ craftName(ed.app) }} · {{ ed.dirty ? 'unsaved changes' : 'saved' }}</p>
             </div>
             <div class="flex items-center gap-2">
-              <button type="button" (click)="openEditorNewWindow()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Open in new window</button>
-              <button type="button" (click)="closeEditor()" class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-900">Close</button>
+              <button i18n="@@files.open-in-new-window" type="button" (click)="openEditorNewWindow()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Open in new window</button>
+              <button i18n="@@files.close-4" type="button" (click)="closeEditor()" class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-900">Close</button>
             </div>
           </header>
           <!-- The craft apps are same-origin, trusted pages and talk to the host

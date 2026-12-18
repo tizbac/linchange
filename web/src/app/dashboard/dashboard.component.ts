@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
   template: `
     <main class="mx-auto max-w-4xl px-6 py-10">
       <header>
-        <h1 class="text-3xl font-semibold tracking-tight text-slate-900">Linchange</h1>
+        <h1 i18n="@@dashboard.linchange" class="text-3xl font-semibold tracking-tight text-slate-900">Linchange</h1>
       </header>
 
       <div class="mt-8 grid gap-4 sm:grid-cols-2">

@@ -36,8 +36,8 @@ import {
   template: `
     <main class="mx-auto max-w-3xl px-6 py-8">
       <div class="flex items-center justify-between gap-3">
-        <h1 class="text-lg font-semibold text-slate-900">Signature</h1>
-        <button
+        <h1 i18n="@@signature.signature" class="text-lg font-semibold text-slate-900">Signature</h1>
+        <button i18n="@@signature.back-to-mail"
           class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
           (click)="back()"
         >
@@ -45,7 +45,7 @@ import {
         </button>
       </div>
 
-      <p class="mt-2 text-sm text-slate-600">
+      <p i18n="@@signature.appended-to-the-bottom-of" class="mt-2 text-sm text-slate-600">
         Appended to the bottom of every message you send. It is not added to drafts, so a draft you
         save repeatedly does not collect copies of it.
       </p>
@@ -56,14 +56,14 @@ import {
         </p>
       }
       @if (saved()) {
-        <p class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <p i18n="@@signature.signature-saved" class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           Signature saved.
         </p>
       }
 
       <div class="mt-5 space-y-4">
         @if (loading()) {
-          <p class="text-sm text-slate-500">Loading your signature…</p>
+          <p i18n="@@signature.loading-your-signature" class="text-sm text-slate-500">Loading your signature…</p>
         } @else {
           <app-rich-text-editor
             [html]="html()"
@@ -73,12 +73,12 @@ import {
 
           @if (htmlHasContent(html())) {
             <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-              <p class="mb-1 text-xs font-medium text-slate-500">As a plain-text reader will see it</p>
+              <p i18n="@@signature.as-a-plain-text-reader" class="mb-1 text-xs font-medium text-slate-500">As a plain-text reader will see it</p>
               <pre class="whitespace-pre-wrap text-xs text-slate-700">{{ plainText() }}</pre>
             </div>
           }
 
-          <p class="text-xs text-slate-500">
+          <p i18n="@@signature.an-image-pasted-here-is" class="text-xs text-slate-500">
             An image pasted here is sent as a proper part of the message rather than as inline text,
             so it displays in Outlook and other clients. Inline images make the message larger by
             about a third, so a logo is worth it and a screenshot often is not.
@@ -91,10 +91,10 @@ import {
               class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:opacity-50"
               (click)="save()"
             >
-              {{ busy() ? 'Saving…' : 'Save signature' }}
+              @if (busy()) { <span i18n="@@signature.saving">Saving…</span> } @else { <span i18n="@@signature.save-signature">Save signature</span> }
             </button>
             @if (htmlHasContent(html())) {
-              <button
+              <button i18n="@@signature.remove"
                 type="button"
                 [disabled]="busy()"
                 class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"

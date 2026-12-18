@@ -15,15 +15,15 @@ interface Challenge {
   template: `
     <div class="flex min-h-screen items-center justify-center px-4">
       <div class="w-full max-w-sm rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
-        <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Reset your password</h1>
+        <h1 i18n="@@forgotPassword.reset-your-password" class="text-2xl font-semibold tracking-tight text-slate-900">Reset your password</h1>
 
         @if (sent()) {
-          <p class="mt-1 text-sm text-slate-500">
+          <p i18n="@@forgotPassword.if-that-address-is-registered" class="mt-1 text-sm text-slate-500">
             If that address is registered with a verified recovery email, a reset
             link is on its way.
           </p>
         } @else {
-          <p class="mt-1 text-sm text-slate-500">
+          <p i18n="@@forgotPassword.enter-your-address-and-we" class="mt-1 text-sm text-slate-500">
             Enter your address and we will email you a secure reset link.
           </p>
 
@@ -32,7 +32,7 @@ interface Challenge {
           }
 
           <form class="mt-6 space-y-4" (ngSubmit)="submit(loginRef, captchaRef)">
-            <label class="block text-sm font-medium text-slate-700">
+            <label i18n="@@forgotPassword.email" class="block text-sm font-medium text-slate-700">
               Email
               <input
                 #loginRef
@@ -45,7 +45,7 @@ interface Challenge {
             </label>
 
             <div class="block text-sm font-medium text-slate-700">
-              <span>Verification code</span>
+              <span i18n="@@forgotPassword.verification-code">Verification code</span>
               <div class="mt-1 flex items-center gap-3">
                 @if (challenge(); as c) {
                   <img
@@ -56,11 +56,11 @@ interface Challenge {
                     class="rounded-lg ring-1 ring-slate-200"
                   />
                 } @else {
-                  <span class="flex h-16 w-[220px] items-center justify-center rounded-lg bg-slate-50 text-xs text-slate-500 ring-1 ring-slate-200">
+                  <span i18n="@@forgotPassword.loading" class="flex h-16 w-[220px] items-center justify-center rounded-lg bg-slate-50 text-xs text-slate-500 ring-1 ring-slate-200">
                     Loading…
                   </span>
                 }
-                <button
+                <button i18n="@@forgotPassword.new-code"
                   type="button"
                   class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   (click)="loadChallenge()"
@@ -77,7 +77,7 @@ interface Challenge {
                 spellcheck="false"
                 required
                 maxlength="8"
-                placeholder="Type the characters"
+                i18n-placeholder="@@forgotPassword.type-the-characters" placeholder="Type the characters"
                 class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tracking-widest shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
               />
             </div>
@@ -86,12 +86,12 @@ interface Challenge {
               [disabled]="busy() || !challenge()"
               class="mt-2 w-full rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {{ busy() ? 'Sending…' : 'Email my reset link' }}
+              @if (busy()) { <span i18n="@@forgotPassword.sending">Sending…</span> } @else { <span i18n="@@forgotPassword.email-my-reset-link">Email my reset link</span> }
             </button>
           </form>
         }
 
-        <a
+        <a i18n="@@forgotPassword.back-to-sign-in"
           routerLink="/login"
           class="mt-4 block text-center text-sm text-brand-600 hover:underline"
           >Back to sign in</a

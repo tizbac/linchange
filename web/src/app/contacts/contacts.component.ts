@@ -196,7 +196,7 @@ import { OrganizationApi, OrganizationGroup } from '../core/organization/organiz
                     >
                       New contact
                     </button>
-                    <label
+                    <label i18n="@@contacts.import-vcard"
                       class="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                       Import vCard
@@ -675,7 +675,7 @@ import { OrganizationApi, OrganizationGroup } from '../core/organization/organiz
             class="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-5 shadow-xl ring-1 ring-slate-200"
             (click)="$event.stopPropagation()"
           >
-            <h2 class="text-lg font-semibold text-slate-900">Import contacts</h2>
+            <h2 i18n="@@contacts.import-contacts" class="text-lg font-semibold text-slate-900">Import contacts</h2>
             <p class="mt-1 text-sm text-slate-500">
               {{ preview.length }} contacts in this file. {{ duplicateCount(preview) }} already
               exist or repeat a card.
@@ -685,9 +685,9 @@ import { OrganizationApi, OrganizationGroup } from '../core/organization/organiz
                 class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-400"
               >
                 <tr>
-                  <th class="pb-2">Name</th>
-                  <th class="pb-2">Email</th>
-                  <th class="pb-2">Status</th>
+                  <th i18n="@@contacts.name" class="pb-2">Name</th>
+                  <th i18n="@@contacts.email" class="pb-2">Email</th>
+                  <th i18n="@@contacts.status" class="pb-2">Status</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -697,13 +697,13 @@ import { OrganizationApi, OrganizationGroup } from '../core/organization/organiz
                     <td class="py-2 text-slate-600">{{ (card.emails ?? []).join(', ') }}</td>
                     <td class="py-2">
                       @if (card.duplicate) {
-                        <span
+                        <span i18n="@@contacts.duplicate-card-match"
                           class="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"
                         >
                           duplicate — {{ card.match }}
                         </span>
                       } @else {
-                        <span
+                        <span i18n="@@contacts.new"
                           class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
                         >
                           new
@@ -715,7 +715,7 @@ import { OrganizationApi, OrganizationGroup } from '../core/organization/organiz
               </tbody>
             </table>
             <div class="mt-5 flex justify-end gap-2">
-              <button
+              <button i18n="@@contacts.cancel"
                 type="button"
                 class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                 (click)="importPreview.set(null)"
@@ -728,7 +728,7 @@ import { OrganizationApi, OrganizationGroup } from '../core/organization/organiz
                 class="rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
                 (click)="confirmImport()"
               >
-                {{ importing() ? 'Importing…' : 'Import new contacts' }}
+                @if (importing()) { <span i18n="@@contacts.importing">Importing…</span> } @else { <span i18n="@@contacts.import-new-contacts">Import new contacts</span> }
               </button>
             </div>
           </div>

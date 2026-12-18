@@ -25,7 +25,7 @@ import { PstImportPanelComponent } from '../settings/pst-import-panel.component'
           hint="Import an Outlook archive into any mailbox. The archive is read in this browser
             and uploaded in 64 MiB batches; items already imported are skipped."
         >
-          <a
+          <a i18n="@@adminPstImport.imap-imports"
             routerLink="/admin/imports"
             class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
           >

@@ -49,13 +49,13 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
     <!-- File selection -->
     @if (!preview() && !parsing()) {
       <div class="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="text-sm font-semibold text-slate-900">Choose an Outlook data file</h2>
+        <h2 i18n="@@pstImportPanel.choose-an-outlook-data-file" class="text-sm font-semibold text-slate-900">Choose an Outlook data file</h2>
         <p class="mt-1 text-sm text-slate-600">
-          A <span class="font-medium">.pst</span> (Outlook 97-2002 or 2007+) or an uncompressed
-          <span class="font-medium">.ost</span>. The file is read in this tab and only the converted
+          A <span i18n="@@pstImportPanel.pst" class="font-medium">.pst</span> (Outlook 97-2002 or 2007+) or an uncompressed
+          <span i18n="@@pstImportPanel.ost" class="font-medium">.ost</span>. The file is read in this tab and only the converted
           messages, appointments and contacts are uploaded.
         </p>
-        <button
+        <button i18n="@@pstImportPanel.select-file"
           type="button"
           class="mt-4 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700"
           (click)="pickFile()"
@@ -77,7 +77,7 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
 
     @if (parsing()) {
       <div class="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <p class="text-sm text-slate-700">Reading the archive…</p>
+        <p i18n="@@pstImportPanel.reading-the-archive" class="text-sm text-slate-700">Reading the archive…</p>
         <p class="mt-1 text-xs text-slate-500">
           Large files take a while. The page stays responsive; do not close it.
         </p>
@@ -96,7 +96,7 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
                 {{ appointmentCount() }} appointment(s), {{ contactCount() }} contact(s)
               </p>
             </div>
-            <button
+            <button i18n="@@pstImportPanel.choose-another-file"
               type="button"
               class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
               [disabled]="importing()"
@@ -109,7 +109,7 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
 
         @if (base() === 'admin') {
           <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <label class="block text-xs font-medium text-slate-600">Target mailbox</label>
+            <label i18n="@@pstImportPanel.target-mailbox" class="block text-xs font-medium text-slate-600">Target mailbox</label>
             <input
               class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
               name="pst-owner"
@@ -124,7 +124,7 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
                 <option [value]="address"></option>
               }
             </datalist>
-            <p class="mt-1 text-xs text-slate-500">
+            <p i18n="@@pstImportPanel.appointments-and-contacts-go-into" class="mt-1 text-xs text-slate-500">
               Appointments and contacts go into this mailbox's default calendar and personal address
               book.
             </p>
@@ -134,13 +134,13 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
         <!-- Folders -->
         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div class="flex items-center justify-between gap-3">
-            <h2 class="text-sm font-semibold text-slate-900">Mail folders</h2>
+            <h2 i18n="@@pstImportPanel.mail-folders" class="text-sm font-semibold text-slate-900">Mail folders</h2>
             <div class="flex gap-2 text-xs">
-              <button type="button" class="text-brand-700 hover:underline" (click)="selectAll(true)">All</button>
+              <button i18n="@@pstImportPanel.all" type="button" class="text-brand-700 hover:underline" (click)="selectAll(true)">All</button>
               <button type="button" class="text-brand-700 hover:underline" (click)="selectAll(false)">None</button>
             </div>
           </div>
-          <p class="mt-1 text-xs text-slate-500">
+          <p i18n="@@pstImportPanel.each-selected-folder-keeps-its" class="mt-1 text-xs text-slate-500">
             Each selected folder keeps its name under the destination folder.
           </p>
           <div class="mt-3 max-h-72 overflow-y-auto rounded-lg border border-slate-200">
@@ -148,10 +148,10 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
               <thead class="sticky top-0 border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
                 <tr>
                   <th class="w-8 px-3 py-2"></th>
-                  <th class="px-3 py-2">Source folder</th>
-                  <th class="px-3 py-2 text-right">Mail</th>
-                  <th class="px-3 py-2 text-right">Appts</th>
-                  <th class="px-3 py-2 text-right">Contacts</th>
+                  <th i18n="@@pstImportPanel.source-folder" class="px-3 py-2">Source folder</th>
+                  <th i18n="@@pstImportPanel.mail" class="px-3 py-2 text-right">Mail</th>
+                  <th i18n="@@pstImportPanel.appts" class="px-3 py-2 text-right">Appts</th>
+                  <th i18n="@@pstImportPanel.contacts" class="px-3 py-2 text-right">Contacts</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -179,7 +179,7 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
 
           <div class="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
-              <label class="block text-xs font-medium text-slate-600">Destination folder</label>
+              <label i18n="@@pstImportPanel.destination-folder" class="block text-xs font-medium text-slate-600">Destination folder</label>
               <input
                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                 name="pst-target"
@@ -193,14 +193,14 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
                   <option [value]="folder.name"></option>
                 }
               </datalist>
-              <p class="mt-1 text-xs text-slate-500">A new folder is created if it does not exist.</p>
+              <p i18n="@@pstImportPanel.a-new-folder-is-created" class="mt-1 text-xs text-slate-500">A new folder is created if it does not exist.</p>
             </div>
           </div>
         </div>
 
         <!-- Calendar and contacts -->
         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 class="text-sm font-semibold text-slate-900">Appointments and contacts</h2>
+          <h2 i18n="@@pstImportPanel.appointments-and-contacts" class="text-sm font-semibold text-slate-900">Appointments and contacts</h2>
           <div class="mt-3 grid gap-4 sm:grid-cols-2">
             <div>
               <label class="flex items-center gap-2 text-sm text-slate-700">
@@ -258,10 +258,10 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
         <!-- Progress -->
         @if (importing()) {
           <div class="rounded-xl border border-amber-300 bg-amber-50 p-5">
-            <p class="text-sm font-semibold text-amber-900">
+            <p i18n="@@pstImportPanel.do-not-close-this-page" class="text-sm font-semibold text-amber-900">
               Do not close this page while the import runs.
             </p>
-            <p class="mt-1 text-xs text-amber-800">
+            <p i18n="@@pstImportPanel.batches-already-committed-are-kept" class="mt-1 text-xs text-amber-800">
               Batches already committed are kept. If the page is closed, open the file again and run
               the import: items already imported are skipped.
             </p>
@@ -282,10 +282,10 @@ import { PstPreview, PstStats, PstBase, PstImportService } from '../core/pst/pst
             [disabled]="!canImport() || importing()"
             (click)="start()"
           >
-            {{ importing() ? 'Importing…' : 'Start import' }}
+            @if (importing()) { <span i18n="@@pstImportPanel.importing">Importing…</span> } @else { <span i18n="@@pstImportPanel.start-import">Start import</span> }
           </button>
           @if (base() === 'admin' && ownerValue() === '') {
-            <span class="text-xs text-rose-600">Choose the target mailbox first.</span>
+            <span i18n="@@pstImportPanel.choose-the-target-mailbox-first" class="text-xs text-rose-600">Choose the target mailbox first.</span>
           }
         </div>
       </div>

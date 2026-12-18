@@ -48,7 +48,7 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
       <admin-nav />
       <div class="space-y-6">
         <div class="flex flex-wrap items-center gap-3">
-          <a routerLink="/admin/workgroups" class="text-sm font-medium text-brand-700 hover:underline">
+          <a i18n="@@adminWorkgroupManage.organizations" routerLink="/admin/workgroups" class="text-sm font-medium text-brand-700 hover:underline">
             Organizations
           </a>
           <span class="text-slate-300">/</span>
@@ -92,7 +92,7 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                 </admin-field>
                 <admin-field label="Theme">
                   <select class="{{ inputClass }}" name="theme" [(ngModel)]="general.theme">
-                    <option value="">No organization default</option>
+                    <option i18n="@@adminWorkgroupManage.no-organization-default" value="">No organization default</option>
                     @for (t of auth.themeOptions(); track t.key) {
                       <option [value]="t.key">{{ t.name }}</option>
                     }
@@ -100,7 +100,7 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                 </admin-field>
                 <label class="flex items-start gap-2 pt-6 text-sm text-slate-700">
                   <input type="checkbox" name="openBooking" [(ngModel)]="general.openBooking" class="mt-0.5 h-4 w-4" />
-                  <span>Anyone may book the organization's calendars</span>
+                  <span i18n="@@adminWorkgroupManage.anyone-may-book-the-organization">Anyone may book the organization's calendars</span>
                 </label>
                 <label class="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
                   <input type="checkbox" name="legacyMailAuth" [(ngModel)]="general.legacyMailAuth" class="mt-0.5 h-4 w-4" />
@@ -112,7 +112,7 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                   </span>
                 </label>
                 <div class="sm:col-span-2 flex items-center gap-3">
-                  <admin-button variant="primary" type="submit" [disabled]="busy()">Save</admin-button>
+                  <admin-button i18n="@@adminWorkgroupManage.save" variant="primary" type="submit" [disabled]="busy()">Save</admin-button>
                   <admin-busy [busy]="busy()" label="Saving…" />
                 </div>
               </form>
@@ -121,42 +121,42 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                 @if (org.logo_url) {
                   <img [src]="org.logo_url" [alt]="org.display_name || org.name" class="h-10 max-w-[180px] object-contain" />
                 } @else {
-                  <span class="text-xs text-slate-500">No logo. The organization name is shown instead.</span>
+                  <span i18n="@@adminWorkgroupManage.no-logo-the-organization-name" class="text-xs text-slate-500">No logo. The organization name is shown instead.</span>
                 }
                 <span class="flex-1"></span>
                 <label class="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
-                  {{ org.logo_url ? 'Replace logo' : 'Upload logo' }}
+                  @if (org.logo_url) { <span i18n="@@adminWorkgroupManage.replace-logo">Replace logo</span> } @else { <span i18n="@@adminWorkgroupManage.upload-logo">Upload logo</span> }
                   <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="hidden" (change)="uploadLogo($event)" />
                 </label>
                 @if (org.logo_url) {
-                  <admin-button variant="danger" [disabled]="busy()" (pressed)="removeLogo()">Remove logo</admin-button>
+                  <admin-button i18n="@@adminWorkgroupManage.remove-logo" variant="danger" [disabled]="busy()" (pressed)="removeLogo()">Remove logo</admin-button>
                 }
               </div>
 
               <div class="mt-6">
-                <h3 class="text-sm font-semibold text-slate-800">Domains</h3>
-                <p class="mt-1 text-xs text-slate-500">
+                <h3 i18n="@@adminWorkgroupManage.domains" class="text-sm font-semibold text-slate-800">Domains</h3>
+                <p i18n="@@adminWorkgroupManage.every-enabled-mailbox-in-these" class="mt-1 text-xs text-slate-500">
                   Every enabled mailbox in these domains belongs to the organization.
                 </p>
                 <ul class="mt-3 divide-y divide-slate-100">
                   @for (d of ownedDomains(); track d.name) {
                     <li class="flex items-center justify-between py-2 text-sm">
                       <span>{{ d.name }}</span>
-                      <admin-button [disabled]="busy()" (pressed)="detachDomain(d.name)">Detach</admin-button>
+                      <admin-button i18n="@@adminWorkgroupManage.detach" [disabled]="busy()" (pressed)="detachDomain(d.name)">Detach</admin-button>
                     </li>
                   } @empty {
-                    <li class="py-2 text-sm text-slate-500">No extra domains.</li>
+                    <li i18n="@@adminWorkgroupManage.no-extra-domains" class="py-2 text-sm text-slate-500">No extra domains.</li>
                   }
                 </ul>
                 @if (unownedDomains().length > 0) {
                   <div class="mt-3 flex items-center gap-2">
                     <select class="{{ inputClass }} max-w-xs" [(ngModel)]="attachDomainName" name="attachDomain">
-                      <option value="">Attach a domain…</option>
+                      <option i18n="@@adminWorkgroupManage.attach-a-domain" value="">Attach a domain…</option>
                       @for (d of unownedDomains(); track d.name) {
                         <option [value]="d.name">{{ d.name }}</option>
                       }
                     </select>
-                    <admin-button [disabled]="busy() || !attachDomainName" (pressed)="attachDomain(attachDomainName)">
+                    <admin-button i18n="@@adminWorkgroupManage.attach" [disabled]="busy() || !attachDomainName" (pressed)="attachDomain(attachDomainName)">
                       Attach
                     </admin-button>
                   </div>
@@ -171,21 +171,21 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                 <admin-search [query]="memberQuery" (search)="searchMembers($event)" placeholder="Search members…" />
                 <span class="flex-1"></span>
                 <label class="block">
-                  <span class="mb-1 block text-xs font-medium text-slate-600">Add member</span>
+                  <span i18n="@@adminWorkgroupManage.add-member" class="mb-1 block text-xs font-medium text-slate-600">Add member</span>
                   <select class="{{ inputClass }} min-w-64" [(ngModel)]="newMember" name="newMember">
-                    <option value="">Choose an address</option>
+                    <option i18n="@@adminWorkgroupManage.choose-an-address" value="">Choose an address</option>
                     @for (address of userCandidates(); track address) {
                       <option [value]="address">{{ address }}</option>
                     }
                   </select>
                 </label>
-                <admin-button [disabled]="busy() || !newMember" (pressed)="addMember()">Add</admin-button>
+                <admin-button i18n="@@adminWorkgroupManage.add" [disabled]="busy() || !newMember" (pressed)="addMember()">Add</admin-button>
               </div>
               <table class="mt-4 w-full">
                 <thead class="border-b border-slate-200 bg-slate-50">
                   <tr>
-                    <th class="{{ head }}">Address</th>
-                    <th class="{{ head }}">Role</th>
+                    <th i18n="@@adminWorkgroupManage.address" class="{{ head }}">Address</th>
+                    <th i18n="@@adminWorkgroupManage.role" class="{{ head }}">Role</th>
                     <th class="{{ head }}"></th>
                   </tr>
                 </thead>
@@ -195,11 +195,11 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                       <td class="{{ cell }}">{{ m.address }}</td>
                       <td class="{{ cell }}">{{ m.role }}</td>
                       <td class="{{ cell }} text-right">
-                        <admin-button variant="danger" [disabled]="busy()" (pressed)="removeMember(m)">Remove</admin-button>
+                        <admin-button i18n="@@adminWorkgroupManage.remove" variant="danger" [disabled]="busy()" (pressed)="removeMember(m)">Remove</admin-button>
                       </td>
                     </tr>
                   } @empty {
-                    <tr><td class="{{ cell }} text-slate-500" colspan="3">No members match.</td></tr>
+                    <tr><td i18n="@@adminWorkgroupManage.no-members-match" class="{{ cell }} text-slate-500" colspan="3">No members match.</td></tr>
                   }
                 </tbody>
               </table>
@@ -213,16 +213,16 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                 <admin-search [query]="calendarQuery" (search)="searchCalendars($event)" placeholder="Search calendars…" />
                 <span class="flex-1"></span>
                 <label class="block">
-                  <span class="mb-1 block text-xs font-medium text-slate-600">New calendar</span>
-                  <input class="{{ inputClass }}" name="newCalendar" [(ngModel)]="newCalendar" placeholder="Name" />
+                  <span i18n="@@adminWorkgroupManage.new-calendar" class="mb-1 block text-xs font-medium text-slate-600">New calendar</span>
+                  <input class="{{ inputClass }}" name="newCalendar" [(ngModel)]="newCalendar" i18n-placeholder="@@adminWorkgroupManage.name" placeholder="Name" />
                 </label>
-                <admin-button [disabled]="busy() || !newCalendar.trim()" (pressed)="createCalendar()">Create</admin-button>
+                <admin-button i18n="@@adminWorkgroupManage.create" [disabled]="busy() || !newCalendar.trim()" (pressed)="createCalendar()">Create</admin-button>
               </div>
               <table class="mt-4 w-full">
                 <thead class="border-b border-slate-200 bg-slate-50">
                   <tr>
-                    <th class="{{ head }}">Name</th>
-                    <th class="{{ head }}">Description</th>
+                    <th i18n="@@adminWorkgroupManage.name-2" class="{{ head }}">Name</th>
+                    <th i18n="@@adminWorkgroupManage.description" class="{{ head }}">Description</th>
                     <th class="{{ head }}"></th>
                   </tr>
                 </thead>
@@ -233,9 +233,9 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                       <td class="{{ cell }} text-slate-500">{{ cal.description || '—' }}</td>
                       <td class="{{ cell }} whitespace-nowrap text-right">
                         <admin-button (pressed)="toggleCalendarShares(cal)">
-                          {{ shareCalendarFor === cal.id ? 'Hide shares' : 'Share' }}
+                          @if (shareCalendarFor === cal.id) { <span i18n="@@adminWorkgroupManage.hide-shares">Hide shares</span> } @else { <span i18n="@@adminWorkgroupManage.share">Share</span> }
                         </admin-button>
-                        <admin-button variant="danger" [disabled]="busy()" (pressed)="removeCalendar(cal)">Delete</admin-button>
+                        <admin-button i18n="@@adminWorkgroupManage.delete" variant="danger" [disabled]="busy()" (pressed)="removeCalendar(cal)">Delete</admin-button>
                       </td>
                     </tr>
                     @if (shareCalendarFor === cal.id) {
@@ -243,38 +243,38 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                         <td colspan="3" class="px-4 py-3">
                           <div class="flex flex-wrap items-end gap-2">
                             <label class="block">
-                              <span class="mb-1 block text-xs font-medium text-slate-600">Share with</span>
+                              <span i18n="@@adminWorkgroupManage.share-with" class="mb-1 block text-xs font-medium text-slate-600">Share with</span>
                               <select class="{{ inputClass }} min-w-64" [(ngModel)]="calendarShareSubject" name="calendarShareSubject">
-                                <option value="">Choose a person or group</option>
+                                <option i18n="@@adminWorkgroupManage.choose-a-person-or-group" value="">Choose a person or group</option>
                                 @for (candidate of bookShareCandidates(); track candidate.value) {
                                   <option [value]="candidate.value">{{ candidate.label }}</option>
                                 }
                               </select>
                             </label>
                             <label class="block">
-                              <span class="mb-1 block text-xs font-medium text-slate-600">Access</span>
+                              <span i18n="@@adminWorkgroupManage.access" class="mb-1 block text-xs font-medium text-slate-600">Access</span>
                               <select class="{{ inputClass }}" [(ngModel)]="calendarShareLevel" name="calendarShareLevel">
-                                <option value="read">Read only</option>
-                                <option value="write">Read and write</option>
+                                <option i18n="@@adminWorkgroupManage.read-only" value="read">Read only</option>
+                                <option i18n="@@adminWorkgroupManage.read-and-write" value="write">Read and write</option>
                               </select>
                             </label>
-                            <admin-button [disabled]="busy() || !calendarShareSubject" (pressed)="addCalendarShare(cal)">Share</admin-button>
+                            <admin-button i18n="@@adminWorkgroupManage.share" [disabled]="busy() || !calendarShareSubject" (pressed)="addCalendarShare(cal)">Share</admin-button>
                           </div>
                           <ul class="mt-3 divide-y divide-slate-100">
                             @for (share of calendarSharesFor(cal); track share.id) {
                               <li class="flex items-center justify-between py-2 text-sm">
                                 <span>{{ calendarShareLabel(share) }} · {{ share.level }}</span>
-                                <admin-button variant="danger" [disabled]="busy()" (pressed)="removeCalendarShare(cal, share)">Remove</admin-button>
+                                <admin-button i18n="@@adminWorkgroupManage.remove-2" variant="danger" [disabled]="busy()" (pressed)="removeCalendarShare(cal, share)">Remove</admin-button>
                               </li>
                             } @empty {
-                              <li class="py-2 text-sm text-slate-500">Not shared yet.</li>
+                              <li i18n="@@adminWorkgroupManage.not-shared-yet" class="py-2 text-sm text-slate-500">Not shared yet.</li>
                             }
                           </ul>
                         </td>
                       </tr>
                     }
                   } @empty {
-                    <tr><td class="{{ cell }} text-slate-500" colspan="3">No calendars match.</td></tr>
+                    <tr><td i18n="@@adminWorkgroupManage.no-calendars-match" class="{{ cell }} text-slate-500" colspan="3">No calendars match.</td></tr>
                   }
                 </tbody>
               </table>
@@ -292,11 +292,11 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                 [bodyClass]="'p-0'"
               >
                 <div class="flex flex-wrap items-end gap-3 px-4 pt-4">
-                  <admin-button [disabled]="busy()" (pressed)="closeGroupMembers()">Back to groups</admin-button>
+                  <admin-button i18n="@@adminWorkgroupManage.back-to-groups" [disabled]="busy()" (pressed)="closeGroupMembers()">Back to groups</admin-button>
                   <span class="flex-1"></span>
                   @if (!group.everyone) {
                     <label class="block">
-                      <span class="mb-1 block text-xs font-medium text-slate-600">Add member</span>
+                      <span i18n="@@adminWorkgroupManage.add-member-2" class="mb-1 block text-xs font-medium text-slate-600">Add member</span>
                       <input
                         class="{{ inputClass }} min-w-64"
                         name="newGroupMember"
@@ -310,7 +310,7 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                         }
                       </datalist>
                     </label>
-                    <admin-button [disabled]="busy() || !newGroupMember.trim()" (pressed)="addGroupMember()">Add</admin-button>
+                    <admin-button i18n="@@adminWorkgroupManage.add-2" [disabled]="busy() || !newGroupMember.trim()" (pressed)="addGroupMember()">Add</admin-button>
                   }
                 </div>
                 <div class="px-4 pt-4">
@@ -319,7 +319,7 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                 <table class="mt-4 w-full">
                   <thead class="border-b border-slate-200 bg-slate-50">
                     <tr>
-                      <th class="{{ head }}">Address</th>
+                      <th i18n="@@adminWorkgroupManage.address-2" class="{{ head }}">Address</th>
                       <th class="{{ head }}"></th>
                     </tr>
                   </thead>
@@ -329,12 +329,12 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                         <td class="{{ cell }}">{{ member }}</td>
                         <td class="{{ cell }} text-right">
                           @if (!group.everyone) {
-                            <admin-button variant="danger" [disabled]="busy()" (pressed)="removeGroupMember(member)">Remove</admin-button>
+                            <admin-button i18n="@@adminWorkgroupManage.remove-3" variant="danger" [disabled]="busy()" (pressed)="removeGroupMember(member)">Remove</admin-button>
                           }
                         </td>
                       </tr>
                     } @empty {
-                      <tr><td class="{{ cell }} text-slate-500" colspan="2">No members match.</td></tr>
+                      <tr><td i18n="@@adminWorkgroupManage.no-members-match-2" class="{{ cell }} text-slate-500" colspan="2">No members match.</td></tr>
                     }
                   </tbody>
                 </table>
@@ -351,16 +351,16 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                   <admin-search [query]="groupQuery" (search)="searchGroups($event)" placeholder="Search groups…" />
                   <span class="flex-1"></span>
                   <label class="block">
-                    <span class="mb-1 block text-xs font-medium text-slate-600">New group</span>
-                    <input class="{{ inputClass }}" name="newGroup" [(ngModel)]="newGroup" placeholder="Name" />
+                    <span i18n="@@adminWorkgroupManage.new-group" class="mb-1 block text-xs font-medium text-slate-600">New group</span>
+                    <input class="{{ inputClass }}" name="newGroup" [(ngModel)]="newGroup" i18n-placeholder="@@adminWorkgroupManage.name-3" placeholder="Name" />
                   </label>
-                  <admin-button [disabled]="busy() || !newGroup.trim()" (pressed)="createGroup()">Create</admin-button>
+                  <admin-button i18n="@@adminWorkgroupManage.create-2" [disabled]="busy() || !newGroup.trim()" (pressed)="createGroup()">Create</admin-button>
                 </div>
                 <table class="mt-4 w-full">
                   <thead class="border-b border-slate-200 bg-slate-50">
                     <tr>
-                      <th class="{{ head }}">Name</th>
-                      <th class="{{ head }}">Members</th>
+                      <th i18n="@@adminWorkgroupManage.name-4" class="{{ head }}">Name</th>
+                      <th i18n="@@adminWorkgroupManage.members" class="{{ head }}">Members</th>
                       <th class="{{ head }}"></th>
                     </tr>
                   </thead>
@@ -369,20 +369,20 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                       <tr>
                         <td class="{{ cell }} font-medium">
                           {{ group.name }}
-                          @if (group.everyone) { <span class="ml-2 text-xs text-slate-400">everyone</span> }
+                          @if (group.everyone) { <span i18n="@@adminWorkgroupManage.everyone" class="ml-2 text-xs text-slate-400">everyone</span> }
                         </td>
                         <td class="{{ cell }}">{{ group.member_count }}</td>
                         <td class="{{ cell }} text-right">
                           <span class="inline-flex justify-end gap-2">
-                            <admin-button [disabled]="busy()" (pressed)="openGroupMembers(group)">Members</admin-button>
+                            <admin-button i18n="@@adminWorkgroupManage.members-2" [disabled]="busy()" (pressed)="openGroupMembers(group)">Members</admin-button>
                             @if (!group.everyone) {
-                              <admin-button variant="danger" [disabled]="busy()" (pressed)="removeGroup(group)">Delete</admin-button>
+                              <admin-button i18n="@@adminWorkgroupManage.delete-2" variant="danger" [disabled]="busy()" (pressed)="removeGroup(group)">Delete</admin-button>
                             }
                           </span>
                         </td>
                       </tr>
                     } @empty {
-                      <tr><td class="{{ cell }} text-slate-500" colspan="3">No groups match.</td></tr>
+                      <tr><td i18n="@@adminWorkgroupManage.no-groups-match" class="{{ cell }} text-slate-500" colspan="3">No groups match.</td></tr>
                     }
                   </tbody>
                 </table>
@@ -397,16 +397,16 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                 <admin-search [query]="bookQuery" (search)="searchBooks($event)" placeholder="Search address books…" />
                 <span class="flex-1"></span>
                 <label class="block">
-                  <span class="mb-1 block text-xs font-medium text-slate-600">New shared book</span>
-                  <input class="{{ inputClass }}" name="newBook" [(ngModel)]="newBook" placeholder="Suppliers" />
+                  <span i18n="@@adminWorkgroupManage.new-shared-book" class="mb-1 block text-xs font-medium text-slate-600">New shared book</span>
+                  <input class="{{ inputClass }}" name="newBook" [(ngModel)]="newBook" i18n-placeholder="@@adminWorkgroupManage.suppliers" placeholder="Suppliers" />
                 </label>
-                <admin-button [disabled]="busy() || !newBook.trim()" (pressed)="createBook()">Create</admin-button>
+                <admin-button i18n="@@adminWorkgroupManage.create-3" [disabled]="busy() || !newBook.trim()" (pressed)="createBook()">Create</admin-button>
               </div>
               <table class="mt-4 w-full">
                 <thead class="border-b border-slate-200 bg-slate-50">
                   <tr>
-                    <th class="{{ head }}">Name</th>
-                    <th class="{{ head }}">Description</th>
+                    <th i18n="@@adminWorkgroupManage.name-5" class="{{ head }}">Name</th>
+                    <th i18n="@@adminWorkgroupManage.description-2" class="{{ head }}">Description</th>
                     <th class="{{ head }}"></th>
                   </tr>
                 </thead>
@@ -416,11 +416,11 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                       <td class="{{ cell }} font-medium">{{ book.name }}</td>
                       <td class="{{ cell }} text-slate-500">{{ book.description || '—' }}</td>
                       <td class="{{ cell }} text-right">
-                        <admin-button [disabled]="busy()" (pressed)="exportBook(book)">
+                        <admin-button i18n="@@adminWorkgroupManage.export-vcard" [disabled]="busy()" (pressed)="exportBook(book)">
                           Export vCard
                         </admin-button>
                         <admin-button (pressed)="toggleBookShares(book)">
-                          {{ shareBookFor === book.id ? 'Hide shares' : 'Share' }}
+                          @if (shareBookFor === book.id) { <span i18n="@@adminWorkgroupManage.hide-shares-2">Hide shares</span> } @else { <span i18n="@@adminWorkgroupManage.share-2">Share</span> }
                         </admin-button>
                       </td>
                     </tr>
@@ -429,38 +429,38 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                         <td colspan="3" class="px-4 py-3">
                           <div class="flex flex-wrap items-end gap-2">
                             <label class="block">
-                              <span class="mb-1 block text-xs font-medium text-slate-600">Share with</span>
+                              <span i18n="@@adminWorkgroupManage.share-with-2" class="mb-1 block text-xs font-medium text-slate-600">Share with</span>
                               <select class="{{ inputClass }} min-w-64" [(ngModel)]="bookShareSubject" name="bookShareSubject">
-                                <option value="">Choose a person or group</option>
+                                <option i18n="@@adminWorkgroupManage.choose-a-person-or-group-2" value="">Choose a person or group</option>
                                 @for (c of bookShareCandidates(); track c.value) {
                                   <option [value]="c.value">{{ c.label }}</option>
                                 }
                               </select>
                             </label>
                             <label class="block">
-                              <span class="mb-1 block text-xs font-medium text-slate-600">Access</span>
+                              <span i18n="@@adminWorkgroupManage.access-2" class="mb-1 block text-xs font-medium text-slate-600">Access</span>
                               <select class="{{ inputClass }}" [(ngModel)]="bookShareLevel" name="bookShareLevel">
-                                <option value="read">Read only</option>
-                                <option value="write">Read and write</option>
+                                <option i18n="@@adminWorkgroupManage.read-only-2" value="read">Read only</option>
+                                <option i18n="@@adminWorkgroupManage.read-and-write-2" value="write">Read and write</option>
                               </select>
                             </label>
-                            <admin-button [disabled]="busy() || !bookShareSubject" (pressed)="addBookShare(book)">Share</admin-button>
+                            <admin-button i18n="@@adminWorkgroupManage.share-2" [disabled]="busy() || !bookShareSubject" (pressed)="addBookShare(book)">Share</admin-button>
                           </div>
                           <ul class="mt-3 divide-y divide-slate-100">
                             @for (share of bookSharesFor(book); track share.id) {
                               <li class="flex items-center justify-between py-2 text-sm">
                                 <span>{{ bookShareLabel(share) }} · {{ share.level }}</span>
-                                <admin-button variant="danger" [disabled]="busy()" (pressed)="removeBookShare(book, share)">Remove</admin-button>
+                                <admin-button i18n="@@adminWorkgroupManage.remove-4" variant="danger" [disabled]="busy()" (pressed)="removeBookShare(book, share)">Remove</admin-button>
                               </li>
                             } @empty {
-                              <li class="py-2 text-sm text-slate-500">Not shared yet.</li>
+                              <li i18n="@@adminWorkgroupManage.not-shared-yet-2" class="py-2 text-sm text-slate-500">Not shared yet.</li>
                             }
                           </ul>
                         </td>
                       </tr>
                     }
                   } @empty {
-                    <tr><td class="{{ cell }} text-slate-500" colspan="3">No address books match.</td></tr>
+                    <tr><td i18n="@@adminWorkgroupManage.no-address-books-match" class="{{ cell }} text-slate-500" colspan="3">No address books match.</td></tr>
                   }
                 </tbody>
               </table>

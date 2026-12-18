@@ -20,21 +20,21 @@ import { ImportJob } from '../core/mail/mail.models';
   template: `
     <main class="mx-auto max-w-3xl px-6 py-8">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-lg font-semibold text-slate-900">Remote IMAP import</h1>
+        <h1 i18n="@@import.remote-imap-import" class="text-lg font-semibold text-slate-900">Remote IMAP import</h1>
         <div class="flex gap-2">
-          <a
+          <a i18n="@@import.pst-ost"
             routerLink="/mail/import/pst"
             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
           >
             PST/OST
           </a>
-          <a
+          <a i18n="@@import.all-import-options"
             routerLink="/mail/import"
             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
           >
             All import options
           </a>
-          <button
+          <button i18n="@@import.back-to-mail"
             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
             (click)="back()"
           >
@@ -61,18 +61,18 @@ import { ImportJob } from '../core/mail/mail.models';
 
       <!-- Create form -->
       <div class="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="text-sm font-semibold text-slate-900">New import</h2>
+        <h2 i18n="@@import.new-import" class="text-sm font-semibold text-slate-900">New import</h2>
         <div class="mt-4 grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600">Server host</label>
+            <label i18n="@@import.server-host" class="block text-xs font-medium text-slate-600">Server host</label>
             <input
               [(ngModel)]="form.host"
               class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-              placeholder="imap.example.com"
+              i18n-placeholder="@@import.imap-example-com" placeholder="imap.example.com"
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600">Port</label>
+            <label i18n="@@import.port" class="block text-xs font-medium text-slate-600">Port</label>
             <input
               type="number"
               [(ngModel)]="form.port"
@@ -81,7 +81,7 @@ import { ImportJob } from '../core/mail/mail.models';
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600">Encryption</label>
+            <label i18n="@@import.encryption" class="block text-xs font-medium text-slate-600">Encryption</label>
             <select [(ngModel)]="form.tls" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
               <option value="tls">TLS (993)</option>
               <option value="starttls">STARTTLS (143)</option>
@@ -89,7 +89,7 @@ import { ImportJob } from '../core/mail/mail.models';
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600">Username</label>
+            <label i18n="@@import.username" class="block text-xs font-medium text-slate-600">Username</label>
             <input
               [(ngModel)]="form.username"
               class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
@@ -97,7 +97,7 @@ import { ImportJob } from '../core/mail/mail.models';
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600">Password</label>
+            <label i18n="@@import.password" class="block text-xs font-medium text-slate-600">Password</label>
             <input
               type="password"
               [(ngModel)]="form.password"
@@ -127,7 +127,7 @@ import { ImportJob } from '../core/mail/mail.models';
             <input
               [(ngModel)]="form.targetRoot"
               class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-              placeholder="Imported"
+              i18n-placeholder="@@import.imported" placeholder="Imported"
             />
           </div>
         </div>
@@ -139,9 +139,9 @@ import { ImportJob } from '../core/mail/mail.models';
             class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:opacity-50"
             (click)="startImport()"
           >
-            {{ busy() ? 'Starting…' : 'Start import' }}
+            @if (busy()) { <span i18n="@@import.starting">Starting…</span> } @else { <span i18n="@@import.start-import">Start import</span> }
           </button>
-          <button
+          <button i18n="@@import.list-folders"
             type="button"
             [disabled]="busy()"
             class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
@@ -153,7 +153,7 @@ import { ImportJob } from '../core/mail/mail.models';
 
         @if (remoteFolders().length) {
           <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-            <p class="mb-1 text-xs font-medium text-slate-500">Remote folders</p>
+            <p i18n="@@import.remote-folders" class="mb-1 text-xs font-medium text-slate-500">Remote folders</p>
             <ul class="max-h-40 overflow-y-auto text-xs text-slate-700">
               @for (f of remoteFolders(); track f) {
                 <li>
@@ -167,22 +167,22 @@ import { ImportJob } from '../core/mail/mail.models';
 
       <!-- Job list -->
       <div class="mt-6">
-        <h2 class="text-sm font-semibold text-slate-900">Import history</h2>
+        <h2 i18n="@@import.import-history" class="text-sm font-semibold text-slate-900">Import history</h2>
         @if (loading()) {
-          <p class="mt-2 text-sm text-slate-500">Loading…</p>
+          <p i18n="@@import.loading" class="mt-2 text-sm text-slate-500">Loading…</p>
         } @else if (!jobs().length) {
-          <p class="mt-2 text-sm text-slate-500">No imports yet.</p>
+          <p i18n="@@import.no-imports-yet" class="mt-2 text-sm text-slate-500">No imports yet.</p>
         } @else {
           <div class="mt-2 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
             <table class="w-full text-sm">
               <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
                 <tr>
-                  <th class="px-4 py-2">Server</th>
-                  <th class="px-4 py-2">Status</th>
-                  <th class="px-4 py-2">Progress</th>
-                  <th class="px-4 py-2">Imported</th>
-                  <th class="px-4 py-2">Skipped</th>
-                  <th class="px-4 py-2">Created</th>
+                  <th i18n="@@import.server" class="px-4 py-2">Server</th>
+                  <th i18n="@@import.status" class="px-4 py-2">Status</th>
+                  <th i18n="@@import.progress" class="px-4 py-2">Progress</th>
+                  <th i18n="@@import.imported-2" class="px-4 py-2">Imported</th>
+                  <th i18n="@@import.skipped" class="px-4 py-2">Skipped</th>
+                  <th i18n="@@import.created" class="px-4 py-2">Created</th>
                   <th class="px-4 py-2"></th>
                 </tr>
               </thead>
@@ -216,7 +216,7 @@ import { ImportJob } from '../core/mail/mail.models';
                     <td class="px-4 py-2 text-slate-500">{{ job.created_at | date: 'short' }}</td>
                     <td class="px-4 py-2">
                       @if (job.status === 'queued' || job.status === 'running') {
-                        <button
+                        <button i18n="@@import.cancel"
                           class="text-xs font-medium text-rose-600 hover:text-rose-800"
                           (click)="cancel(job)"
                         >

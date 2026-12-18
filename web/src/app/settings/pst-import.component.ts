@@ -12,15 +12,15 @@ import { PstImportPanelComponent } from './pst-import-panel.component';
   template: `
     <main class="mx-auto max-w-4xl px-6 py-8">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-lg font-semibold text-slate-900">Import from a PST/OST file</h1>
+        <h1 i18n="@@pstImport.import-from-a-pst-ost" class="text-lg font-semibold text-slate-900">Import from a PST/OST file</h1>
         <div class="flex gap-2">
-          <a
+          <a i18n="@@pstImport.remote-imap"
             routerLink="/mail/import/imap"
             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
           >
             Remote IMAP
           </a>
-          <a
+          <a i18n="@@pstImport.back-to-mail"
             routerLink="/mail"
             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
           >

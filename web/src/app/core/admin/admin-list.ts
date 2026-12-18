@@ -12,7 +12,7 @@ import { AdminButton } from './ui';
   imports: [FormsModule],
   template: `
     <label class="block w-full max-w-sm">
-      <span class="sr-only">Search</span>
+      <span i18n="@@adminList.search" class="sr-only">Search</span>
       <input
         type="search"
         [value]="query()"
@@ -51,11 +51,11 @@ export class AdminSearch {
       <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-500">
         <span>{{ first() }}–{{ last() }} of {{ total() }}</span>
         <div class="flex items-center gap-2">
-          <admin-button (pressed)="previous()" [disabled]="page() <= 1">
+          <admin-button i18n="@@adminList.previous" (pressed)="previous()" [disabled]="page() <= 1">
             Previous
           </admin-button>
           <span class="text-xs text-slate-400">Page {{ page() }} of {{ pages() }}</span>
-          <admin-button (pressed)="next()" [disabled]="page() >= pages()">
+          <admin-button i18n="@@adminList.next" (pressed)="next()" [disabled]="page() >= pages()">
             Next
           </admin-button>
         </div>
