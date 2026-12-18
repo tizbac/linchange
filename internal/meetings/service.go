@@ -98,6 +98,12 @@ type Draft struct {
 	// invited like any guest, so the dedicated link that admits an external
 	// host comes back in the create result.
 	Host string `json:"host,omitempty"`
+	// NoMail suppresses the invitation mails the server would otherwise send
+	// to the guests. It exists for clients that carry the invitation
+	// themselves — the web client's composer attaches the meeting's REQUEST
+	// to the mail it is writing, and a second copy from the server would be
+	// the same invitation twice.
+	NoMail bool `json:"noMail,omitempty"`
 	// ExpiryHours is how long the join link and the room stay usable after the
 	// meeting ends. Zero means the default of 12; the maximum is 24.
 	ExpiryHours int `json:"expiryHours,omitempty"`
@@ -119,8 +125,12 @@ type AttendeeStatus struct {
 // content, the guest list with every answer, and the links that point back
 // here.
 type Meeting struct {
-	UID         string    `json:"uid"`
-	EventID     int64     `json:"eventId"`
+	UID     string `json:"uid"`
+	EventID int64  `json:"eventId"`
+	// CalendarID is the calendar the backing event lives on. It lets a client
+	// fetch the event's iTIP invitation through the calendar API — the
+	// composer attaches it when a meeting is created from a mail.
+	CalendarID  int64     `json:"calendarId,omitempty"`
 	Title       string    `json:"title"`
 	Description string    `json:"description,omitempty"`
 	Location    string    `json:"location,omitempty"`
@@ -462,9 +472,15 @@ func (s *Service) Create(ctx context.Context, who policy.Principal, d Draft) (*C
 		return nil, err
 	}
 
-	failures, err := s.mailInvites(ctx, who, meeting, invitees, title)
-	if err != nil {
-		return nil, err
+	// With NoMail the guests are not mailed here: the client that created the
+	// meeting carries the invitation itself (the composer attaches it to the
+	// mail it is writing), and a server copy would invite everybody twice.
+	var failures []string
+	if !d.NoMail {
+		failures, err = s.mailInvites(ctx, who, meeting, invitees, title)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	s.openChatRoomBestEffort(ctx, &meeting, organizer, invitees, title)
@@ -1051,6 +1067,7 @@ func (s *Service) view(ctx context.Context, meeting store.Meeting, invitees []st
 	out := &Meeting{
 		UID:              meeting.UID,
 		EventID:          meeting.EventID,
+		CalendarID:       row.CalendarID,
 		Title:            row.Summary,
 		Description:      eventDescription(row.ICalBlob),
 		Location:         row.Location,

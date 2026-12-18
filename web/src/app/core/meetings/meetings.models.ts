@@ -44,6 +44,9 @@ export interface MeetingDraft {
   // user or an external presenter. Omitted means the organiser hosts. An
   // external host comes back with a dedicated link in the create result.
   host?: string;
+  // noMail suppresses the invitation mails the server would send to the
+  // guests. The composer sets it when it carries the invitation itself.
+  noMail?: boolean;
   // expiryHours is how long the join link and room stay usable after the
   // meeting ends. Omitted means the server's default of 12; the maximum is 24.
   expiryHours?: number;
@@ -53,6 +56,9 @@ export interface MeetingDraft {
 export interface Meeting {
   uid: string;
   eventId: number;
+  // calendarId is the calendar the backing event lives on, so a client can
+  // fetch the event's iTIP invitation through the calendar API.
+  calendarId?: number;
   title: string;
   description?: string;
   location?: string;

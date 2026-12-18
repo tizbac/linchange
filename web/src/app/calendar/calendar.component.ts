@@ -56,6 +56,7 @@ import {
 } from '../core/calendar/ui';
 import { NgIf, NgFor, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { CalIcon } from '../core/calendar/ui';
 
 @Component({
@@ -104,10 +105,10 @@ import { CalIcon } from '../core/calendar/ui';
             class="px-3 py-1.5 text-sm border rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500"
             aria-label="Calendar view"
           >
-            <option value="dayGridMonth">Month</option>
-            <option value="timeGridWeek">Week</option>
-            <option value="timeGridDay">Day</option>
-            <option value="listWeek">List</option>
+            <option i18n="@@calendar.month" value="dayGridMonth">Month</option>
+            <option i18n="@@calendar.week" value="timeGridWeek">Week</option>
+            <option i18n="@@calendar.day" value="timeGridDay">Day</option>
+            <option i18n="@@calendar.list" value="listWeek">List</option>
           </select>
 
           <!-- Calendar visibility picker -->
@@ -157,7 +158,7 @@ import { CalIcon } from '../core/calendar/ui';
             class="px-4 py-1.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors"
             (click)="openCreateEvent()"
           >
-            <app-cal-icon name="plus" [size]="16" class="mr-1 inline" />
+            <app-cal-icon i18n="@@calendar.new-event" name="plus" [size]="16" class="mr-1 inline" />
             New Event
           </button>
           <button
@@ -165,7 +166,7 @@ import { CalIcon } from '../core/calendar/ui';
             class="px-4 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
             (click)="openCreateCalendar()"
           >
-            <app-cal-icon name="plus" [size]="16" class="mr-1 inline" />
+            <app-cal-icon i18n="@@calendar.new-calendar" name="plus" [size]="16" class="mr-1 inline" />
             New calendar
           </button>
           <button
@@ -173,7 +174,7 @@ import { CalIcon } from '../core/calendar/ui';
             class="px-4 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
             (click)="openSharing()"
           >
-            <app-cal-icon name="share" [size]="16" class="mr-1 inline" />
+            <app-cal-icon i18n="@@calendar.sharing" name="share" [size]="16" class="mr-1 inline" />
             Sharing
           </button>
         </div>
@@ -200,7 +201,7 @@ import { CalIcon } from '../core/calendar/ui';
                   class="flex items-center gap-2 bg-white dark:bg-gray-800 px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800"
                 >
                   <span class="font-medium">{{ offer.calendar_name }}</span>
-                  <span class="text-xs text-gray-500 dark:text-gray-400"
+                  <span i18n="@@calendar.from-offer-calendar-owner" class="text-xs text-gray-500 dark:text-gray-400"
                     >from {{ offer.calendar_owner }}</span
                   >
                   <span
@@ -208,7 +209,7 @@ import { CalIcon } from '../core/calendar/ui';
                   >
                     {{ offer.level === 'write' ? 'edit' : 'view' }}
                   </span>
-                  <button
+                  <button i18n="@@calendar.accept"
                     type="button"
                     class="px-2 py-0.5 text-xs font-medium text-white bg-green-600 rounded hover:bg-green-700 transition-colors"
                     (click)="acceptOffer(offer)"
@@ -216,7 +217,7 @@ import { CalIcon } from '../core/calendar/ui';
                   >
                     Accept
                   </button>
-                  <button
+                  <button i18n="@@calendar.decline"
                     type="button"
                     class="px-2 py-0.5 text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
                     (click)="declineOffer(offer)"
@@ -235,6 +236,32 @@ import { CalIcon } from '../core/calendar/ui';
       <div class="flex-1 overflow-hidden relative min-h-0">
         <full-calendar #fullCalendar [options]="calendarOptions" class="h-full" (contextmenu)="onCalendarContext($event)" />
       </div>
+
+      <!-- Right-click menu: the slot the pointer landed on decides what the
+           two entries are prefilled with. -->
+      @if (ctxMenu()) {
+        <div class="fixed inset-0 z-40" (click)="closeCtxMenu()" (contextmenu.prevent)="closeCtxMenu()"></div>
+        <div
+          class="fixed z-50 min-w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
+          [style.left.px]="ctxMenu()!.x"
+          [style.top.px]="ctxMenu()!.y"
+        >
+          <button
+            type="button"
+            class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+            (click)="ctxNewEvent()"
+          >
+            <span i18n="@@calendar.ctxNewEvent">New event</span>
+          </button>
+          <button
+            type="button"
+            class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+            (click)="ctxNewMeeting()"
+          >
+            <span i18n="@@calendar.ctxNewMeeting">New meeting</span>
+          </button>
+        </div>
+      }
 
       <!-- Event Detail Modal -->
       @if (selectedEvent()) {
@@ -263,7 +290,7 @@ import { CalIcon } from '../core/calendar/ui';
             </div>
             <div class="p-4 space-y-3">
               <div>
-                <label class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase"
+                <label i18n="@@calendar.time" class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase"
                   >Time</label
                 >
                 <p class="text-sm text-gray-900 dark:text-gray-100">
@@ -280,7 +307,7 @@ import { CalIcon } from '../core/calendar/ui';
               </div>
               @if (selectedEvent()?.extendedProps?.['location']) {
                 <div>
-                  <label class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase"
+                  <label i18n="@@calendar.location" class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase"
                     >Location</label
                   >
                   <p class="text-sm text-gray-900 dark:text-gray-100">
@@ -290,7 +317,7 @@ import { CalIcon } from '../core/calendar/ui';
               }
               @if (selectedEvent()?.extendedProps?.['attendees']?.length) {
                 <div>
-                  <label class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase"
+                  <label i18n="@@calendar.attendees" class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase"
                     >Attendees</label
                   >
                   <ul class="text-sm space-y-1">
@@ -321,14 +348,14 @@ import { CalIcon } from '../core/calendar/ui';
                    server refuses them anyway; this just does not ask. -->
               @if (canEditSelected()) {
                 <div class="flex gap-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-                  <button
+                  <button i18n="@@calendar.edit"
                     type="button"
                     class="flex-1 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                     (click)="editEvent(selectedEvent()!)"
                   >
                     Edit
                   </button>
-                  <button
+                  <button i18n="@@calendar.delete"
                     type="button"
                     class="flex-1 px-3 py-2 text-sm font-medium text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors"
                     (click)="deleteEvent(selectedEvent()!)"
@@ -337,7 +364,7 @@ import { CalIcon } from '../core/calendar/ui';
                   </button>
                 </div>
               } @else {
-                <p
+                <p i18n="@@calendar.this-calendar-was-shared-with"
                   class="pt-2 border-t border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400"
                 >
                   This calendar was shared with you as view only.
@@ -362,7 +389,7 @@ import { CalIcon } from '../core/calendar/ui';
             <div
               class="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between"
             >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">New calendar</h2>
+              <h2 i18n="@@calendar.new-calendar-2" class="text-lg font-semibold text-gray-900 dark:text-gray-100">New calendar</h2>
               <button
                 type="button"
                 class="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
@@ -377,7 +404,7 @@ import { CalIcon } from '../core/calendar/ui';
                 <p class="text-sm text-rose-600 dark:text-rose-400">{{ calendarError() }}</p>
               }
               <div>
-                <label
+                <label i18n="@@calendar.name"
                   class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
                   for="calendar-name"
                 >
@@ -390,11 +417,11 @@ import { CalIcon } from '../core/calendar/ui';
                   [(ngModel)]="calendarDraft.name"
                   required
                   maxlength="120"
-                  placeholder="Trips, the second job, the household…"
+                  i18n-placeholder="@@calendar.trips-the-second-job-the" placeholder="Trips, the second job, the household…"
                 />
               </div>
               <div>
-                <label
+                <label i18n="@@calendar.description"
                   class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
                   for="calendar-description"
                 >
@@ -409,7 +436,7 @@ import { CalIcon } from '../core/calendar/ui';
                 />
               </div>
               <div>
-                <label
+                <label i18n="@@calendar.colour"
                   class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
                   for="calendar-colour"
                 >
@@ -429,9 +456,9 @@ import { CalIcon } from '../core/calendar/ui';
                   class="flex-1 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
                   [disabled]="calendarBusy() || !calendarDraft.name.trim()"
                 >
-                  {{ calendarBusy() ? 'Creating…' : 'Create calendar' }}
+                  @if (calendarBusy()) { <span i18n="@@calendar.creating">Creating…</span> } @else { <span i18n="@@calendar.create-calendar">Create calendar</span> }
                 </button>
-                <button
+                <button i18n="@@calendar.cancel"
                   type="button"
                   class="flex-1 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                   (click)="closeCreateCalendar()"
@@ -457,7 +484,7 @@ import { CalIcon } from '../core/calendar/ui';
             <div
               class="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between"
             >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <h2 i18n="@@calendar.who-can-see-this-calendar" class="text-lg font-semibold text-gray-900 dark:text-gray-100">
                 Who can see this calendar
               </h2>
               <button
@@ -471,7 +498,7 @@ import { CalIcon } from '../core/calendar/ui';
             </div>
             <div class="p-4 space-y-4">
               <div>
-                <label class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
+                <label i18n="@@calendar.calendar" class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
                   >Calendar</label
                 >
                 <select
@@ -494,7 +521,7 @@ import { CalIcon } from '../core/calendar/ui';
               }
 
               <div>
-                <span class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
+                <span i18n="@@calendar.shared-with" class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
                   >Shared with</span
                 >
                 @if (shares().length > 0) {
@@ -514,8 +541,8 @@ import { CalIcon } from '../core/calendar/ui';
                           [attr.aria-label]="'Access level for ' + shareLabel(share)"
                           class="px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
                         >
-                          <option value="read">may view</option>
-                          <option value="write">may edit</option>
+                          <option i18n="@@calendar.may-view" value="read">may view</option>
+                          <option i18n="@@calendar.may-edit" value="write">may edit</option>
                         </select>
                         <button
                           type="button"
@@ -530,7 +557,7 @@ import { CalIcon } from '../core/calendar/ui';
                     }
                   </ul>
                 } @else if (!shareError()) {
-                  <p class="text-sm text-gray-500 dark:text-gray-400">
+                  <p i18n="@@calendar.nobody-else-only-you-can" class="text-sm text-gray-500 dark:text-gray-400">
                     Nobody else: only you can open this calendar.
                   </p>
                 }
@@ -541,7 +568,7 @@ import { CalIcon } from '../core/calendar/ui';
                 class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3"
               >
                 <div>
-                  <label class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
+                  <label i18n="@@calendar.share-with" class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
                     >Share with</label
                   >
                   <select
@@ -549,7 +576,7 @@ import { CalIcon } from '../core/calendar/ui';
                     name="shareSubject"
                     class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="">Choose somebody…</option>
+                    <option i18n="@@calendar.choose-somebody" value="">Choose somebody…</option>
                     <optgroup label="People">
                       @for (p of orgPeople(); track p.address) {
                         <option [value]="'user:' + p.address">
@@ -596,9 +623,9 @@ import { CalIcon } from '../core/calendar/ui';
                     class="flex-1 px-3 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors"
                     [disabled]="shareBusy() || !shareSubject"
                   >
-                    {{ shareBusy() ? 'Saving…' : 'Share' }}
+                    @if (shareBusy()) { <span i18n="@@calendar.saving">Saving…</span> } @else { <span i18n="@@calendar.share">Share</span> }
                   </button>
-                  <button
+                  <button i18n="@@calendar.close"
                     type="button"
                     class="flex-1 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                     (click)="closeSharing()"
@@ -639,7 +666,7 @@ import { CalIcon } from '../core/calendar/ui';
             </div>
             <form (ngSubmit)="saveEvent()" class="p-4 space-y-4">
               <div>
-                <label class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
+                <label i18n="@@calendar.title" class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
                   >Title</label
                 >
                 <input
@@ -648,11 +675,11 @@ import { CalIcon } from '../core/calendar/ui';
                   name="title"
                   required
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 placeholder-gray-400 dark:placeholder-gray-500"
-                  placeholder="Event title"
+                  i18n-placeholder="@@calendar.event-title" placeholder="Event title"
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
+                <label i18n="@@calendar.calendar-2" class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
                   >Calendar</label
                 >
                 <select
@@ -671,7 +698,7 @@ import { CalIcon } from '../core/calendar/ui';
               </div>
               <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
+                  <label i18n="@@calendar.start" class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
                     >Start</label
                   >
                   <input
@@ -683,7 +710,7 @@ import { CalIcon } from '../core/calendar/ui';
                   />
                 </div>
                 <div>
-                  <label class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
+                  <label i18n="@@calendar.end" class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
                     >End</label
                   >
                   <input
@@ -703,10 +730,10 @@ import { CalIcon } from '../core/calendar/ui';
                   id="allDay"
                   class="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500"
                 />
-                <label for="allDay" class="text-sm text-gray-900 dark:text-gray-100">All day</label>
+                <label i18n="@@calendar.all-day" for="allDay" class="text-sm text-gray-900 dark:text-gray-100">All day</label>
               </div>
               <div>
-                <label class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
+                <label i18n="@@calendar.location-2" class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
                   >Location</label
                 >
                 <input
@@ -718,7 +745,7 @@ import { CalIcon } from '../core/calendar/ui';
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
+                <label i18n="@@calendar.timezone" class="block text-sm font-medium mb-1 text-gray-900 dark:text-gray-100"
                   >Timezone</label
                 >
                 <input
@@ -737,7 +764,7 @@ import { CalIcon } from '../core/calendar/ui';
                 >
                   {{ saving() ? 'Saving...' : editingEvent()?.eventId ? 'Save' : 'Create' }}
                 </button>
-                <button
+                <button i18n="@@calendar.cancel-2"
                   type="button"
                   class="flex-1 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                   (click)="closeEditModal()"
@@ -910,6 +937,7 @@ import { CalIcon } from '../core/calendar/ui';
 })
 export class CalendarComponent implements AfterViewInit, OnDestroy {
   private readonly api = inject(CalendarApi);
+  private readonly router = inject(Router);
   // The directory the sharing dialog offers its people and groups from: it is
   // the organization's, and it is derived from the caller's own address on the
   // server, so there is nothing to pass it.
@@ -1467,15 +1495,65 @@ export class CalendarComponent implements AfterViewInit, OnDestroy {
     this.selectedEvent.set(arg.event);
   }
 
-  // onCalendarContext opens the new-event form at the slot the user right-clicked.
-  // Right-clicking an existing event leaves it alone (the detail panel is the
-  // left-click's job); anywhere else we map the pointer to a date/time.
+  // onCalendarContext opens the right-click menu at the pointer. The slot under
+  // the cursor is remembered so both menu entries can be prefilled with it.
+  // Right-clicking an existing event leaves it to the detail panel (the
+  // left-click's job) and shows no menu.
   protected onCalendarContext(ev: MouseEvent): void {
     ev.preventDefault();
     const target = ev.target as HTMLElement | null;
-    if (!target || target.closest('.fc-event')) return;
-    const slot = this.slotFromPointer(ev, target);
+    if (!target || target.closest('.fc-event')) {
+      this.ctxMenu.set(null);
+      return;
+    }
+    this.ctxSlot = this.slotFromPointer(ev, target);
+    // Keep the menu on screen even at the far edges of the viewport.
+    this.ctxMenu.set({
+      x: Math.max(4, Math.min(ev.clientX, window.innerWidth - 200)),
+      y: Math.max(4, Math.min(ev.clientY, window.innerHeight - 110)),
+    });
+  }
+
+  protected closeCtxMenu(): void {
+    this.ctxMenu.set(null);
+  }
+
+  // ctxNewEvent creates an event in the clicked slot, as a plain right-click
+  // used to do.
+  protected ctxNewEvent(): void {
+    const slot = this.ctxSlot;
+    this.ctxSlot = null;
+    this.ctxMenu.set(null);
     this.startCreateEvent(slot?.start, slot?.end, slot?.allDay ?? false);
+  }
+
+  // ctxNewMeeting opens the meetings page with the booking form filled in for
+  // the clicked slot, so a meeting can be booked exactly where the pointer was.
+  protected ctxNewMeeting(): void {
+    const slot = this.ctxSlot;
+    this.ctxSlot = null;
+    this.ctxMenu.set(null);
+    const from = slot?.start ?? new Date();
+    const to = slot?.end ?? new Date(from.getTime() + 3600000);
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    void this.router.navigate(['/meetings'], {
+      queryParams: {
+        new: '1',
+        date: `${from.getFullYear()}-${pad(from.getMonth() + 1)}-${pad(from.getDate())}`,
+        start: `${pad(from.getHours())}:${pad(from.getMinutes())}`,
+        end: `${pad(to.getHours())}:${pad(to.getMinutes())}`,
+      },
+    });
+  }
+
+  // The slot the menu was opened on, kept outside the signal because the menu
+  // only needs to show a position; the slot is read when an entry is picked.
+  private ctxSlot: { start: Date; end: Date; allDay: boolean } | null = null;
+  protected readonly ctxMenu = signal<{ x: number; y: number } | null>(null);
+
+  @HostListener('document:keydown.escape')
+  protected onEscapeKey(): void {
+    this.closeCtxMenu();
   }
 
   // slotFromPointer maps a right-click to the calendar slot under the cursor:

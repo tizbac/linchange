@@ -23,6 +23,7 @@ import {
   htmlToText,
 } from '../core/mail/rich-text';
 import { CalendarApi } from '../core/calendar/calendar-api';
+import { MeetingsApi } from '../core/meetings/meetings-api';
 import { Calendar as CalendarModel } from '../core/calendar/calendar.models';
 import { formatDateTime } from '../core/calendar/ui';
 import { ContactsApi } from '../core/contacts/contacts-api';
@@ -110,7 +111,7 @@ function inviteFileName(summary: string): string {
     <main class="mx-auto max-w-4xl px-6 py-8">
       <div class="flex items-center justify-between gap-3">
         <h1 class="text-lg font-semibold text-slate-900">{{ replyLabel() || 'New message' }}</h1>
-        <button
+        <button i18n="@@mailCompose.close"
           class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
           (click)="cancel()"
         >
@@ -121,7 +122,7 @@ function inviteFileName(summary: string): string {
       <form class="mt-4 rounded-xl border border-slate-200 bg-white p-5" (ngSubmit)="send()">
         <div class="space-y-4">
           <div class="flex flex-wrap items-center gap-3 text-sm">
-            <label class="w-20 shrink-0 text-right font-medium text-slate-600" for="mc-from">From</label>
+            <label i18n="@@mailCompose.from" class="w-20 shrink-0 text-right font-medium text-slate-600" for="mc-from">From</label>
             <select
               id="mc-from"
               name="from"
@@ -202,7 +203,7 @@ function inviteFileName(summary: string): string {
                 }
               </div>
               @if (hasInvalid(toInput)) {
-                <p class="mt-1 text-xs text-rose-600">
+                <p i18n="@@mailCompose.that-is-not-an-address" class="mt-1 text-xs text-rose-600">
                   That is not an address yet. Press Tab, comma or Enter to keep typing.
                 </p>
               }
@@ -258,7 +259,7 @@ function inviteFileName(summary: string): string {
                 }
               </div>
               @if (hasInvalid(ccInput)) {
-                <p class="mt-1 text-xs text-rose-600">
+                <p i18n="@@mailCompose.that-is-not-an-address-2" class="mt-1 text-xs text-rose-600">
                   That is not an address yet. Press Tab, comma or Enter to keep typing.
                 </p>
               }
@@ -266,7 +267,7 @@ function inviteFileName(summary: string): string {
           </div>
 
           <div class="flex flex-wrap items-start gap-3 text-sm">
-            <label class="w-20 shrink-0 pt-2 text-right font-medium text-slate-600" for="mc-bcc">Bcc</label>
+            <label i18n="@@mailCompose.bcc" class="w-20 shrink-0 pt-2 text-right font-medium text-slate-600" for="mc-bcc">Bcc</label>
             <div class="min-w-0 flex-1">
               <div class="relative">
                 <div class="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 px-2 py-1.5 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
@@ -314,7 +315,7 @@ function inviteFileName(summary: string): string {
                 }
               </div>
               @if (hasInvalid(bccInput)) {
-                <p class="mt-1 text-xs text-rose-600">
+                <p i18n="@@mailCompose.that-is-not-an-address-3" class="mt-1 text-xs text-rose-600">
                   That is not an address yet. Press Tab, comma or Enter to keep typing.
                 </p>
               }
@@ -326,14 +327,14 @@ function inviteFileName(summary: string): string {
                organization is that you should not have to remember who is in
                it. -->
           <div class="flex flex-wrap items-start gap-3 text-sm">
-            <span class="w-20 shrink-0 pt-1.5 text-right font-medium text-slate-600">Contacts</span>
+            <span i18n="@@mailCompose.contacts" class="w-20 shrink-0 pt-1.5 text-right font-medium text-slate-600">Contacts</span>
             <div class="min-w-0 flex-1">
               <button
                 type="button"
                 class="text-sm font-medium text-blue-600 hover:underline"
                 (click)="openContacts()"
               >
-                {{ showContacts() ? 'Hide contacts' : 'Address book' }}
+                @if (showContacts()) { <span i18n="@@mailCompose.hide-contacts">Hide contacts</span> } @else { <span i18n="@@mailCompose.address-book">Address book</span> }
               </button>
               @if (showContacts()) {
                 <div class="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
@@ -341,14 +342,14 @@ function inviteFileName(summary: string): string {
                     type="search"
                     name="contactFilter"
                     class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
-                    placeholder="Filter by name or address"
+                    i18n-placeholder="@@mailCompose.filter-by-name-or-address" placeholder="Filter by name or address"
                     [ngModel]="contactFilter()"
                     (ngModelChange)="contactFilter.set($event)"
                   />
                   @if (contactsLoading()) {
-                    <p class="mt-2 text-sm text-slate-500">Loading contacts…</p>
+                    <p i18n="@@mailCompose.loading-contacts" class="mt-2 text-sm text-slate-500">Loading contacts…</p>
                   } @else if (matchingContacts().length === 0) {
-                    <p class="mt-2 text-sm text-slate-500">Nobody matches that.</p>
+                    <p i18n="@@mailCompose.nobody-matches-that" class="mt-2 text-sm text-slate-500">Nobody matches that.</p>
                   } @else {
                     <ul class="mt-2 max-h-56 space-y-1 overflow-auto">
                       @for (c of matchingContacts(); track c.address) {
@@ -374,7 +375,7 @@ function inviteFileName(summary: string): string {
           </div>
 
           <div class="flex flex-wrap items-center gap-3 text-sm">
-            <label class="w-20 shrink-0 text-right font-medium text-slate-600" for="mc-subject">Subject</label>
+            <label i18n="@@mailCompose.subject" class="w-20 shrink-0 text-right font-medium text-slate-600" for="mc-subject">Subject</label>
             <input
               id="mc-subject"
               name="subject"
@@ -385,7 +386,7 @@ function inviteFileName(summary: string): string {
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span class="text-sm font-medium text-slate-600">Message</span>
+            <span i18n="@@mailCompose.message" class="text-sm font-medium text-slate-600">Message</span>
             <div class="flex items-center gap-3">
               @if (format() === 'html') {
                 <button
@@ -393,11 +394,11 @@ function inviteFileName(summary: string): string {
                   class="text-xs text-slate-500 hover:text-slate-800"
                   (click)="showPlainText.set(!showPlainText())"
                 >
-                  {{ showPlainText() ? 'Hide the plain text version' : 'Preview the plain text version' }}
+                  @if (showPlainText()) { <span i18n="@@mailCompose.hide-the-plain-text-version">Hide the plain text version</span> } @else { <span i18n="@@mailCompose.preview-the-plain-text-version">Preview the plain text version</span> }
                 </button>
               }
               <div class="flex rounded-lg border border-slate-300 p-0.5 text-xs font-medium" role="group" aria-label="Message format">
-                <button
+                <button i18n="@@mailCompose.rich-text"
                   type="button"
                   class="rounded-md px-2.5 py-1 transition"
                   [class.bg-slate-100]="format() === 'html'"
@@ -408,7 +409,7 @@ function inviteFileName(summary: string): string {
                 >
                   Rich text
                 </button>
-                <button
+                <button i18n="@@mailCompose.plain-text"
                   type="button"
                   class="rounded-md px-2.5 py-1 transition"
                   [class.bg-slate-100]="format() === 'text'"
@@ -430,7 +431,7 @@ function inviteFileName(summary: string): string {
               (htmlChange)="bodyHtml.set($event); touchDraft()"
             />
             @if (signatureLoading()) {
-              <p class="text-xs text-slate-500 mt-2">Loading signature…</p>
+              <p i18n="@@mailCompose.loading-signature" class="text-xs text-slate-500 mt-2">Loading signature…</p>
             } @else if (signatureHtml()) {
               <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50">
                 <p class="px-3 py-2 text-xs font-medium text-slate-500 border-b border-slate-200">Your signature (appended on send)</p>
@@ -442,7 +443,7 @@ function inviteFileName(summary: string): string {
                    because the two parts are sent together and the user cannot
                    otherwise tell what the second one says. -->
               <div class="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2">
-                <p class="mb-1 text-xs font-medium text-slate-500">Plain text version, as they will see it</p>
+                <p i18n="@@mailCompose.plain-text-version-as-they" class="mb-1 text-xs font-medium text-slate-500">Plain text version, as they will see it</p>
                 <pre class="whitespace-pre-wrap text-xs text-slate-700">{{ plainTextAlternative() }}</pre>
               </div>
             }
@@ -463,7 +464,7 @@ function inviteFileName(summary: string): string {
                 Attach file(s)
                 <input type="file" class="hidden" multiple (change)="addFiles($event)" />
               </label>
-              <button
+              <button i18n="@@mailCompose.choose-from-files"
                 type="button"
                 class="text-sm font-medium text-blue-600 hover:underline"
                 (click)="openFilePicker()"
@@ -474,7 +475,7 @@ function inviteFileName(summary: string): string {
                    write itself: the server builds it from the stored event so
                    that the organizer, the sequence and the UID match what every
                    calendar client already holds. -->
-              <button
+              <button i18n="@@mailCompose.insert-invite"
                 type="button"
                 class="text-sm font-medium text-blue-600 hover:underline"
                 (click)="openInvitePicker()"
@@ -489,14 +490,14 @@ function inviteFileName(summary: string): string {
               <div class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" (click)="closeInvitePicker()">
                 <div class="max-h-[85vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
                   <div class="mb-3 flex items-start justify-between gap-3">
-                    <h2 class="text-sm font-semibold text-slate-800">Insert invitation</h2>
-                    <button type="button" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100" (click)="closeInvitePicker()">Close</button>
+                    <h2 i18n="@@mailCompose.insert-invitation" class="text-sm font-semibold text-slate-800">Insert invitation</h2>
+                    <button i18n="@@mailCompose.close-2" type="button" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100" (click)="closeInvitePicker()">Close</button>
                   </div>
                   <div class="mb-3 flex gap-1 rounded-lg bg-slate-100 p-1">
-                    <button type="button" class="flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition"
+                    <button i18n="@@mailCompose.search-appointments" type="button" class="flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition"
                       [class.bg-white]="inviteMode() === 'search'" [class.text-slate-800]="inviteMode() === 'search'" [class.text-slate-500]="inviteMode() !== 'search'"
                       (click)="setInviteMode('search')">Search appointments</button>
-                    <button type="button" class="flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition"
+                    <button i18n="@@mailCompose.create-from-scratch" type="button" class="flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition"
                       [class.bg-white]="inviteMode() === 'new'" [class.text-slate-800]="inviteMode() === 'new'" [class.text-slate-500]="inviteMode() !== 'new'"
                       (click)="setInviteMode('new')">Create from scratch</button>
                   </div>
@@ -506,19 +507,17 @@ function inviteFileName(summary: string): string {
                       name="inviteQuery"
                       [ngModel]="inviteQuery()"
                       (ngModelChange)="inviteQuery.set($event)"
-                      placeholder="Search upcoming appointments by title or date…"
+                      i18n-placeholder="@@mailCompose.search-upcoming-appointments-by-title" placeholder="Search upcoming appointments by title or date…"
                       class="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     @if (inviteLoading()) {
-                      <p class="text-sm text-slate-500">Loading your upcoming events…</p>
+                      <p i18n="@@mailCompose.loading-your-upcoming-events" class="text-sm text-slate-500">Loading your upcoming events…</p>
                     } @else if (filteredInviteEvents().length === 0) {
                       <p class="text-sm text-slate-500">
-                        {{ inviteQuery().trim()
-                          ? 'No upcoming appointment matches that search.'
-                          : 'Nothing is coming up in the next two months. Create one with the other tab, or in your calendar.' }}
+                        @if (inviteQuery().trim()) { <span i18n="@@mailCompose.no-upcoming-appointment-matches-that">No upcoming appointment matches that search.</span> } @else { <span i18n="@@mailCompose.nothing-is-coming-up-in">Nothing is coming up in the next two months. Create one with the other tab, or in your calendar.</span> }
                       </p>
                     } @else {
-                      <p class="mb-2 text-xs font-medium text-slate-500">
+                      <p i18n="@@mailCompose.attach-an-event-as-an" class="mb-2 text-xs font-medium text-slate-500">
                         Attach an event as an invitation. Recipients whose mail client understands it
                         will be able to accept.
                       </p>
@@ -532,36 +531,36 @@ function inviteFileName(summary: string): string {
                             >
                               <span class="w-40 shrink-0 text-xs text-slate-500">{{ formatWhen(ev.start) }}</span>
                               <span class="min-w-0 flex-1 truncate">{{ ev.summary }}</span>
-                              <span class="shrink-0 text-xs text-slate-400">{{ ev.attendees.length }} invited</span>
+                              <span i18n="@@mailCompose.ev-attendees-length-invited" class="shrink-0 text-xs text-slate-400">{{ ev.attendees.length }} invited</span>
                             </button>
                           </li>
                         }
                       </ul>
                     }
                   } @else {
-                    <p class="mb-3 text-xs text-slate-500">
+                    <p i18n="@@mailCompose.the-event-is-created-in" class="mb-3 text-xs text-slate-500">
                       The event is created in your default calendar and attached here as an
                       invitation, so recipients can accept it.
                     </p>
                     <div class="space-y-3">
                       <label class="block">
-                        <span class="mb-1 block text-xs font-medium text-slate-600">Title</span>
+                        <span i18n="@@mailCompose.title" class="mb-1 block text-xs font-medium text-slate-600">Title</span>
                         <input type="text" name="inviteTitle" [(ngModel)]="inviteNew.title"
                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                       </label>
                       <div class="grid grid-cols-3 gap-2">
                         <label class="block">
-                          <span class="mb-1 block text-xs font-medium text-slate-600">Date</span>
+                          <span i18n="@@mailCompose.date" class="mb-1 block text-xs font-medium text-slate-600">Date</span>
                           <input type="date" name="inviteDate" [(ngModel)]="inviteNew.date"
                             class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
                         </label>
                         <label class="block">
-                          <span class="mb-1 block text-xs font-medium text-slate-600">Starts</span>
+                          <span i18n="@@mailCompose.starts" class="mb-1 block text-xs font-medium text-slate-600">Starts</span>
                           <input type="time" name="inviteStart" [(ngModel)]="inviteNew.start"
                             class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
                         </label>
                         <label class="block">
-                          <span class="mb-1 block text-xs font-medium text-slate-600">Ends</span>
+                          <span i18n="@@mailCompose.ends" class="mb-1 block text-xs font-medium text-slate-600">Ends</span>
                           <input type="time" name="inviteEnd" [(ngModel)]="inviteNew.end"
                             class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
                         </label>
@@ -571,10 +570,32 @@ function inviteFileName(summary: string): string {
                         <input type="text" name="inviteLocation" [(ngModel)]="inviteNew.location"
                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                       </label>
+                      <label class="flex items-start gap-2 rounded-lg border border-slate-200 p-3">
+                        <input
+                          type="checkbox"
+                          name="inviteAsMeeting"
+                          class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                          [ngModel]="inviteAsMeeting()"
+                          (ngModelChange)="inviteAsMeeting.set($event)"
+                        />
+                        <span>
+                          <span class="text-sm font-medium text-slate-700" i18n="@@mailCompose.inviteAsMeeting"
+                            >Create as a meeting</span
+                          >
+                          <span class="block text-xs text-slate-400" i18n="@@mailCompose.inviteAsMeetingHint">
+                            Adds a joinable room with its own link. This mail carries the
+                            invitation — the server does not mail a separate one.
+                          </span>
+                        </span>
+                      </label>
                       <button type="button" [disabled]="inviteCreating() || !inviteNew.title.trim() || !inviteNew.date || !inviteNew.start || !inviteNew.end"
                         class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
                         (click)="createInviteFromScratch()">
-                        {{ inviteCreating() ? 'Creating…' : 'Create event and insert invitation' }}
+                        @if (inviteCreating()) {
+                          <span i18n="@@mailCompose.creating">Creating…</span>
+                        } @else {
+                          <span i18n="@@mailCompose.createEventAndInsert">Create event and insert invitation</span>
+                        }
                       </button>
                     </div>
                   }
@@ -614,20 +635,20 @@ function inviteFileName(summary: string): string {
                 <div class="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
                   <div class="flex items-center justify-between gap-3">
                     <div>
-                      <h2 class="text-base font-semibold text-slate-900">Choose a file from Files</h2>
+                      <h2 i18n="@@mailCompose.choose-a-file-from-files" class="text-base font-semibold text-slate-900">Choose a file from Files</h2>
                       <p class="mt-0.5 text-xs text-slate-500">The file is attached from your drive; it is not moved.</p>
                     </div>
-                    <button type="button" (click)="closeFilePicker()" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+                    <button i18n="@@mailCompose.close-3" type="button" (click)="closeFilePicker()" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
                   </div>
                   <div class="mt-3 flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2 text-sm text-slate-600">
                     <button type="button" (click)="pickerUp()" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50">⬆️ Up</button>
                     @if (pickerView()?.folder; as folder) { <span class="font-medium text-slate-900">{{ folder.name }}</span> }
                   </div>
                   @if (pickerLoading()) {
-                    <p class="py-6 text-center text-sm text-slate-500">Loading files…</p>
+                    <p i18n="@@mailCompose.loading-files" class="py-6 text-center text-sm text-slate-500">Loading files…</p>
                   } @else if (pickerView(); as pv) {
                     @if ((pv.folders ?? []).length === 0 && (pv.files ?? []).length === 0) {
-                      <p class="py-6 text-center text-sm text-slate-400">This folder is empty.</p>
+                      <p i18n="@@mailCompose.this-folder-is-empty" class="py-6 text-center text-sm text-slate-400">This folder is empty.</p>
                     } @else {
                       <ul class="divide-y divide-slate-100">
                         @for (folder of (pv.folders ?? []); track folder.id) {
@@ -664,7 +685,7 @@ function inviteFileName(summary: string): string {
               [disabled]="busy()"
               class="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <app-mail-icon name="send" /> {{ busy() ? 'Sending…' : 'Send' }}
+              <app-mail-icon name="send" /> @if (busy()) { <span i18n="@@mailCompose.sending">Sending…</span> } @else { <span i18n="@@mailCompose.send">Send</span> }
             </button>
             <button
               type="button"
@@ -672,12 +693,12 @@ function inviteFileName(summary: string): string {
               [disabled]="saving()"
               class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
             >
-              {{ saving() ? 'Saving…' : 'Save draft' }}
+              @if (saving()) { <span i18n="@@mailCompose.saving">Saving…</span> } @else { <span i18n="@@mailCompose.save-draft">Save draft</span> }
             </button>
-            <button type="button" (click)="cancel()" class="px-2 py-2 text-sm font-medium text-slate-500 hover:text-slate-700">
+            <button i18n="@@mailCompose.discard" type="button" (click)="cancel()" class="px-2 py-2 text-sm font-medium text-slate-500 hover:text-slate-700">
               Discard
             </button>
-            <button
+            <button i18n="@@mailCompose.edit-signature"
               type="button"
               (click)="editSignature()"
               class="ml-auto px-2 py-2 text-sm font-medium text-slate-500 hover:text-slate-700"
@@ -704,6 +725,7 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly composeTarget = inject(ComposeTarget);
   private readonly calendarApi = inject(CalendarApi);
+  private readonly meetingsApi = inject(MeetingsApi);
   private readonly contactsApi = inject(ContactsApi);
 
   from = '';
@@ -1363,6 +1385,10 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   // searching the upcoming appointments, or writing a new event here.
   protected readonly inviteMode = signal<'search' | 'new'>('search');
   protected readonly inviteCreating = signal(false);
+  // inviteAsMeeting turns the from-scratch form into a meeting booking: the
+  // event gets a joinable room, and the mail being composed carries the
+  // invitation instead of the server mailing one of its own.
+  protected readonly inviteAsMeeting = signal(false);
   protected readonly inviteQuery = signal('');
   // inviteNew is the from-scratch event form; it is plain fields because the
   // modal binds them with ngModel and resets them as a whole.
@@ -1438,49 +1464,83 @@ export class MailComposeComponent implements OnInit, OnDestroy {
     }
   }
 
-  // createInviteFromScratch writes a brand-new event into the default calendar
-  // and then attaches its iTIP REQUEST exactly like a picked one, so the two
-  // paths end in the same attachment. The recipients already in To are added as
-  // attendees so the invitation reaches them.
+  // createInviteFromScratch writes the appointment the form describes — a
+  // plain calendar event, or a meeting with a joinable room when the box is
+  // ticked — and attaches its iTIP REQUEST exactly like a picked one, so the
+  // paths end in the same attachment. The recipients already in To become the
+  // attendees, so the invitation reaches them; for a meeting the server does
+  // not mail its own copy, because this mail is the invitation.
   protected async createInviteFromScratch(): Promise<void> {
     const f = this.inviteNew;
     if (!f.title.trim() || !f.date || !f.start || !f.end) return;
     this.inviteCreating.set(true);
     this.error.set('');
     try {
-      const { calendars } = await this.calendarApi.list();
-      const list = calendars ?? [];
-      const def = list.find((c) => c.is_default) || list[0];
-      const calendarId = def ? def.id : 0; // 0 = the server's default calendar
       const toRFC = (s: string): string =>
         new Date(s).toISOString().replace(/\.\d{3}Z$/, 'Z');
-      const attendees = this.to().map((a) => ({
-        address: a.address,
-        role: 'REQ-PARTICIPANT',
-        partStat: 'NEEDS-ACTION',
-        rsvp: true,
-      }));
-      const created = await this.calendarApi.createEvent(calendarId, {
-        event: {
-          summary: f.title.trim(),
+      const start = toRFC(`${f.date}T${f.start}`);
+      const end = toRFC(`${f.date}T${f.end}`);
+      const recipients = this.to();
+      let invite: InviteCandidate;
+      if (this.inviteAsMeeting()) {
+        // A meeting needs at least one guest, and the recipients in To are
+        // the ones this mail invites.
+        if (recipients.length === 0) {
+          this.error.set(
+            $localize`:@@mailCompose.inviteMeetingNoRecipients:Add at least one recipient in To to create a meeting.`,
+          );
+          return;
+        }
+        const meeting = await this.meetingsApi.create({
+          title: f.title.trim(),
           location: f.location || undefined,
-          start: toRFC(`${f.date}T${f.start}`),
-          end: toRFC(`${f.date}T${f.end}`),
-          timezone: (def && def.timezone) || 'UTC',
-          status: 'CONFIRMED',
-          showAs: 'BUSY',
-          sequence: 1,
-          attendees: attendees.length ? attendees : undefined,
-        },
-      });
-      await this.insertInvite({
-        calendarId: created.calendarId,
-        eventId: created.eventId,
-        summary: created.summary,
-        start: created.start,
-        attendees: attendees.map((a) => a.address),
-      });
+          start,
+          end,
+          attendees: recipients.map((a) => ({ address: a.address })),
+          noMail: true,
+        });
+        invite = {
+          calendarId: meeting.calendarId ?? 0,
+          eventId: meeting.eventId,
+          summary: meeting.title,
+          start: meeting.start,
+          attendees: recipients.map((a) => a.address),
+        };
+      } else {
+        const { calendars } = await this.calendarApi.list();
+        const list = calendars ?? [];
+        const def = list.find((c) => c.is_default) || list[0];
+        const calendarId = def ? def.id : 0; // 0 = the server's default calendar
+        const attendees = recipients.map((a) => ({
+          address: a.address,
+          role: 'REQ-PARTICIPANT',
+          partStat: 'NEEDS-ACTION',
+          rsvp: true,
+        }));
+        const created = await this.calendarApi.createEvent(calendarId, {
+          event: {
+            summary: f.title.trim(),
+            location: f.location || undefined,
+            start,
+            end,
+            timezone: (def && def.timezone) || 'UTC',
+            status: 'CONFIRMED',
+            showAs: 'BUSY',
+            sequence: 1,
+            attendees: attendees.length ? attendees : undefined,
+          },
+        });
+        invite = {
+          calendarId: created.calendarId,
+          eventId: created.eventId,
+          summary: created.summary,
+          start: created.start,
+          attendees: attendees.map((a) => a.address),
+        };
+      }
+      await this.insertInvite(invite);
       this.inviteNew = { title: '', date: '', start: '', end: '', location: '' };
+      this.inviteAsMeeting.set(false);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {

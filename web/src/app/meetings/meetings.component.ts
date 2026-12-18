@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { ContactsApi } from '../core/contacts/contacts-api';
 import { Suggestion } from '../core/contacts/contacts.models';
 import { errorMessage } from '../core/http-error';
@@ -537,6 +537,7 @@ function defaults() {
 export class MeetingsComponent {
   private readonly api = inject(MeetingsApi);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly orgApi = inject(OrganizationApi);
   private readonly contactsApi = inject(ContactsApi);
 
@@ -639,6 +640,18 @@ export class MeetingsComponent {
       // A failure here only costs the group picker: the address list above it
       // still invites everybody, so there is nothing to report.
       .catch(() => this.orgGroups.set([]));
+    // The calendar's right-click menu lands here with ?new=1 and the clicked
+    // slot, so the booking form opens filled in for that time.
+    const qp = this.route.snapshot.queryParamMap;
+    if (qp.get('new') === '1') {
+      this.creating.set(true);
+      const date = qp.get('date');
+      const start = qp.get('start');
+      const end = qp.get('end');
+      if (date) this.date = date;
+      if (start) this.startTime = start;
+      if (end) this.endTime = end;
+    }
   }
 
   async load(): Promise<void> {
