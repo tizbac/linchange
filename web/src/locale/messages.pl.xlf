@@ -3652,6 +3652,3310 @@ carol@outside.example</source>
         <source>Files preference saved.</source>
         <target>Preferencje dysku zapisane.</target>
       </trans-unit>
+    <trans-unit id="adminList.next" datatype="html">
+        <source> Next </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/admin/admin-list.ts</context>
+          <context context-type="linenumber">59,60</context>
+        </context-group>
+      
+      <target>Następny</target></trans-unit>
+    <trans-unit id="adminList.previous" datatype="html">
+        <source> Previous </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/admin/admin-list.ts</context>
+          <context context-type="linenumber">55,56</context>
+        </context-group>
+      
+      <target>Poprzedni</target></trans-unit>
+    <trans-unit id="adminList.search" datatype="html">
+        <source>Search</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/admin/admin-list.ts</context>
+          <context context-type="linenumber">15,17</context>
+        </context-group>
+      
+      <target>Szukaj</target></trans-unit>
+    <trans-unit id="adminNav.health" datatype="html">
+        <source>Health</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+      
+      <target>Stan systemu</target></trans-unit>
+    <trans-unit id="adminPstImport.imap-imports" datatype="html">
+        <source> IMAP imports </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-pst-import.component.ts</context>
+          <context context-type="linenumber">32,34</context>
+        </context-group>
+      
+      <target>Importy IMAP</target></trans-unit>
+    <trans-unit id="adminThemes.delete" datatype="html">
+        <source> Delete </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">135,136</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="adminThemes.export-package" datatype="html">
+        <source> Export package </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">94,95</context>
+        </context-group>
+      
+      <target>Eksportuj pakiet</target></trans-unit>
+    <trans-unit id="adminThemes.mode" datatype="html">
+        <source>Mode</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">83,84</context>
+        </context-group>
+      
+      <target>Tryb</target></trans-unit>
+    <trans-unit id="adminThemes.name" datatype="html">
+        <source>Name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">82,83</context>
+        </context-group>
+      
+      <target>Nazwa</target></trans-unit>
+    <trans-unit id="adminThemes.name-2" datatype="html">
+        <source>Name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">117,118</context>
+        </context-group>
+      
+      <target>Nazwa</target></trans-unit>
+    <trans-unit id="adminThemes.read-only" datatype="html">
+        <source>Read-only</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">91,92</context>
+        </context-group>
+      
+      <target>Tylko do odczytu</target></trans-unit>
+    <trans-unit id="adminThemes.refresh" datatype="html">
+        <source>Refresh</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">52,53</context>
+        </context-group>
+      
+      <target>Odśwież</target></trans-unit>
+    <trans-unit id="adminThemes.stylesheet" datatype="html">
+        <source>Stylesheet</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">119,120</context>
+        </context-group>
+      
+      <target>Arkusz stylów</target></trans-unit>
+    <trans-unit id="adminThemes.theme-css" datatype="html">
+        <source> theme.css </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">130,131</context>
+        </context-group>
+      
+      <target>theme.css</target></trans-unit>
+    <trans-unit id="adminThemes.upload" datatype="html">
+        <source> Upload </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">71,72</context>
+        </context-group>
+      
+      <target>Prześlij</target></trans-unit>
+    <trans-unit id="adminThemes.uploaded-by" datatype="html">
+        <source>Uploaded by</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-themes.component.ts</context>
+          <context context-type="linenumber">118,119</context>
+        </context-group>
+      
+      <target>Przesłane przez</target></trans-unit>
+    <trans-unit id="adminUserEdit.back-to-mailboxes" datatype="html">
+        <source> Back to mailboxes </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">50,52</context>
+        </context-group>
+      
+      <target>Wróć do skrzynek</target></trans-unit>
+    <trans-unit id="adminUserEdit.disable-account" datatype="html">
+        <source>Disable account</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">117</context>
+        </context-group>
+      
+      <target>Dezaktywuj konto</target></trans-unit>
+    <trans-unit id="adminUserEdit.en" datatype="html">
+        <source>en</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">97</context>
+        </context-group>
+      
+      <target>en</target></trans-unit>
+    <trans-unit id="adminUserEdit.enable-account" datatype="html">
+        <source>Enable account</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">117,119</context>
+        </context-group>
+      
+      <target>Aktywuj konto</target></trans-unit>
+    <trans-unit id="adminUserEdit.may-administer-this-domain" datatype="html">
+        <source> May administer this domain <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;block text-xs text-slate-500&quot;&gt;"/> A domain_admin source always holds this; a shared mailbox never can. <x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">107,111</context>
+        </context-group>
+      
+      <target>Może zarządzać tą domeną <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;block text-xs text-slate-500&quot;&gt;"/> Źródło domain_admin zawsze to posiada; skrzynka współdzielona nigdy. <x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target></trans-unit>
+    <trans-unit id="adminUserEdit.save-changes" datatype="html">
+        <source>Save changes</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">115,116</context>
+        </context-group>
+      
+      <target>Zapisz zmiany</target></trans-unit>
+    <trans-unit id="adminUserEdit.send-a-single-use-set" datatype="html">
+        <source> Send a single-use set-password link to the personal email. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">148,150</context>
+        </context-group>
+      
+      <target>Wyślij jednorazowy link ustawiania hasła na prywatny e-mail.</target></trans-unit>
+    <trans-unit id="adminUserEdit.send-invitation" datatype="html">
+        <source> Send invitation </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">154,155</context>
+        </context-group>
+      
+      <target>Wyślij zaproszenie</target></trans-unit>
+    <trans-unit id="adminUserEdit.sent-today-u-daily-send" datatype="html">
+        <source> Sent today: <x id="INTERPOLATION" equiv-text="{{ u.daily_send_used }}"/> of <x id="INTERPOLATION_1" equiv-text="{{ u.effective_daily_send_limit &gt; 0 ? u.effective_daily_send_limit : &apos;unlimited&apos; }}"/>. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">88,90</context>
+        </context-group>
+      
+      <target>Wysłano dziś: <x id="INTERPOLATION" equiv-text="{{ u.daily_send_used }}"/> z <x id="INTERPOLATION_1" equiv-text="{{ u.effective_daily_send_limit &gt; 0 ? u.effective_daily_send_limit : &apos;unlimited&apos; }}"/>.</target></trans-unit>
+    <trans-unit id="adminUserEdit.set-a-personal-email-first" datatype="html">
+        <source>Set a personal email first.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">157,160</context>
+        </context-group>
+      
+      <target>Najpierw ustaw prywatny e-mail.</target></trans-unit>
+    <trans-unit id="adminUserEdit.set-password" datatype="html">
+        <source>Set password</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">144,146</context>
+        </context-group>
+      
+      <target>Ustaw hasło</target></trans-unit>
+    <trans-unit id="adminUserEdit.utc" datatype="html">
+        <source>UTC</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
+          <context context-type="linenumber">94</context>
+        </context-group>
+      
+      <target>UTC</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.access" datatype="html">
+        <source>Access</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">255,256</context>
+        </context-group>
+      
+      <target>Dostęp</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.access-2" datatype="html">
+        <source>Access</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">441,442</context>
+        </context-group>
+      
+      <target>Dostęp</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.add" datatype="html">
+        <source>Add</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">182,184</context>
+        </context-group>
+      
+      <target>Dodaj</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.add-2" datatype="html">
+        <source>Add</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">313,315</context>
+        </context-group>
+      
+      <target>Dodaj</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.add-member" datatype="html">
+        <source>Add member</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">174,175</context>
+        </context-group>
+      
+      <target>Dodaj członka</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.add-member-2" datatype="html">
+        <source>Add member</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">299,301</context>
+        </context-group>
+      
+      <target>Dodaj członka</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.address" datatype="html">
+        <source>Address</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">187,188</context>
+        </context-group>
+      
+      <target>Adres</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.address-2" datatype="html">
+        <source>Address</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">322,323</context>
+        </context-group>
+      
+      <target>Adres</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.anyone-may-book-the-organization" datatype="html">
+        <source>Anyone may book the organization&apos;s calendars</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">103,105</context>
+        </context-group>
+      
+      <target>Każdy może rezerwować kalendarze organizacji</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.attach" datatype="html">
+        <source> Attach </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">160,161</context>
+        </context-group>
+      
+      <target>Dołącz</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.attach-a-domain" datatype="html">
+        <source>Attach a domain…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">154,155</context>
+        </context-group>
+      
+      <target>Dołącz domenę…</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.back-to-groups" datatype="html">
+        <source>Back to groups</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">295,296</context>
+        </context-group>
+      
+      <target>Wróć do grup</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.choose-a-person-or-group" datatype="html">
+        <source>Choose a person or group</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">248,249</context>
+        </context-group>
+      
+      <target>Wybierz osobę lub grupę</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.choose-a-person-or-group-2" datatype="html">
+        <source>Choose a person or group</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">434,435</context>
+        </context-group>
+      
+      <target>Wybierz osobę lub grupę</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.choose-an-address" datatype="html">
+        <source>Choose an address</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">176,177</context>
+        </context-group>
+      
+      <target>Wybierz adres</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.create" datatype="html">
+        <source>Create</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">219,221</context>
+        </context-group>
+      
+      <target>Utwórz</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.create-2" datatype="html">
+        <source>Create</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">357,359</context>
+        </context-group>
+      
+      <target>Utwórz</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.create-3" datatype="html">
+        <source>Create</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">403,405</context>
+        </context-group>
+      
+      <target>Utwórz</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.delete" datatype="html">
+        <source>Delete</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">238,239</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.delete-2" datatype="html">
+        <source>Delete</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">379,380</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.description" datatype="html">
+        <source>Description</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">225,226</context>
+        </context-group>
+      
+      <target>Opis</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.description-2" datatype="html">
+        <source>Description</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">409,410</context>
+        </context-group>
+      
+      <target>Opis</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.detach" datatype="html">
+        <source>Detach</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">145,147</context>
+        </context-group>
+      
+      <target>Odepnij</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.domains" datatype="html">
+        <source>Domains</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">137,138</context>
+        </context-group>
+      
+      <target>Domeny</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.every-enabled-mailbox-in-these" datatype="html">
+        <source> Every enabled mailbox in these domains belongs to the organization. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">139,141</context>
+        </context-group>
+      
+      <target>Każda włączona skrzynka w tych domenach należy do organizacji.</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.everyone" datatype="html">
+        <source>everyone</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">372,374</context>
+        </context-group>
+      
+      <target>wszyscy</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.export-vcard" datatype="html">
+        <source> Export vCard </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">420,421</context>
+        </context-group>
+      
+      <target>Eksportuj vCard</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.hide-shares" datatype="html">
+        <source>Hide shares</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">236</context>
+        </context-group>
+      
+      <target>Ukryj udostępnienia</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.hide-shares-2" datatype="html">
+        <source>Hide shares</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">423</context>
+        </context-group>
+      
+      <target>Ukryj udostępnienia</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.members" datatype="html">
+        <source>Members</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">363,364</context>
+        </context-group>
+      
+      <target>Członkowie</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.members-2" datatype="html">
+        <source>Members</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">377,378</context>
+        </context-group>
+      
+      <target>Członkowie</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.name" datatype="html">
+        <source>Name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">218,219</context>
+        </context-group>
+      
+      <target>Nazwa</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.name-2" datatype="html">
+        <source>Name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">224,225</context>
+        </context-group>
+      
+      <target>Nazwa</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.name-3" datatype="html">
+        <source>Name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">356,357</context>
+        </context-group>
+      
+      <target>Nazwa</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.name-4" datatype="html">
+        <source>Name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">362,363</context>
+        </context-group>
+      
+      <target>Nazwa</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.name-5" datatype="html">
+        <source>Name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">408,409</context>
+        </context-group>
+      
+      <target>Nazwa</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.new-calendar" datatype="html">
+        <source>New calendar</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">216,217</context>
+        </context-group>
+      
+      <target>Nowy kalendarz</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.new-group" datatype="html">
+        <source>New group</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">354,355</context>
+        </context-group>
+      
+      <target>Nowa grupa</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.new-shared-book" datatype="html">
+        <source>New shared book</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">400,401</context>
+        </context-group>
+      
+      <target>Nowa współdzielona książka adresowa</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.no-address-books-match" datatype="html">
+        <source>No address books match.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">463,466</context>
+        </context-group>
+      
+      <target>Brak pasujących książek adresowych.</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.no-calendars-match" datatype="html">
+        <source>No calendars match.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">277,279</context>
+        </context-group>
+      
+      <target>Brak pasujących kalendarzy.</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.no-extra-domains" datatype="html">
+        <source>No extra domains.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">148,151</context>
+        </context-group>
+      
+      <target>Brak dodatkowych domen.</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.no-groups-match" datatype="html">
+        <source>No groups match.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">385,387</context>
+        </context-group>
+      
+      <target>Brak pasujących grup.</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.no-logo-the-organization-name" datatype="html">
+        <source>No logo. The organization name is shown instead.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">124,126</context>
+        </context-group>
+      
+      <target>Brak logo. Wyświetlana jest nazwa organizacji.</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.no-members-match" datatype="html">
+        <source>No members match.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">202,204</context>
+        </context-group>
+      
+      <target>Brak pasujących członków.</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.no-members-match-2" datatype="html">
+        <source>No members match.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">337,339</context>
+        </context-group>
+      
+      <target>Brak pasujących członków.</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.no-organization-default" datatype="html">
+        <source>No organization default</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">95,96</context>
+        </context-group>
+      
+      <target>Brak domyślnego organizacji</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.not-shared-yet" datatype="html">
+        <source>Not shared yet.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">270,272</context>
+        </context-group>
+      
+      <target>Jeszcze nie udostępniono.</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.not-shared-yet-2" datatype="html">
+        <source>Not shared yet.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">456,458</context>
+        </context-group>
+      
+      <target>Jeszcze nie udostępniono.</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.organizations" datatype="html">
+        <source> Organizations </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">52,54</context>
+        </context-group>
+      
+      <target>Organizacje</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.read-and-write" datatype="html">
+        <source>Read and write</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">258,260</context>
+        </context-group>
+      
+      <target>Odczyt i zapis</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.read-and-write-2" datatype="html">
+        <source>Read and write</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">444,446</context>
+        </context-group>
+      
+      <target>Odczyt i zapis</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.read-only" datatype="html">
+        <source>Read only</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">257,258</context>
+        </context-group>
+      
+      <target>Tylko do odczytu</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.read-only-2" datatype="html">
+        <source>Read only</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">443,444</context>
+        </context-group>
+      
+      <target>Tylko do odczytu</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.remove" datatype="html">
+        <source>Remove</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">198,199</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.remove-2" datatype="html">
+        <source>Remove</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">267,268</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.remove-3" datatype="html">
+        <source>Remove</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">332,334</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.remove-4" datatype="html">
+        <source>Remove</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">453,454</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.remove-logo" datatype="html">
+        <source>Remove logo</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">132,134</context>
+        </context-group>
+      
+      <target>Usuń logo</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.replace-logo" datatype="html">
+        <source>Replace logo</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">128</context>
+        </context-group>
+      
+      <target>Zastąp logo</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.role" datatype="html">
+        <source>Role</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">188,189</context>
+        </context-group>
+      
+      <target>Rola</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.save" datatype="html">
+        <source>Save</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">115,116</context>
+        </context-group>
+      
+      <target>Zapisz</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.share" datatype="html">
+        <source>Share</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">236,237</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">261,262</context>
+        </context-group>
+      
+      <target>Udostępnij</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.share-2" datatype="html">
+        <source>Share</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">423,424</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">447,448</context>
+        </context-group>
+      
+      <target>Udostępnij</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.share-with" datatype="html">
+        <source>Share with</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">246,247</context>
+        </context-group>
+      
+      <target>Udostępnij</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.share-with-2" datatype="html">
+        <source>Share with</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">432,433</context>
+        </context-group>
+      
+      <target>Udostępnij</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.suppliers" datatype="html">
+        <source>Suppliers</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">401,403</context>
+        </context-group>
+      
+      <target>Dostawcy</target></trans-unit>
+    <trans-unit id="adminWorkgroupManage.upload-logo" datatype="html">
+        <source>Upload logo</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">128,129</context>
+        </context-group>
+      
+      <target>Prześlij logo</target></trans-unit>
+    <trans-unit id="calendar.accept" datatype="html">
+        <source> Accept </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">218,219</context>
+        </context-group>
+      
+      <target>Akceptuj</target></trans-unit>
+    <trans-unit id="calendar.all-day" datatype="html">
+        <source>All day</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">733,735</context>
+        </context-group>
+      
+      <target>Cały dzień</target></trans-unit>
+    <trans-unit id="calendar.attendees" datatype="html">
+        <source>Attendees</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">321,323</context>
+        </context-group>
+      
+      <target>Uczestnicy</target></trans-unit>
+    <trans-unit id="calendar.calendar" datatype="html">
+        <source>Calendar</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">502,504</context>
+        </context-group>
+      
+      <target>Kalendarz</target></trans-unit>
+    <trans-unit id="calendar.calendar-2" datatype="html">
+        <source>Calendar</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">683,685</context>
+        </context-group>
+      
+      <target>Kalendarz</target></trans-unit>
+    <trans-unit id="calendar.cancel" datatype="html">
+        <source> Cancel </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">466,467</context>
+        </context-group>
+      
+      <target>Anuluj</target></trans-unit>
+    <trans-unit id="calendar.cancel-2" datatype="html">
+        <source> Cancel </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">772,773</context>
+        </context-group>
+      
+      <target>Anuluj</target></trans-unit>
+    <trans-unit id="calendar.choose-somebody" datatype="html">
+        <source>Choose somebody…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">579,580</context>
+        </context-group>
+      
+      <target>Wybierz kogoś…</target></trans-unit>
+    <trans-unit id="calendar.close" datatype="html">
+        <source> Close </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">633,634</context>
+        </context-group>
+      
+      <target>Zamknij</target></trans-unit>
+    <trans-unit id="calendar.colour" datatype="html">
+        <source> Colour </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">443,444</context>
+        </context-group>
+      
+      <target>Kolor</target></trans-unit>
+    <trans-unit id="calendar.create-calendar" datatype="html">
+        <source>Create calendar</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">459,461</context>
+        </context-group>
+      
+      <target>Utwórz kalendarz</target></trans-unit>
+    <trans-unit id="calendar.creating" datatype="html">
+        <source>Creating…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">459</context>
+        </context-group>
+      
+      <target>Tworzenie…</target></trans-unit>
+    <trans-unit id="calendar.ctxNewEvent" datatype="html">
+        <source>New event</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">254,256</context>
+        </context-group>
+      
+      <target>Nowe wydarzenie</target></trans-unit>
+    <trans-unit id="calendar.ctxNewMeeting" datatype="html">
+        <source>New meeting</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">261,263</context>
+        </context-group>
+      
+      <target>Nowe spotkanie</target></trans-unit>
+    <trans-unit id="calendar.day" datatype="html">
+        <source>Day</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">110,111</context>
+        </context-group>
+      
+      <target>Dzień</target></trans-unit>
+    <trans-unit id="calendar.decline" datatype="html">
+        <source> Decline </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">226,227</context>
+        </context-group>
+      
+      <target>Odrzuć</target></trans-unit>
+    <trans-unit id="calendar.delete" datatype="html">
+        <source> Delete </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">363,364</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="calendar.description" datatype="html">
+        <source> Description <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;font-normal text-gray-400&quot;&gt;"/>(optional)<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">428,429</context>
+        </context-group>
+      
+      <target>Opis <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;font-normal text-gray-400&quot;&gt;"/>(opcjonalne)<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target></trans-unit>
+    <trans-unit id="calendar.edit" datatype="html">
+        <source> Edit </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">356,357</context>
+        </context-group>
+      
+      <target>Edytuj</target></trans-unit>
+    <trans-unit id="calendar.end" datatype="html">
+        <source>End</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">714,715</context>
+        </context-group>
+      
+      <target>Koniec</target></trans-unit>
+    <trans-unit id="calendar.event-title" datatype="html">
+        <source>Event title</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">678,680</context>
+        </context-group>
+      
+      <target>Tytuł wydarzenia</target></trans-unit>
+    <trans-unit id="calendar.from-offer-calendar-owner" datatype="html">
+        <source>from <x id="INTERPOLATION" equiv-text="{{ offer.calendar_owner }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">205,206</context>
+        </context-group>
+      
+      <target>od <x id="INTERPOLATION" equiv-text="{{ offer.calendar_owner }}"/></target></trans-unit>
+    <trans-unit id="calendar.list" datatype="html">
+        <source>List</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">111,112</context>
+        </context-group>
+      
+      <target>Lista</target></trans-unit>
+    <trans-unit id="calendar.location" datatype="html">
+        <source>Location</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">311,313</context>
+        </context-group>
+      
+      <target>Lokalizacja</target></trans-unit>
+    <trans-unit id="calendar.location-2" datatype="html">
+        <source>Location</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">737,739</context>
+        </context-group>
+      
+      <target>Lokalizacja</target></trans-unit>
+    <trans-unit id="calendar.may-edit" datatype="html">
+        <source>may edit</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">545,546</context>
+        </context-group>
+      
+      <target>może edytować</target></trans-unit>
+    <trans-unit id="calendar.may-view" datatype="html">
+        <source>may view</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">544,545</context>
+        </context-group>
+      
+      <target>może widzieć</target></trans-unit>
+    <trans-unit id="calendar.month" datatype="html">
+        <source>Month</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">108,109</context>
+        </context-group>
+      
+      <target>Miesiąc</target></trans-unit>
+    <trans-unit id="calendar.name" datatype="html">
+        <source> Name </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">411,412</context>
+        </context-group>
+      
+      <target>Nazwa</target></trans-unit>
+    <trans-unit id="calendar.new-calendar-2" datatype="html">
+        <source>New calendar</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">392,394</context>
+        </context-group>
+      
+      <target>Nowy kalendarz</target></trans-unit>
+    <trans-unit id="calendar.nobody-else-only-you-can" datatype="html">
+        <source> Nobody else: only you can open this calendar. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">561,563</context>
+        </context-group>
+      
+      <target>Nikt inny: tylko ty możesz otworzyć ten kalendarz.</target></trans-unit>
+    <trans-unit id="calendar.saving" datatype="html">
+        <source>Saving…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">626</context>
+        </context-group>
+      
+      <target>Zapisywanie…</target></trans-unit>
+    <trans-unit id="calendar.share" datatype="html">
+        <source>Share</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">626,627</context>
+        </context-group>
+      
+      <target>Udostępnij</target></trans-unit>
+    <trans-unit id="calendar.share-with" datatype="html">
+        <source>Share with</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">572,574</context>
+        </context-group>
+      
+      <target>Udostępnij</target></trans-unit>
+    <trans-unit id="calendar.shared-with" datatype="html">
+        <source>Shared with</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">525,527</context>
+        </context-group>
+      
+      <target>Udostępniono</target></trans-unit>
+    <trans-unit id="calendar.start" datatype="html">
+        <source>Start</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">702,704</context>
+        </context-group>
+      
+      <target>Początek</target></trans-unit>
+    <trans-unit id="calendar.this-calendar-was-shared-with" datatype="html">
+        <source> This calendar was shared with you as view only. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">370,372</context>
+        </context-group>
+      
+      <target>Ten kalendarz został udostępniony tylko do odczytu.</target></trans-unit>
+    <trans-unit id="calendar.time" datatype="html">
+        <source>Time</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">294,296</context>
+        </context-group>
+      
+      <target>Czas</target></trans-unit>
+    <trans-unit id="calendar.timezone" datatype="html">
+        <source>Timezone</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">749,751</context>
+        </context-group>
+      
+      <target>Strefa czasowa</target></trans-unit>
+    <trans-unit id="calendar.title" datatype="html">
+        <source>Title</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">670,672</context>
+        </context-group>
+      
+      <target>Tytuł</target></trans-unit>
+    <trans-unit id="calendar.trips-the-second-job-the" datatype="html">
+        <source>Trips, the second job, the household…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">420,423</context>
+        </context-group>
+      
+      <target>Podróże, druga praca, dom…</target></trans-unit>
+    <trans-unit id="calendar.week" datatype="html">
+        <source>Week</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">109,110</context>
+        </context-group>
+      
+      <target>Tydzień</target></trans-unit>
+    <trans-unit id="calendar.who-can-see-this-calendar" datatype="html">
+        <source> Who can see this calendar </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">488,490</context>
+        </context-group>
+      
+      <target>Kto może widzieć ten kalendarz</target></trans-unit>
+    <trans-unit id="callRoom.back" datatype="html">
+        <source> Back </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/meetings/call-room.component.ts</context>
+          <context context-type="linenumber">64,66</context>
+        </context-group>
+      
+      <target>Wróć</target></trans-unit>
+    <trans-unit id="callRoom.connecting-to-the-chat" datatype="html">
+        <source>Connecting to the chat…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/meetings/call-room.component.ts</context>
+          <context context-type="linenumber">468,472</context>
+        </context-group>
+      
+      <target>Łączenie z czatem…</target></trans-unit>
+    <trans-unit id="callRoom.joining-the-meeting" datatype="html">
+        <source>Joining the meeting…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/meetings/call-room.component.ts</context>
+          <context context-type="linenumber">53,55</context>
+        </context-group>
+      
+      <target>Dołączanie do spotkania…</target></trans-unit>
+    <trans-unit id="callRoom.try-again" datatype="html">
+        <source> Try again </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/meetings/call-room.component.ts</context>
+          <context context-type="linenumber">381,382</context>
+        </context-group>
+      
+      <target>Spróbuj ponownie</target></trans-unit>
+    <trans-unit id="callRoom.try-again-2" datatype="html">
+        <source> Try again </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/meetings/call-room.component.ts</context>
+          <context context-type="linenumber">464,465</context>
+        </context-group>
+      
+      <target>Spróbuj ponownie</target></trans-unit>
+    <trans-unit id="contacts.duplicate-card-match" datatype="html">
+        <source> duplicate — <x id="INTERPOLATION" equiv-text="{{ card.match }}"/> </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/contacts/contacts.component.ts</context>
+          <context context-type="linenumber">703,704</context>
+        </context-group>
+      
+      <target>duplikat — <x id="INTERPOLATION" equiv-text="{{ card.match }}"/></target></trans-unit>
+    <trans-unit id="contacts.email" datatype="html">
+        <source>Email</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/contacts/contacts.component.ts</context>
+          <context context-type="linenumber">689,690</context>
+        </context-group>
+      
+      <target>E-mail</target></trans-unit>
+    <trans-unit id="contacts.import-contacts" datatype="html">
+        <source>Import contacts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/contacts/contacts.component.ts</context>
+          <context context-type="linenumber">678,679</context>
+        </context-group>
+      
+      <target>Importuj kontakty</target></trans-unit>
+    <trans-unit id="contacts.import-new-contacts" datatype="html">
+        <source>Import new contacts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/contacts/contacts.component.ts</context>
+          <context context-type="linenumber">731,733</context>
+        </context-group>
+      
+      <target>Importuj nowe kontakty</target></trans-unit>
+    <trans-unit id="contacts.import-vcard" datatype="html">
+        <source> Import vCard <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                        type=&quot;file&quot;
+                        accept=&quot;.vcf,text/vcard,text/x-vcard&quot;
+                        class=&quot;hidden&quot;
+                        (change)=&quot;importVCards($event)&quot;
+                      /&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/contacts/contacts.component.ts</context>
+          <context context-type="linenumber">202,209</context>
+        </context-group>
+      
+      <target>Importuj vCard <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                        type=&quot;file&quot;
+                        accept=&quot;.vcf,text/vcard,text/x-vcard&quot;
+                        class=&quot;hidden&quot;
+                        (change)=&quot;importVCards($event)&quot;
+                      /&gt;"/></target></trans-unit>
+    <trans-unit id="contacts.importing" datatype="html">
+        <source>Importing…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/contacts/contacts.component.ts</context>
+          <context context-type="linenumber">731</context>
+        </context-group>
+      
+      <target>Importowanie…</target></trans-unit>
+    <trans-unit id="contacts.new" datatype="html">
+        <source> new </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/contacts/contacts.component.ts</context>
+          <context context-type="linenumber">709,710</context>
+        </context-group>
+      
+      <target>nowy</target></trans-unit>
+    <trans-unit id="contacts.status" datatype="html">
+        <source>Status</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/contacts/contacts.component.ts</context>
+          <context context-type="linenumber">690,692</context>
+        </context-group>
+      
+      <target>Status</target></trans-unit>
+    <trans-unit id="dashboard.linchange" datatype="html">
+        <source>Linchange</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/dashboard/dashboard.component.ts</context>
+          <context context-type="linenumber">11,14</context>
+        </context-group>
+      
+      <target>Linchange</target></trans-unit>
+    <trans-unit id="files.a-share-covers-this-folder" datatype="html">
+        <source>A share covers this folder and everything under it. Public links are read-only.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">308,309</context>
+        </context-group>
+      
+      <target>Udostępnienie obejmuje ten folder i wszystko, co w nim jest. Linki publiczne są tylko do odczytu.</target></trans-unit>
+    <trans-unit id="files.access" datatype="html">
+        <source>Access</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">357,358</context>
+        </context-group>
+      
+      <target>Dostęp</target></trans-unit>
+    <trans-unit id="files.actions-2" datatype="html">
+        <source>Actions <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span aria-hidden=&quot;true&quot;&gt;"/>▾<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">482,483</context>
+        </context-group>
+      
+      <target>Akcje <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span aria-hidden=&quot;true&quot;&gt;"/>▾<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target></trans-unit>
+    <trans-unit id="files.actions-3" datatype="html">
+        <source>Actions</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">668,670</context>
+        </context-group>
+      
+      <target>Akcje</target></trans-unit>
+    <trans-unit id="files.add-a-person" datatype="html">
+        <source>add a person…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">337,338</context>
+        </context-group>
+      
+      <target>dodaj osobę…</target></trans-unit>
+    <trans-unit id="files.add-to-favorites" datatype="html">
+        <source>Add to favorites</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">592,594</context>
+        </context-group>
+      
+      <target>Dodaj do ulubionych</target></trans-unit>
+    <trans-unit id="files.add-to-favorites-2" datatype="html">
+        <source>Add to favorites</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">606,608</context>
+        </context-group>
+      
+      <target>Dodaj do ulubionych</target></trans-unit>
+    <trans-unit id="files.choose-a-group" datatype="html">
+        <source>Choose a group</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">368,369</context>
+        </context-group>
+      
+      <target>Wybierz grupę</target></trans-unit>
+    <trans-unit id="files.clear" datatype="html">
+        <source>Clear</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">256,257</context>
+        </context-group>
+      
+      <target>Wyczyść</target></trans-unit>
+    <trans-unit id="files.close" datatype="html">
+        <source>Close</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">306,307</context>
+        </context-group>
+      
+      <target>Zamknij</target></trans-unit>
+    <trans-unit id="files.close-2" datatype="html">
+        <source>Close</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">631,632</context>
+        </context-group>
+      
+      <target>Zamknij</target></trans-unit>
+    <trans-unit id="files.close-3" datatype="html">
+        <source>Close</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">657,658</context>
+        </context-group>
+      
+      <target>Zamknij</target></trans-unit>
+    <trans-unit id="files.close-4" datatype="html">
+        <source>Close</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">709,710</context>
+        </context-group>
+      
+      <target>Zamknij</target></trans-unit>
+    <trans-unit id="files.copy-link" datatype="html">
+        <source>Copy link</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">319,320</context>
+        </context-group>
+      
+      <target>Kopiuj link</target></trans-unit>
+    <trans-unit id="files.create-public-link" datatype="html">
+        <source>Create public link</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">376,378</context>
+        </context-group>
+      
+      <target>Utwórz link publiczny</target></trans-unit>
+    <trans-unit id="files.delete-permanently" datatype="html">
+        <source>Delete permanently</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">223,224</context>
+        </context-group>
+      
+      <target>Usuń trwale</target></trans-unit>
+    <trans-unit id="files.download-2" datatype="html">
+        <source>Download</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">686,687</context>
+        </context-group>
+      
+      <target>Pobierz</target></trans-unit>
+    <trans-unit id="files.drop-files-or-folders-to" datatype="html">
+        <source>Drop files or folders to upload</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">244,247</context>
+        </context-group>
+      
+      <target>Przeciągnij pliki lub foldery, aby je przesłać</target></trans-unit>
+    <trans-unit id="files.edit" datatype="html">
+        <source>Edit</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">106,108</context>
+        </context-group>
+      
+      <target>Edytuj</target></trans-unit>
+    <trans-unit id="files.group" datatype="html">
+        <source>Group</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">366,367</context>
+        </context-group>
+      
+      <target>Grupa</target></trans-unit>
+    <trans-unit id="files.hide-shares" datatype="html">
+        <source>Hide shares</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">296</context>
+        </context-group>
+      
+      <target>Ukryj udostępnienia</target></trans-unit>
+    <trans-unit id="files.loading-trash" datatype="html">
+        <source>Loading trash…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">176,177</context>
+        </context-group>
+      
+      <target>Ładowanie kosza…</target></trans-unit>
+    <trans-unit id="files.no-match-in-this-drive" datatype="html">
+        <source>No match in this drive.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">384</context>
+        </context-group>
+      
+      <target>Brak dopasowań w tym dysku.</target></trans-unit>
+    <trans-unit id="files.not-shared-yet" datatype="html">
+        <source>Not shared yet.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">323,325</context>
+        </context-group>
+      
+      <target>Jeszcze nie udostępniono.</target></trans-unit>
+    <trans-unit id="files.open-containing-folder" datatype="html">
+        <source>Open containing folder</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">602,604</context>
+        </context-group>
+      
+      <target>Otwórz folder macierzysty</target></trans-unit>
+    <trans-unit id="files.open-in-new-window" datatype="html">
+        <source>Open in new window</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">708,709</context>
+        </context-group>
+      
+      <target>Otwórz w nowym oknie</target></trans-unit>
+    <trans-unit id="files.people" datatype="html">
+        <source>People</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">327,328</context>
+        </context-group>
+      
+      <target>Osoby</target></trans-unit>
+    <trans-unit id="files.read" datatype="html">
+        <source>Read</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">359</context>
+        </context-group>
+      
+      <target>Odczyt</target></trans-unit>
+    <trans-unit id="files.read-and-write" datatype="html">
+        <source>Read and write</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">359,360</context>
+        </context-group>
+      
+      <target>Odczyt i zapis</target></trans-unit>
+    <trans-unit id="files.remove" datatype="html">
+        <source>Remove</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">320,321</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="files.remove-from-favorites" datatype="html">
+        <source>Remove from favorites</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">592</context>
+        </context-group>
+      
+      <target>Usuń z ulubionych</target></trans-unit>
+    <trans-unit id="files.remove-from-favorites-2" datatype="html">
+        <source>Remove from favorites</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">606</context>
+        </context-group>
+      
+      <target>Usuń z ulubionych</target></trans-unit>
+    <trans-unit id="files.saved" datatype="html">
+        <source>Saved</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">666,667</context>
+        </context-group>
+      
+      <target>Zapisano</target></trans-unit>
+    <trans-unit id="files.search-drive" datatype="html">
+        <source>Search drive</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">270,271</context>
+        </context-group>
+      
+      <target>Szukaj w dysku</target></trans-unit>
+    <trans-unit id="files.select" datatype="html">
+        <source>Select</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">396,397</context>
+        </context-group>
+      
+      <target>Wybierz</target></trans-unit>
+    <trans-unit id="files.share-with-group" datatype="html">
+        <source>Share with group</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">373,375</context>
+        </context-group>
+      
+      <target>Udostępnij grupie</target></trans-unit>
+    <trans-unit id="files.share-with-people" datatype="html">
+        <source>Share with people</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">363,364</context>
+        </context-group>
+      
+      <target>Udostępnij osobom</target></trans-unit>
+    <trans-unit id="files.this-folder-is-empty-upload" datatype="html">
+        <source>This folder is empty. Upload a file or create a folder.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">384,386</context>
+        </context-group>
+      
+      <target>Ten folder jest pusty. Prześlij plik lub utwórz folder.</target></trans-unit>
+    <trans-unit id="files.upper-level" datatype="html">
+        <source>Upper level</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">501,503</context>
+        </context-group>
+      
+      <target>Wyższy poziom</target></trans-unit>
+    <trans-unit id="files.version" datatype="html">
+        <source>Version</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">665,666</context>
+        </context-group>
+      
+      <target>Wersja</target></trans-unit>
+    <trans-unit id="forgotPassword.back-to-sign-in" datatype="html">
+        <source>Back to sign in</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">97,102</context>
+        </context-group>
+      
+      <target>Wróć do logowania</target></trans-unit>
+    <trans-unit id="forgotPassword.email" datatype="html">
+        <source> Email <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                #loginRef
+                name=&quot;login&quot;
+                type=&quot;email&quot;
+                autocomplete=&quot;username&quot;
+                required
+                class=&quot;mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200&quot;
+              /&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">36,45</context>
+        </context-group>
+      
+      <target>E-mail <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                #loginRef
+                name=&quot;login&quot;
+                type=&quot;email&quot;
+                autocomplete=&quot;username&quot;
+                required
+                class=&quot;mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200&quot;
+              /&gt;"/></target></trans-unit>
+    <trans-unit id="forgotPassword.email-my-reset-link" datatype="html">
+        <source>Email my reset link</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">89,91</context>
+        </context-group>
+      
+      <target>Wyślij mi link resetujący</target></trans-unit>
+    <trans-unit id="forgotPassword.enter-your-address-and-we" datatype="html">
+        <source> Enter your address and we will email you a secure reset link. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">27,31</context>
+        </context-group>
+      
+      <target>Wpisz swój adres, a wyślemy bezpieczny link resetujący.</target></trans-unit>
+    <trans-unit id="forgotPassword.if-that-address-is-registered" datatype="html">
+        <source> If that address is registered with a verified recovery email, a reset link is on its way. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">22,26</context>
+        </context-group>
+      
+      <target>Jeśli ten adres jest zarejestrowany z zweryfikowanym e-mailem odzyskiwania, link resetujący jest w drodze.</target></trans-unit>
+    <trans-unit id="forgotPassword.loading" datatype="html">
+        <source> Loading… </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">60,61</context>
+        </context-group>
+      
+      <target>Ładowanie…</target></trans-unit>
+    <trans-unit id="forgotPassword.new-code" datatype="html">
+        <source> New code </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">68,69</context>
+        </context-group>
+      
+      <target>Nowy kod</target></trans-unit>
+    <trans-unit id="forgotPassword.reset-your-password" datatype="html">
+        <source>Reset your password</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">18,21</context>
+        </context-group>
+      
+      <target>Zresetuj hasło</target></trans-unit>
+    <trans-unit id="forgotPassword.sending" datatype="html">
+        <source>Sending…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">89</context>
+        </context-group>
+      
+      <target>Wysyłanie…</target></trans-unit>
+    <trans-unit id="forgotPassword.type-the-characters" datatype="html">
+        <source>Type the characters</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">80,81</context>
+        </context-group>
+      
+      <target>Wpisz znaki</target></trans-unit>
+    <trans-unit id="forgotPassword.verification-code" datatype="html">
+        <source>Verification code</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forgot-password/forgot-password.component.ts</context>
+          <context context-type="linenumber">48,49</context>
+        </context-group>
+      
+      <target>Kod weryfikacyjny</target></trans-unit>
+    <trans-unit id="import.all-import-options" datatype="html">
+        <source> All import options </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">35,37</context>
+        </context-group>
+      
+      <target>Wszystkie opcje importu</target></trans-unit>
+    <trans-unit id="import.back-to-mail" datatype="html">
+        <source> Back to mail </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">41,43</context>
+        </context-group>
+      
+      <target>Wróć do poczty</target></trans-unit>
+    <trans-unit id="import.cancel" datatype="html">
+        <source> Cancel </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">223,224</context>
+        </context-group>
+      
+      <target>Anuluj</target></trans-unit>
+    <trans-unit id="import.created" datatype="html">
+        <source>Created</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">185,186</context>
+        </context-group>
+      
+      <target>Utworzono</target></trans-unit>
+    <trans-unit id="import.encryption" datatype="html">
+        <source>Encryption</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">84,85</context>
+        </context-group>
+      
+      <target>Szyfrowanie</target></trans-unit>
+    <trans-unit id="import.imap-example-com" datatype="html">
+        <source>imap.example.com</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">71,74</context>
+        </context-group>
+      
+      <target>imap.example.com</target></trans-unit>
+    <trans-unit id="import.import-history" datatype="html">
+        <source>Import history</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">170,172</context>
+        </context-group>
+      
+      <target>Historia importów</target></trans-unit>
+    <trans-unit id="import.imported" datatype="html">
+        <source>Imported</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">130,132</context>
+        </context-group>
+      
+      <target>Importowane</target></trans-unit>
+    <trans-unit id="import.imported-2" datatype="html">
+        <source>Imported</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">183,184</context>
+        </context-group>
+      
+      <target>Importowane</target></trans-unit>
+    <trans-unit id="import.list-folders" datatype="html">
+        <source> List folders </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">150,152</context>
+        </context-group>
+      
+      <target>Wylistuj foldery</target></trans-unit>
+    <trans-unit id="import.loading" datatype="html">
+        <source>Loading…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">172,173</context>
+        </context-group>
+      
+      <target>Ładowanie…</target></trans-unit>
+    <trans-unit id="import.new-import" datatype="html">
+        <source>New import</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">64,65</context>
+        </context-group>
+      
+      <target>Nowy import</target></trans-unit>
+    <trans-unit id="import.no-imports-yet" datatype="html">
+        <source>No imports yet.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">174,176</context>
+        </context-group>
+      
+      <target>Brak importów.</target></trans-unit>
+    <trans-unit id="import.password" datatype="html">
+        <source>Password</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">100,102</context>
+        </context-group>
+      
+      <target>Hasło</target></trans-unit>
+    <trans-unit id="import.port" datatype="html">
+        <source>Port</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">75,76</context>
+        </context-group>
+      
+      <target>Port</target></trans-unit>
+    <trans-unit id="import.progress" datatype="html">
+        <source>Progress</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">182,183</context>
+        </context-group>
+      
+      <target>Postęp</target></trans-unit>
+    <trans-unit id="import.pst-ost" datatype="html">
+        <source> PST/OST </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">29,31</context>
+        </context-group>
+      
+      <target>PST/OST</target></trans-unit>
+    <trans-unit id="import.remote-folders" datatype="html">
+        <source>Remote folders</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">156,157</context>
+        </context-group>
+      
+      <target>Zdalne foldery</target></trans-unit>
+    <trans-unit id="import.remote-imap-import" datatype="html">
+        <source>Remote IMAP import</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">23,25</context>
+        </context-group>
+      
+      <target>Import zdalnego IMAP</target></trans-unit>
+    <trans-unit id="import.server" datatype="html">
+        <source>Server</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">180,181</context>
+        </context-group>
+      
+      <target>Serwer</target></trans-unit>
+    <trans-unit id="import.server-host" datatype="html">
+        <source>Server host</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">67,69</context>
+        </context-group>
+      
+      <target>Host serwera</target></trans-unit>
+    <trans-unit id="import.skipped" datatype="html">
+        <source>Skipped</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">184,185</context>
+        </context-group>
+      
+      <target>Pominięte</target></trans-unit>
+    <trans-unit id="import.start-import" datatype="html">
+        <source>Start import</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">142,144</context>
+        </context-group>
+      
+      <target>Uruchom import</target></trans-unit>
+    <trans-unit id="import.starting" datatype="html">
+        <source>Starting…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">142</context>
+        </context-group>
+      
+      <target>Uruchamianie…</target></trans-unit>
+    <trans-unit id="import.status" datatype="html">
+        <source>Status</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">181,182</context>
+        </context-group>
+      
+      <target>Status</target></trans-unit>
+    <trans-unit id="import.username" datatype="html">
+        <source>Username</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">92,94</context>
+        </context-group>
+      
+      <target>Nazwa użytkownika</target></trans-unit>
+    <trans-unit id="importChooser.back-to-mail" datatype="html">
+        <source> Back to mail </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import-chooser.component.ts</context>
+          <context context-type="linenumber">20,24</context>
+        </context-group>
+      
+      <target>Wróć do poczty</target></trans-unit>
+    <trans-unit id="importChooser.bring-mail-into-this-mailbox" datatype="html">
+        <source> Bring mail into this mailbox from another server, or from an Outlook data file. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import-chooser.component.ts</context>
+          <context context-type="linenumber">25,28</context>
+        </context-group>
+      
+      <target>Przenieś pocztę do tej skrzynki z innego serwera lub z pliku danych Outlook.</target></trans-unit>
+    <trans-unit id="importChooser.import-mail" datatype="html">
+        <source>Import mail</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import-chooser.component.ts</context>
+          <context context-type="linenumber">15,16</context>
+        </context-group>
+      
+      <target>Importuj pocztę</target></trans-unit>
+    <trans-unit id="importChooser.pst-ost-file" datatype="html">
+        <source> PST/OST file </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import-chooser.component.ts</context>
+          <context context-type="linenumber">47,49</context>
+        </context-group>
+      
+      <target>Plik PST/OST</target></trans-unit>
+    <trans-unit id="importChooser.pull-mail-from-another-imap" datatype="html">
+        <source> Pull mail from another IMAP server. The server connects in the background and copies folders, so you can close this page and come back later. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import-chooser.component.ts</context>
+          <context context-type="linenumber">37,42</context>
+        </context-group>
+      
+      <target>Pobieraj pocztę z innego serwera IMAP. Serwer łączy się w tle i kopiuje foldery, więc możesz zamknąć tę stronę i wrócić później.</target></trans-unit>
+    <trans-unit id="importChooser.read-an-outlook-archive-in" datatype="html">
+        <source> Read an Outlook archive in this browser and import its mail, appointments and contacts. Choose the folders and their destinations before anything is written. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import-chooser.component.ts</context>
+          <context context-type="linenumber">50,54</context>
+        </context-group>
+      
+      <target>Odczytuje archiwum Outlook w tej przeglądarce i importuje jego pocztę, spotkania i kontakty. Wybierz foldery i ich cele, zanim cokolwiek zostanie zapisane.</target></trans-unit>
+    <trans-unit id="importChooser.remote-imap" datatype="html">
+        <source> Remote IMAP </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import-chooser.component.ts</context>
+          <context context-type="linenumber">34,36</context>
+        </context-group>
+      
+      <target>Zdalny IMAP</target></trans-unit>
+    <trans-unit id="mail.cancel" datatype="html">
+        <source> Cancel </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">609,610</context>
+        </context-group>
+      
+      <target>Anuluj</target></trans-unit>
+    <trans-unit id="mail.clear" datatype="html">
+        <source> Clear </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">367,368</context>
+        </context-group>
+      
+      <target>Wyczyść</target></trans-unit>
+    <trans-unit id="mail.create" datatype="html">
+        <source> Create </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">616,617</context>
+        </context-group>
+      
+      <target>Utwórz</target></trans-unit>
+    <trans-unit id="mail.delete" datatype="html">
+        <source> Delete </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">165,166</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="mail.delete-2" datatype="html">
+        <source> Delete </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">256,257</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="mail.empty" datatype="html">
+        <source> Empty </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">157,158</context>
+        </context-group>
+      
+      <target>Opróżnij</target></trans-unit>
+    <trans-unit id="mail.empty-2" datatype="html">
+        <source> Empty </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">248</context>
+        </context-group>
+      
+      <target>Opróżnij</target></trans-unit>
+    <trans-unit id="mail.flagged" datatype="html">
+        <source> Flagged </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">356,357</context>
+        </context-group>
+      
+      <target>Oznaczone</target></trans-unit>
+    <trans-unit id="mail.inside" datatype="html">
+        <source>Inside</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">588,589</context>
+        </context-group>
+      
+      <target>Wewnątrz</target></trans-unit>
+    <trans-unit id="mail.load-older" datatype="html">
+        <source>Load older</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">548,549</context>
+        </context-group>
+      
+      <target>Załaduj starsze</target></trans-unit>
+    <trans-unit id="mail.loading" datatype="html">
+        <source>Loading…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">451,452</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">548</context>
+        </context-group>
+      
+      <target>Ładowanie…</target></trans-unit>
+    <trans-unit id="mail.mailboxes" datatype="html">
+        <source> Mailboxes </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">116,118</context>
+        </context-group>
+      
+      <target>Skrzynki</target></trans-unit>
+    <trans-unit id="mail.move-to" datatype="html">
+        <source>Move to…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">385,386</context>
+        </context-group>
+      
+      <target>Przenieś do…</target></trans-unit>
+    <trans-unit id="mail.name" datatype="html">
+        <source>Name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">578,579</context>
+        </context-group>
+      
+      <target>Nazwa</target></trans-unit>
+    <trans-unit id="mail.new-folder-3" datatype="html">
+        <source>New folder</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">576,577</context>
+        </context-group>
+      
+      <target>Nowy folder</target></trans-unit>
+    <trans-unit id="mail.no-conversations-in-this-folder" datatype="html">
+        <source>No conversations in this folder.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">454,456</context>
+        </context-group>
+      
+      <target>Brak rozmów w tym folderze.</target></trans-unit>
+    <trans-unit id="mail.no-messages-here" datatype="html">
+        <source>No messages here.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">487,489</context>
+        </context-group>
+      
+      <target>Brak wiadomości tutaj.</target></trans-unit>
+    <trans-unit id="mail.no-messages-match" datatype="html">
+        <source>No messages match.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">487</context>
+        </context-group>
+      
+      <target>Żadna wiadomość nie pasuje.</target></trans-unit>
+    <trans-unit id="mail.rename" datatype="html">
+        <source> Rename </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">149,150</context>
+        </context-group>
+      
+      <target>Zmień nazwę</target></trans-unit>
+    <trans-unit id="mail.rename-2" datatype="html">
+        <source> Rename </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">240,241</context>
+        </context-group>
+      
+      <target>Zmień nazwę</target></trans-unit>
+    <trans-unit id="mail.search-mail" datatype="html">
+        <source>Search mail</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">315,317</context>
+        </context-group>
+      
+      <target>Szukaj w poczcie</target></trans-unit>
+    <trans-unit id="mail.shared-with-you" datatype="html">
+        <source> Shared with you </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">182,184</context>
+        </context-group>
+      
+      <target>Udostępniona tobie</target></trans-unit>
+    <trans-unit id="mail.top-level" datatype="html">
+        <source>Top level</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">594,595</context>
+        </context-group>
+      
+      <target>Najwyższy poziom</target></trans-unit>
+    <trans-unit id="mail.unread" datatype="html">
+        <source> Unread </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">342,343</context>
+        </context-group>
+      
+      <target>Nieprzeczytane</target></trans-unit>
+    <trans-unit id="mailCompose.address-book" datatype="html">
+        <source>Address book</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">337,339</context>
+        </context-group>
+      
+      <target>Książka adresowa</target></trans-unit>
+    <trans-unit id="mailCompose.attach-an-event-as-an" datatype="html">
+        <source> Attach an event as an invitation. Recipients whose mail client understands it will be able to accept. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">521,523</context>
+        </context-group>
+      
+      <target>Załącz wydarzenie jako zaproszenie. Odbiorcy, których program pocztowy to rozumie, będą mogli zaakceptować.</target></trans-unit>
+    <trans-unit id="mailCompose.bcc" datatype="html">
+        <source>Bcc</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">270,271</context>
+        </context-group>
+      
+      <target>Ukryte</target></trans-unit>
+    <trans-unit id="mailCompose.choose-a-file-from-files" datatype="html">
+        <source>Choose a file from Files</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">638,639</context>
+        </context-group>
+      
+      <target>Wybierz plik z Files</target></trans-unit>
+    <trans-unit id="mailCompose.choose-from-files" datatype="html">
+        <source> Choose from Files </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">472,474</context>
+        </context-group>
+      
+      <target>Wybierz z Files</target></trans-unit>
+    <trans-unit id="mailCompose.close" datatype="html">
+        <source> Close </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">118,120</context>
+        </context-group>
+      
+      <target>Zamknij</target></trans-unit>
+    <trans-unit id="mailCompose.close-2" datatype="html">
+        <source>Close</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">494,495</context>
+        </context-group>
+      
+      <target>Zamknij</target></trans-unit>
+    <trans-unit id="mailCompose.close-3" datatype="html">
+        <source>Close</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">641,642</context>
+        </context-group>
+      
+      <target>Zamknij</target></trans-unit>
+    <trans-unit id="mailCompose.contacts" datatype="html">
+        <source>Contacts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">330,331</context>
+        </context-group>
+      
+      <target>Kontakty</target></trans-unit>
+    <trans-unit id="mailCompose.create-from-scratch" datatype="html">
+        <source>Create from scratch</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">502,504</context>
+        </context-group>
+      
+      <target>Utwórz od zera</target></trans-unit>
+    <trans-unit id="mailCompose.createEventAndInsert" datatype="html">
+        <source>Create event and insert invitation</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">597,599</context>
+        </context-group>
+      
+      <target>Utwórz wydarzenie i wstaw zaproszenie</target></trans-unit>
+    <trans-unit id="mailCompose.creating" datatype="html">
+        <source>Creating…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">595,596</context>
+        </context-group>
+      
+      <target>Tworzenie…</target></trans-unit>
+    <trans-unit id="mailCompose.date" datatype="html">
+        <source>Date</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">553,554</context>
+        </context-group>
+      
+      <target>Data</target></trans-unit>
+    <trans-unit id="mailCompose.discard" datatype="html">
+        <source> Discard </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">699,700</context>
+        </context-group>
+      
+      <target>Odrzuć</target></trans-unit>
+    <trans-unit id="mailCompose.edit-signature" datatype="html">
+        <source> Edit signature </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">707,709</context>
+        </context-group>
+      
+      <target>Edytuj podpis</target></trans-unit>
+    <trans-unit id="mailCompose.ends" datatype="html">
+        <source>Ends</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">563,564</context>
+        </context-group>
+      
+      <target>Koniec</target></trans-unit>
+    <trans-unit id="mailCompose.ev-attendees-length-invited" datatype="html">
+        <source><x id="INTERPOLATION" equiv-text="{{ ev.attendees.length }}"/> invited</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">534,535</context>
+        </context-group>
+      
+      <target><x id="INTERPOLATION" equiv-text="{{ ev.attendees.length }}"/> zaproszonych</target></trans-unit>
+    <trans-unit id="mailCompose.filter-by-name-or-address" datatype="html">
+        <source>Filter by name or address</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">345,347</context>
+        </context-group>
+      
+      <target>Filtruj po nazwie lub adresie</target></trans-unit>
+    <trans-unit id="mailCompose.from" datatype="html">
+        <source>From</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">125,127</context>
+        </context-group>
+      
+      <target>Od</target></trans-unit>
+    <trans-unit id="mailCompose.hide-contacts" datatype="html">
+        <source>Hide contacts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">337</context>
+        </context-group>
+      
+      <target>Ukryj kontakty</target></trans-unit>
+    <trans-unit id="mailCompose.hide-the-plain-text-version" datatype="html">
+        <source>Hide the plain text version</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">397</context>
+        </context-group>
+      
+      <target>Ukryj wersję zwykłym tekstem</target></trans-unit>
+    <trans-unit id="mailCompose.insert-invitation" datatype="html">
+        <source>Insert invitation</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">493,494</context>
+        </context-group>
+      
+      <target>Wstaw zaproszenie</target></trans-unit>
+    <trans-unit id="mailCompose.insert-invite" datatype="html">
+        <source> Insert invite </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">483,485</context>
+        </context-group>
+      
+      <target>Wstaw zaproszenie</target></trans-unit>
+    <trans-unit id="mailCompose.inviteAsMeeting" datatype="html">
+        <source>Create as a meeting</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">583,585</context>
+        </context-group>
+      
+      <target>Utwórz jako spotkanie</target></trans-unit>
+    <trans-unit id="mailCompose.inviteAsMeetingHint" datatype="html">
+        <source> Adds a joinable room with its own link. This mail carries the invitation — the server does not mail a separate one. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">586,587</context>
+        </context-group>
+      
+      <target>Dodaje pokój do dołączenia z własnym linkiem. Ten e-mail niesie zaproszenie — serwer nie wysyła oddzielnego.</target></trans-unit>
+    <trans-unit id="mailCompose.inviteMeetingNoRecipients" datatype="html">
+        <source>Add at least one recipient in To to create a meeting.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">1490</context>
+        </context-group>
+      
+      <target>Dodaj co najmniej jednego odbiorcę w polu Do, aby utworzyć spotkanie.</target></trans-unit>
+    <trans-unit id="mailCompose.loading-contacts" datatype="html">
+        <source>Loading contacts…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">350,351</context>
+        </context-group>
+      
+      <target>Ładowanie kontaktów…</target></trans-unit>
+    <trans-unit id="mailCompose.loading-files" datatype="html">
+        <source>Loading files…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">648,649</context>
+        </context-group>
+      
+      <target>Ładowanie plików…</target></trans-unit>
+    <trans-unit id="mailCompose.loading-signature" datatype="html">
+        <source>Loading signature…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">434,435</context>
+        </context-group>
+      
+      <target>Ładowanie podpisu…</target></trans-unit>
+    <trans-unit id="mailCompose.loading-your-upcoming-events" datatype="html">
+        <source>Loading your upcoming events…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">514,515</context>
+        </context-group>
+      
+      <target>Ładowanie twoich nadchodzących wydarzeń…</target></trans-unit>
+    <trans-unit id="mailCompose.message" datatype="html">
+        <source>Message</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">389,390</context>
+        </context-group>
+      
+      <target>Wiadomość</target></trans-unit>
+    <trans-unit id="mailCompose.no-upcoming-appointment-matches-that" datatype="html">
+        <source>No upcoming appointment matches that search.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">517</context>
+        </context-group>
+      
+      <target>Żadne nadchodzące spotkanie nie pasuje do tego wyszukiwania.</target></trans-unit>
+    <trans-unit id="mailCompose.nobody-matches-that" datatype="html">
+        <source>Nobody matches that.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">352,354</context>
+        </context-group>
+      
+      <target>Nikt nie pasuje.</target></trans-unit>
+    <trans-unit id="mailCompose.nothing-is-coming-up-in" datatype="html">
+        <source>Nothing is coming up in the next two months. Create one with the other tab, or in your calendar.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">517,519</context>
+        </context-group>
+      
+      <target>Nie ma nic zaplanowanego w ciągu najbliższych dwóch miesięcy. Utwórz je na drugiej karcie lub w kalendarzu.</target></trans-unit>
+    <trans-unit id="mailCompose.plain-text" datatype="html">
+        <source> Plain text </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">421,422</context>
+        </context-group>
+      
+      <target>Zwykły tekst</target></trans-unit>
+    <trans-unit id="mailCompose.plain-text-version-as-they" datatype="html">
+        <source>Plain text version, as they will see it</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">446,447</context>
+        </context-group>
+      
+      <target>Wersja zwykłym tekstem, jak ją zobaczą</target></trans-unit>
+    <trans-unit id="mailCompose.preview-the-plain-text-version" datatype="html">
+        <source>Preview the plain text version</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">397,400</context>
+        </context-group>
+      
+      <target>Podejrzyj wersję zwykłym tekstem</target></trans-unit>
+    <trans-unit id="mailCompose.rich-text" datatype="html">
+        <source> Rich text </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">410,411</context>
+        </context-group>
+      
+      <target>Tekst sformatowany</target></trans-unit>
+    <trans-unit id="mailCompose.save-draft" datatype="html">
+        <source>Save draft</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">696,698</context>
+        </context-group>
+      
+      <target>Zapisz szkic</target></trans-unit>
+    <trans-unit id="mailCompose.saving" datatype="html">
+        <source>Saving…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">696</context>
+        </context-group>
+      
+      <target>Zapisywanie…</target></trans-unit>
+    <trans-unit id="mailCompose.search-appointments" datatype="html">
+        <source>Search appointments</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">499,500</context>
+        </context-group>
+      
+      <target>Szukaj spotkań</target></trans-unit>
+    <trans-unit id="mailCompose.search-upcoming-appointments-by-title" datatype="html">
+        <source>Search upcoming appointments by title or date…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">510,511</context>
+        </context-group>
+      
+      <target>Szukaj nadchodzących spotkań po tytule lub dacie…</target></trans-unit>
+    <trans-unit id="mailCompose.send" datatype="html">
+        <source>Send</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">688,689</context>
+        </context-group>
+      
+      <target>Wyślij</target></trans-unit>
+    <trans-unit id="mailCompose.sending" datatype="html">
+        <source>Sending…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">688</context>
+        </context-group>
+      
+      <target>Wysyłanie…</target></trans-unit>
+    <trans-unit id="mailCompose.starts" datatype="html">
+        <source>Starts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">558,559</context>
+        </context-group>
+      
+      <target>Początek</target></trans-unit>
+    <trans-unit id="mailCompose.subject" datatype="html">
+        <source>Subject</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">378,380</context>
+        </context-group>
+      
+      <target>Temat</target></trans-unit>
+    <trans-unit id="mailCompose.that-is-not-an-address" datatype="html">
+        <source> That is not an address yet. Press Tab, comma or Enter to keep typing. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">207,209</context>
+        </context-group>
+      
+      <target>To jeszcze nie jest adres. Naciśnij Tab, przecinek lub Enter, aby pisać dalej.</target></trans-unit>
+    <trans-unit id="mailCompose.that-is-not-an-address-2" datatype="html">
+        <source> That is not an address yet. Press Tab, comma or Enter to keep typing. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">263,265</context>
+        </context-group>
+      
+      <target>To jeszcze nie jest adres. Naciśnij Tab, przecinek lub Enter, aby pisać dalej.</target></trans-unit>
+    <trans-unit id="mailCompose.that-is-not-an-address-3" datatype="html">
+        <source> That is not an address yet. Press Tab, comma or Enter to keep typing. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">319,321</context>
+        </context-group>
+      
+      <target>To jeszcze nie jest adres. Naciśnij Tab, przecinek lub Enter, aby pisać dalej.</target></trans-unit>
+    <trans-unit id="mailCompose.the-event-is-created-in" datatype="html">
+        <source> The event is created in your default calendar and attached here as an invitation, so recipients can accept it. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">542,544</context>
+        </context-group>
+      
+      <target>Wydarzenie zostaje utworzone w twoim domyślnym kalendarzu i załączone tutaj jako zaproszenie, aby odbiorcy mogli je zaakceptować.</target></trans-unit>
+    <trans-unit id="mailCompose.this-folder-is-empty" datatype="html">
+        <source>This folder is empty.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">651,653</context>
+        </context-group>
+      
+      <target>Ten folder jest pusty.</target></trans-unit>
+    <trans-unit id="mailCompose.title" datatype="html">
+        <source>Title</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">547,548</context>
+        </context-group>
+      
+      <target>Tytuł</target></trans-unit>
+    <trans-unit id="mailReader.attachments" datatype="html">
+        <source> Attachments </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">203,204</context>
+        </context-group>
+      
+      <target>Załączniki</target></trans-unit>
+    <trans-unit id="mailReader.close" datatype="html">
+        <source>Close</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">264,266</context>
+        </context-group>
+      
+      <target>Zamknij</target></trans-unit>
+    <trans-unit id="mailReader.conversation" datatype="html">
+        <source>Conversation</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">81,82</context>
+        </context-group>
+      
+      <target>Rozmowa</target></trans-unit>
+    <trans-unit id="mailReader.details" datatype="html">
+        <source>Details</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">229,230</context>
+        </context-group>
+      
+      <target>Szczegóły</target></trans-unit>
+    <trans-unit id="mailReader.download" datatype="html">
+        <source>Download</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">248,249</context>
+        </context-group>
+      
+      <target>Pobierz</target></trans-unit>
+    <trans-unit id="mailReader.flag" datatype="html">
+        <source>Flag</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">148,149</context>
+        </context-group>
+      
+      <target>Oznacz</target></trans-unit>
+    <trans-unit id="mailReader.loading" datatype="html">
+        <source> Loading… </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">112,114</context>
+        </context-group>
+      
+      <target>Ładowanie…</target></trans-unit>
+    <trans-unit id="mailReader.move-to" datatype="html">
+        <source>Move to…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">132,133</context>
+        </context-group>
+      
+      <target>Przenieś do…</target></trans-unit>
+    <trans-unit id="mailReader.open-in-craft-label" datatype="html">
+        <source>Open in <x id="INTERPOLATION" equiv-text="{{ craft.label }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">251,252</context>
+        </context-group>
+      
+      <target>Otwórz w <x id="INTERPOLATION" equiv-text="{{ craft.label }}"/></target></trans-unit>
+    <trans-unit id="mailReader.read" datatype="html">
+        <source>Read</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">145,146</context>
+        </context-group>
+      
+      <target>Przeczytane</target></trans-unit>
+    <trans-unit id="mailReader.select-a-message-to-read" datatype="html">
+        <source>Select a message to read it.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">74,77</context>
+        </context-group>
+      
+      <target>Wybierz wiadomość, aby ją przeczytać.</target></trans-unit>
+    <trans-unit id="mailReader.this-message-has-no-readable" datatype="html">
+        <source>This message has no readable body.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">196,200</context>
+        </context-group>
+      
+      <target>Ta wiadomość nie ma czytelnej treści.</target></trans-unit>
+    <trans-unit id="mailReader.unflag" datatype="html">
+        <source>Unflag</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">148</context>
+        </context-group>
+      
+      <target>Usuń oznaczenie</target></trans-unit>
+    <trans-unit id="mailReader.unread" datatype="html">
+        <source>Unread</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">145</context>
+        </context-group>
+      
+      <target>Nieprzeczytane</target></trans-unit>
+    <trans-unit id="mailRules.actions" datatype="html">
+        <source>Actions</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">149,150</context>
+        </context-group>
+      
+      <target>Akcje</target></trans-unit>
+    <trans-unit id="mailRules.add-action" datatype="html">
+        <source>+ Add action</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">186,188</context>
+        </context-group>
+      
+      <target>+ Dodaj akcję</target></trans-unit>
+    <trans-unit id="mailRules.add-condition" datatype="html">
+        <source>+ Add condition</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">147,149</context>
+        </context-group>
+      
+      <target>+ Dodaj warunek</target></trans-unit>
+    <trans-unit id="mailRules.cancel" datatype="html">
+        <source> Cancel </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">201,202</context>
+        </context-group>
+      
+      <target>Anuluj</target></trans-unit>
+    <trans-unit id="mailRules.conditions-all-must-match" datatype="html">
+        <source>Conditions — all must match</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">101,103</context>
+        </context-group>
+      
+      <target>Warunki — wszystkie muszą pasować</target></trans-unit>
+    <trans-unit id="mailRules.delete" datatype="html">
+        <source>Delete</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">65,67</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="mailRules.e-g-invoices-to-the" datatype="html">
+        <source>e.g. Invoices to the archive</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">80,82</context>
+        </context-group>
+      
+      <target>np. Faktury do archiwum</target></trans-unit>
+    <trans-unit id="mailRules.edit" datatype="html">
+        <source>Edit</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">64,65</context>
+        </context-group>
+      
+      <target>Edytuj</target></trans-unit>
+    <trans-unit id="mailRules.edit-rule" datatype="html">
+        <source>Edit rule</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">73</context>
+        </context-group>
+      
+      <target>Edytuj regułę</target></trans-unit>
+    <trans-unit id="mailRules.header-name" datatype="html">
+        <source>Header name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">121,122</context>
+        </context-group>
+      
+      <target>Nazwa nagłówka</target></trans-unit>
+    <trans-unit id="mailRules.loading" datatype="html">
+        <source>Loading…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">39,40</context>
+        </context-group>
+      
+      <target>Ładowanie…</target></trans-unit>
+    <trans-unit id="mailRules.name" datatype="html">
+        <source> Name <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                class=&quot;rrule rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-normal focus:border-brand-500 focus:outline-none&quot;
+                i18n-placeholder=&quot;@@mailRules.e-g-invoices-to-the&quot; placeholder=&quot;e.g. Invoices to the archive&quot;
+                [ngModel]=&quot;d.name&quot;
+                (ngModelChange)=&quot;d.name = $event&quot;
+              /&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">77,84</context>
+        </context-group>
+      
+      <target>Nazwa <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                class=&quot;rrule rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-normal focus:border-brand-500 focus:outline-none&quot;
+                i18n-placeholder=&quot;@@mailRules.e-g-invoices-to-the&quot; placeholder=&quot;e.g. Invoices to the archive&quot;
+                [ngModel]=&quot;d.name&quot;
+                (ngModelChange)=&quot;d.name = $event&quot;
+              /&gt;"/></target></trans-unit>
+    <trans-unit id="mailRules.new-rule" datatype="html">
+        <source>New rule</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">73,75</context>
+        </context-group>
+      
+      <target>Nowa reguła</target></trans-unit>
+    <trans-unit id="mailRules.no-actions-the-rule-will" datatype="html">
+        <source>No actions — the rule will not save.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">183,186</context>
+        </context-group>
+      
+      <target>Brak akcji — reguła nie zostanie zapisana.</target></trans-unit>
+    <trans-unit id="mailRules.no-conditions-the-rule-will" datatype="html">
+        <source>No conditions — the rule will not save.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">144,147</context>
+        </context-group>
+      
+      <target>Brak warunków — reguła nie zostanie zapisana.</target></trans-unit>
+    <trans-unit id="mailRules.no-rules-yet-new-mail" datatype="html">
+        <source> No rules yet. New mail is filed in your Inbox. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">42,45</context>
+        </context-group>
+      
+      <target>Brak reguł. Nowa poczta jest archiwizowana w Odebranych.</target></trans-unit>
+    <trans-unit id="mailRules.priority" datatype="html">
+        <source> Priority <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                type=&quot;number&quot;
+                min=&quot;0&quot;
+                class=&quot;rrule w-24 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-normal focus:border-brand-500 focus:outline-none&quot;
+                [ngModel]=&quot;d.priority&quot;
+                (ngModelChange)=&quot;setPriority(d, $event)&quot;
+              /&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">86,94</context>
+        </context-group>
+      
+      <target>Priorytet <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                type=&quot;number&quot;
+                min=&quot;0&quot;
+                class=&quot;rrule w-24 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-normal focus:border-brand-500 focus:outline-none&quot;
+                [ngModel]=&quot;d.priority&quot;
+                (ngModelChange)=&quot;setPriority(d, $event)&quot;
+              /&gt;"/></target></trans-unit>
+    <trans-unit id="mailRules.priority-r-priority" datatype="html">
+        <source>priority <x id="INTERPOLATION" equiv-text="{{ r.priority }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">61,62</context>
+        </context-group>
+      
+      <target>priorytet <x id="INTERPOLATION" equiv-text="{{ r.priority }}"/></target></trans-unit>
+    <trans-unit id="mailRules.remove" datatype="html">
+        <source> Remove </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">139,140</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="mailRules.remove-2" datatype="html">
+        <source> Remove </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">178,179</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="mailRules.rules" datatype="html">
+        <source>Rules</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">19,20</context>
+        </context-group>
+      
+      <target>Reguły</target></trans-unit>
+    <trans-unit id="mailRules.rules-run-in-priority-order" datatype="html">
+        <source> Rules run in priority order on every arriving message. When all of a rule&apos;s conditions match, its actions run. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">21,24</context>
+        </context-group>
+      
+      <target>Reguły są uruchamiane w kolejności priorytetu przy każdej nadchodzącej wiadomości. Gdy wszystkie warunki reguły pasują, jej akcje są wykonywane.</target></trans-unit>
+    <trans-unit id="mailRules.save-rule" datatype="html">
+        <source>Save rule</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">194,196</context>
+        </context-group>
+      
+      <target>Zapisz regułę</target></trans-unit>
+    <trans-unit id="mailRules.saving" datatype="html">
+        <source>Saving…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.rules.component.ts</context>
+          <context context-type="linenumber">194</context>
+        </context-group>
+      
+      <target>Zapisywanie…</target></trans-unit>
+    <trans-unit id="profile.out-of-office" datatype="html">
+        <source>Out of office</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/profile/profile.component.ts</context>
+          <context context-type="linenumber">267,268</context>
+        </context-group>
+      
+      <target>Poza biurem</target></trans-unit>
+    <trans-unit id="pstImport.back-to-mail" datatype="html">
+        <source> Back to mail </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import.component.ts</context>
+          <context context-type="linenumber">27,29</context>
+        </context-group>
+      
+      <target>Wróć do poczty</target></trans-unit>
+    <trans-unit id="pstImport.import-from-a-pst-ost" datatype="html">
+        <source>Import from a PST/OST file</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import.component.ts</context>
+          <context context-type="linenumber">15,17</context>
+        </context-group>
+      
+      <target>Importuj z pliku PST/OST</target></trans-unit>
+    <trans-unit id="pstImport.remote-imap" datatype="html">
+        <source> Remote IMAP </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import.component.ts</context>
+          <context context-type="linenumber">21,23</context>
+        </context-group>
+      
+      <target>Zdalny IMAP</target></trans-unit>
+    <trans-unit id="pstImportPanel.a-new-folder-is-created" datatype="html">
+        <source>A new folder is created if it does not exist.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">196,199</context>
+        </context-group>
+      
+      <target>Nowy folder zostaje utworzony, jeśli nie istnieje.</target></trans-unit>
+    <trans-unit id="pstImportPanel.all" datatype="html">
+        <source>All</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">139,140</context>
+        </context-group>
+      
+      <target>Wszystkie</target></trans-unit>
+    <trans-unit id="pstImportPanel.appointments-and-contacts" datatype="html">
+        <source>Appointments and contacts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">203,204</context>
+        </context-group>
+      
+      <target>Spotkania i kontakty</target></trans-unit>
+    <trans-unit id="pstImportPanel.appointments-and-contacts-go-into" datatype="html">
+        <source> Appointments and contacts go into this mailbox&apos;s default calendar and personal address book. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">128,132</context>
+        </context-group>
+      
+      <target>Spotkania i kontakty trafiają do domyślnego kalendarza i osobistej książki adresowej tej skrzynki.</target></trans-unit>
+    <trans-unit id="pstImportPanel.appts" datatype="html">
+        <source>Appts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">153,154</context>
+        </context-group>
+      
+      <target>Spotkania</target></trans-unit>
+    <trans-unit id="pstImportPanel.batches-already-committed-are-kept" datatype="html">
+        <source> Batches already committed are kept. If the page is closed, open the file again and run the import: items already imported are skipped. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">265,268</context>
+        </context-group>
+      
+      <target>Zatwierdzone partie są zachowywane. Jeśli zamkniesz stronę, otwórz plik ponownie i uruchom import: już zaimportowane elementy są pomijane.</target></trans-unit>
+    <trans-unit id="pstImportPanel.choose-an-outlook-data-file" datatype="html">
+        <source>Choose an Outlook data file</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">52,54</context>
+        </context-group>
+      
+      <target>Wybierz plik danych Outlook</target></trans-unit>
+    <trans-unit id="pstImportPanel.choose-another-file" datatype="html">
+        <source> Choose another file </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">105,107</context>
+        </context-group>
+      
+      <target>Wybierz inny plik</target></trans-unit>
+    <trans-unit id="pstImportPanel.choose-the-target-mailbox-first" datatype="html">
+        <source>Choose the target mailbox first.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">288,294</context>
+        </context-group>
+      
+      <target>Najpierw wybierz docelową skrzynkę.</target></trans-unit>
+    <trans-unit id="pstImportPanel.contacts" datatype="html">
+        <source>Contacts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">154,156</context>
+        </context-group>
+      
+      <target>Kontakty</target></trans-unit>
+    <trans-unit id="pstImportPanel.destination-folder" datatype="html">
+        <source>Destination folder</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">182,184</context>
+        </context-group>
+      
+      <target>Folder docelowy</target></trans-unit>
+    <trans-unit id="pstImportPanel.do-not-close-this-page" datatype="html">
+        <source> Do not close this page while the import runs. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">262,264</context>
+        </context-group>
+      
+      <target>Nie zamykaj tej strony podczas importu.</target></trans-unit>
+    <trans-unit id="pstImportPanel.each-selected-folder-keeps-its" datatype="html">
+        <source> Each selected folder keeps its name under the destination folder. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">144,146</context>
+        </context-group>
+      
+      <target>Każdy wybrany folder zachowuje swoją nazwę pod folderem docelowym.</target></trans-unit>
+    <trans-unit id="pstImportPanel.importing" datatype="html">
+        <source>Importing…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">285</context>
+        </context-group>
+      
+      <target>Importowanie…</target></trans-unit>
+    <trans-unit id="pstImportPanel.mail" datatype="html">
+        <source>Mail</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">152,153</context>
+        </context-group>
+      
+      <target>Poczta</target></trans-unit>
+    <trans-unit id="pstImportPanel.mail-folders" datatype="html">
+        <source>Mail folders</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">137,138</context>
+        </context-group>
+      
+      <target>Foldery pocztowe</target></trans-unit>
+    <trans-unit id="pstImportPanel.ost" datatype="html">
+        <source>.ost</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">55</context>
+        </context-group>
+      
+      <target>.ost</target></trans-unit>
+    <trans-unit id="pstImportPanel.pst" datatype="html">
+        <source>.pst</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">54</context>
+        </context-group>
+      
+      <target>.pst</target></trans-unit>
+    <trans-unit id="pstImportPanel.reading-the-archive" datatype="html">
+        <source>Reading the archive…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">80,81</context>
+        </context-group>
+      
+      <target>Odczytywanie archiwum…</target></trans-unit>
+    <trans-unit id="pstImportPanel.select-file" datatype="html">
+        <source> Select file </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">63,65</context>
+        </context-group>
+      
+      <target>Wybierz plik</target></trans-unit>
+    <trans-unit id="pstImportPanel.source-folder" datatype="html">
+        <source>Source folder</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">151,152</context>
+        </context-group>
+      
+      <target>Folder źródłowy</target></trans-unit>
+    <trans-unit id="pstImportPanel.start-import" datatype="html">
+        <source>Start import</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">285,287</context>
+        </context-group>
+      
+      <target>Uruchom import</target></trans-unit>
+    <trans-unit id="pstImportPanel.target-mailbox" datatype="html">
+        <source>Target mailbox</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/pst-import-panel.component.ts</context>
+          <context context-type="linenumber">112,114</context>
+        </context-group>
+      
+      <target>Docelowa skrzynka</target></trans-unit>
+    <trans-unit id="resetPassword.back-to-sign-in" datatype="html">
+        <source>Back to sign in</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/reset-password/reset-password.component.ts</context>
+          <context context-type="linenumber">72,77</context>
+        </context-group>
+      
+      <target>Wróć do logowania</target></trans-unit>
+    <trans-unit id="resetPassword.choose-a-new-password" datatype="html">
+        <source>Choose a new password</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/reset-password/reset-password.component.ts</context>
+          <context context-type="linenumber">13,16</context>
+        </context-group>
+      
+      <target>Wybierz nowe hasło</target></trans-unit>
+    <trans-unit id="resetPassword.confirm-password" datatype="html">
+        <source> Confirm password <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                name=&quot;confirm&quot;
+                [(ngModel)]=&quot;confirm&quot;
+                type=&quot;password&quot;
+                autocomplete=&quot;new-password&quot;
+                required
+                class=&quot;mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200&quot;
+              /&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/reset-password/reset-password.component.ts</context>
+          <context context-type="linenumber">47,56</context>
+        </context-group>
+      
+      <target>Potwierdź hasło <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                name=&quot;confirm&quot;
+                [(ngModel)]=&quot;confirm&quot;
+                type=&quot;password&quot;
+                autocomplete=&quot;new-password&quot;
+                required
+                class=&quot;mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200&quot;
+              /&gt;"/></target></trans-unit>
+    <trans-unit id="resetPassword.go-to-sign-in" datatype="html">
+        <source>Go to sign in</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/reset-password/reset-password.component.ts</context>
+          <context context-type="linenumber">22,25</context>
+        </context-group>
+      
+      <target>Przejdź do logowania</target></trans-unit>
+    <trans-unit id="resetPassword.new-password" datatype="html">
+        <source> New password <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                name=&quot;password&quot;
+                [(ngModel)]=&quot;password&quot;
+                type=&quot;password&quot;
+                autocomplete=&quot;new-password&quot;
+                minlength=&quot;8&quot;
+                required
+                class=&quot;mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200&quot;
+              /&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/reset-password/reset-password.component.ts</context>
+          <context context-type="linenumber">35,45</context>
+        </context-group>
+      
+      <target>Nowe hasło <x id="TAG_INPUT" ctype="x-input" equiv-text="&lt;input
+                name=&quot;password&quot;
+                [(ngModel)]=&quot;password&quot;
+                type=&quot;password&quot;
+                autocomplete=&quot;new-password&quot;
+                minlength=&quot;8&quot;
+                required
+                class=&quot;mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200&quot;
+              /&gt;"/></target></trans-unit>
+    <trans-unit id="resetPassword.passwords-do-not-match" datatype="html">
+        <source>Passwords do not match.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/reset-password/reset-password.component.ts</context>
+          <context context-type="linenumber">58,61</context>
+        </context-group>
+      
+      <target>Hasła nie są zgodne.</target></trans-unit>
+    <trans-unit id="resetPassword.save-new-password" datatype="html">
+        <source>Save new password</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/reset-password/reset-password.component.ts</context>
+          <context context-type="linenumber">64,66</context>
+        </context-group>
+      
+      <target>Zapisz nowe hasło</target></trans-unit>
+    <trans-unit id="resetPassword.saving" datatype="html">
+        <source>Saving…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/reset-password/reset-password.component.ts</context>
+          <context context-type="linenumber">64</context>
+        </context-group>
+      
+      <target>Zapisywanie…</target></trans-unit>
+    <trans-unit id="resetPassword.your-password-has-been-updated" datatype="html">
+        <source> Your password has been updated. You can sign in now. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/reset-password/reset-password.component.ts</context>
+          <context context-type="linenumber">17,19</context>
+        </context-group>
+      
+      <target>Twoje hasło zostało zaktualizowane. Możesz się teraz zalogować.</target></trans-unit>
+    <trans-unit id="secondFactor.enter-the-6-digit-code" datatype="html">
+        <source> Enter the 6-digit code from your authenticator app. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/second-factor/second-factor.component.ts</context>
+          <context context-type="linenumber">15,19</context>
+        </context-group>
+      
+      <target>Wpisz 6-cyfrowy kod z aplikacji uwierzytelniającej.</target></trans-unit>
+    <trans-unit id="secondFactor.two-step-verification" datatype="html">
+        <source>Two-step verification</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/second-factor/second-factor.component.ts</context>
+          <context context-type="linenumber">13,14</context>
+        </context-group>
+      
+      <target>Weryfikacja dwuetapowa</target></trans-unit>
+    <trans-unit id="secondFactor.verify-and-sign-in" datatype="html">
+        <source>Verify and sign in</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/second-factor/second-factor.component.ts</context>
+          <context context-type="linenumber">38,41</context>
+        </context-group>
+      
+      <target>Zweryfikuj i zaloguj</target></trans-unit>
+    <trans-unit id="secondFactor.verifying" datatype="html">
+        <source>Verifying…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/second-factor/second-factor.component.ts</context>
+          <context context-type="linenumber">38</context>
+        </context-group>
+      
+      <target>Weryfikowanie…</target></trans-unit>
+    <trans-unit id="signature.an-image-pasted-here-is" datatype="html">
+        <source> An image pasted here is sent as a proper part of the message rather than as inline text, so it displays in Outlook and other clients. Inline images make the message larger by about a third, so a logo is worth it and a screenshot often is not. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/signature.component.ts</context>
+          <context context-type="linenumber">82,85</context>
+        </context-group>
+      
+      <target>Obraz wklejony tutaj jest wysyłany jako odrębna część wiadomości, a nie tekst wbudowany, więc wyświetla się w Outlook i innych klientach. Obrazy wbudowane powiększają wiadomość o około jedną trzecią, więc logo jest warte, a zrzut ekranu często nie.</target></trans-unit>
+    <trans-unit id="signature.appended-to-the-bottom-of" datatype="html">
+        <source> Appended to the bottom of every message you send. It is not added to drafts, so a draft you save repeatedly does not collect copies of it. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/signature.component.ts</context>
+          <context context-type="linenumber">49,54</context>
+        </context-group>
+      
+      <target>Dodawana na dole każdej wysyłanej wiadomości. Nie jest dodawany do szkiców, więc kilka razy zapisany szkic nie gromadzi kopii.</target></trans-unit>
+    <trans-unit id="signature.as-a-plain-text-reader" datatype="html">
+        <source>As a plain-text reader will see it</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/signature.component.ts</context>
+          <context context-type="linenumber">76,77</context>
+        </context-group>
+      
+      <target>Tak zobaczy to czytnik zwykłego tekstu</target></trans-unit>
+    <trans-unit id="signature.back-to-mail" datatype="html">
+        <source> Back to mail </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/signature.component.ts</context>
+          <context context-type="linenumber">44,46</context>
+        </context-group>
+      
+      <target>Wróć do poczty</target></trans-unit>
+    <trans-unit id="signature.loading-your-signature" datatype="html">
+        <source>Loading your signature…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/signature.component.ts</context>
+          <context context-type="linenumber">66,68</context>
+        </context-group>
+      
+      <target>Ładowanie twojego podpisu…</target></trans-unit>
+    <trans-unit id="signature.remove" datatype="html">
+        <source> Remove </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/signature.component.ts</context>
+          <context context-type="linenumber">103,104</context>
+        </context-group>
+      
+      <target>Usuń</target></trans-unit>
+    <trans-unit id="signature.save-signature" datatype="html">
+        <source>Save signature</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/signature.component.ts</context>
+          <context context-type="linenumber">94,96</context>
+        </context-group>
+      
+      <target>Zapisz podpis</target></trans-unit>
+    <trans-unit id="signature.saving" datatype="html">
+        <source>Saving…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/signature.component.ts</context>
+          <context context-type="linenumber">94</context>
+        </context-group>
+      
+      <target>Zapisywanie…</target></trans-unit>
+    <trans-unit id="signature.signature" datatype="html">
+        <source>Signature</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/signature.component.ts</context>
+          <context context-type="linenumber">39,40</context>
+        </context-group>
+      
+      <target>Podpis</target></trans-unit>
+    <trans-unit id="signature.signature-saved" datatype="html">
+        <source> Signature saved. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/signature.component.ts</context>
+          <context context-type="linenumber">60,64</context>
+        </context-group>
+      
+      <target>Podpis zapisany.</target></trans-unit>
+    <trans-unit id="title.adminHealth" datatype="html">
+        <source>Health</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.routes.ts</context>
+          <context context-type="linenumber">222</context>
+        </context-group>
+      
+      <target>Stan systemu</target></trans-unit>
     </body>
   </file>
 </xliff>
