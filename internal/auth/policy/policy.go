@@ -59,7 +59,8 @@ type Principal struct {
 	// pairing for the domain_admin source; the field is carried so that
 	// decisions do not have to re-derive it.
 	MailboxEnabled bool
-	// IsDomainAdmin says this principal administers the domain. It is a grant
+	// IsDomainAdmin is the global administrator grant: it administers the
+	// whole installation, including every domain and organization. It is a grant
 	// and not a source, because administering mail and receiving mail are
 	// independent: the small deployment's administrator is usually a mailbox
 	// holder, and SourceDomainAdmin exists for the opposite shape, the
@@ -203,7 +204,9 @@ var mailLogons = []Action{
 	ActionSendMail, ActionReadMailbox, ActionManageMailbox,
 }
 
-// DomainAdmin reports whether this principal administers the domain.
+// DomainAdmin reports whether this principal is a global administrator. An
+// organization administrator is a workgroup membership row and is not this
+// role: the admin service resolves that smaller scope from the database.
 //
 // The grant and the source are both honoured, and the union is deliberate
 // rather than redundant. A domain_admin row is an administrator by definition,

@@ -10,8 +10,10 @@
 //
 // Two things are true of every operation here:
 //
-//   - It is refused unless the caller is a domain admin, checked through
-//     policy.Principal rather than by reading the request.
+//   - It is refused unless the caller is a global administrator, or an
+//     administrator of the organization whose domains the record is in. The
+//     scope is resolved through policy.Principal rather than read from the
+//     request, so the same rule holds for every caller.
 //   - It is written to the audit log in the same transaction as the change it
 //     describes, so a change that is not recorded cannot have happened, and a
 //     record that was written is not evidence of a change that was rolled
@@ -191,8 +193,11 @@ func New(opts Options) (*Service, error) {
 	}, nil
 }
 
-// requireAdmin refuses anything that is not a domain admin. Every exported
-// method calls it first, so a new endpoint cannot forget.
+// requireAdmin refuses anything that is not a global administrator. It gates
+// the installation-wide surfaces — domains, organizations, the audit log, the
+// queue and impersonation. User, alias and shared-mailbox operations resolve
+// adminScope instead, which admits an organization administrator for the
+// domains their organization owns.
 func requireAdmin(actor policy.Principal) error {
 	if err := actor.Can(policy.ActionAdminister); err != nil {
 		return fmt.Errorf("%w: %s", ErrDenied, err)
