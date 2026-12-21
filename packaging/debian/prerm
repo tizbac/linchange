@@ -2,11 +2,29 @@
 # linchange prerm.
 set -e
 
+# The service is stopped here on upgrade as well as on removal, so a running
+# process does not hold the sockets across the unpack. postinst cannot then use
+# "is it running" to decide whether to start it again: the stop already made
+# that false. The marker records the state the operator left the service in,
+# and postinst restarts it only when this file says it was running.
+STATE=/var/lib/linchange/.upgrade-active
+
 case "$1" in
-    remove|purge|upgrade|deconfigure)
-        # Stopping on upgrade as well as removal: the new version is started
-        # again from postinst, and a running service would hold its sockets
-        # across the unpack.
+    remove|purge|deconfigure)
+        rm -f "$STATE"
+        if command -v systemctl >/dev/null 2>&1; then
+            systemctl stop linchange >/dev/null 2>&1 || true
+        fi
+        ;;
+    upgrade)
+        # Remember whether the service was active before stopping it. An
+        # inactive service (the operator stopped it) must stay stopped.
+        if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet linchange 2>/dev/null; then
+            mkdir -p /var/lib/linchange 2>/dev/null || true
+            : > "$STATE" 2>/dev/null || true
+        else
+            rm -f "$STATE"
+        fi
         if command -v systemctl >/dev/null 2>&1; then
             systemctl stop linchange >/dev/null 2>&1 || true
         fi

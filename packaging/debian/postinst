@@ -9,6 +9,15 @@ set -e
 
 CONFIG=/etc/linchange/linchange.yaml
 EXAMPLE=/etc/linchange/linchange.example.yaml
+# prerm records whether the service was running before it stopped it for the
+# upgrade; restoring that state is what makes an upgrade restart the service
+# without also starting one the operator had deliberately stopped.
+STATE=/var/lib/linchange/.upgrade-active
+# Whether the unit was enabled before this script enabled it. An upgrade from a
+# version whose prerm predates the marker still left the unit enabled, and an
+# enabled unit is the installation's own statement that the service should be
+# running; this is what lets the first upgrade from such a package restart too.
+ENABLED_BEFORE=0
 
 # ensure_postgres starts PostgreSQL if it is installed and waits for it,
 # because dpkg may configure linchange before PostgreSQL's own postinst has
@@ -62,6 +71,12 @@ case "$1" in
             # systemd is installed but is not PID 1 - must not fail the
             # install: the unit file is on disk and the next boot picks it up.
             systemctl daemon-reload >/dev/null 2>&1 || true
+            # Remember the previous state before enabling: enabling every unit
+            # on install would otherwise look like an operator request to start
+            # it, which a fresh install must not mistake for an upgrade restart.
+            if systemctl is-enabled --quiet linchange 2>/dev/null; then
+                ENABLED_BEFORE=1
+            fi
             # Enabled but not started: the service cannot start before the
             # configuration and the database exist.
             systemctl enable linchange >/dev/null 2>&1 || true
@@ -97,11 +112,18 @@ case "$1" in
             echo "    Interactive:  linchange setup --config $CONFIG"
             echo "    Example file: $EXAMPLE"
             echo "    Then:         systemctl start linchange"
-        elif command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet linchange 2>/dev/null; then
-            # An upgrade of a running service: policy is to restart it with
-            # the new binary rather than leave the old one running.
-            systemctl restart linchange >/dev/null 2>&1 || true
+        elif command -v systemctl >/dev/null 2>&1; then
+            # On an upgrade the service was running when prerm stopped it, and
+            # the marker says so. A service that is still active (an upgrade
+            # path that did not stop it), or one whose unit was already enabled
+            # by an older package, is restarted too. A configuration is
+            # required: without one the service has nothing to start with.
+            if [ -e "$STATE" ] || [ "$ENABLED_BEFORE" = 1 ] ||
+               systemctl is-active --quiet linchange 2>/dev/null; then
+                systemctl restart linchange >/dev/null 2>&1 || true
+            fi
         fi
+        rm -f "$STATE" 2>/dev/null || true
         ;;
     abort-upgrade|abort-remove|abort-deconfigure)
         ;;
