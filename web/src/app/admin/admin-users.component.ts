@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AdminApi } from '../core/admin/admin-api';
 import { User, formatBytes } from '../core/admin/admin.models';
+import { AuthService } from '../core/auth/auth.service';
 import { errorMessage } from '../core/http-error';
 import {
   AdminButton,
@@ -46,6 +47,10 @@ import { AdminListFooter, AdminSearch } from '../core/admin/admin-list';
 export class AdminUsersComponent implements OnInit {
   private readonly api = inject(AdminApi);
   private readonly router = inject(Router);
+  // The installation-wide grant is what may be handed out here; an
+  // organization administrator does not see the control, and the server
+  // refuses it anyway.
+  protected readonly auth = inject(AuthService);
 
   protected readonly head = tableHeadClass;
   protected readonly cell = tableCellClass;
@@ -214,7 +219,7 @@ export class AdminUsersComponent implements OnInit {
   // where it can succeed rather than showing a control whose failure teaches
   // nothing.
   protected canGrantAdmin(u: User): boolean {
-    return u.source !== 'shared' && u.source !== 'domain_admin';
+    return this.auth.isDomainAdmin() && u.source !== 'shared' && u.source !== 'domain_admin';
   }
 
   // toggleAdmin grants or takes back the right to administer the domain.

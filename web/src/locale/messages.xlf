@@ -104,84 +104,84 @@
         <source> Back to mailboxes </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">50,52</context>
+          <context context-type="linenumber">51,53</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.sent-today-u-daily-send" datatype="html">
         <source> Sent today: <x id="INTERPOLATION" equiv-text="{{ u.daily_send_used }}"/> of <x id="INTERPOLATION_1" equiv-text="{{ u.effective_daily_send_limit &gt; 0 ? u.effective_daily_send_limit : &apos;unlimited&apos; }}"/>. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">88,90</context>
+          <context context-type="linenumber">89,91</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.utc" datatype="html">
         <source>UTC</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">94</context>
+          <context context-type="linenumber">95</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.en" datatype="html">
         <source>en</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">97</context>
+          <context context-type="linenumber">98</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.may-administer-this-domain" datatype="html">
         <source> May administer this domain <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;block text-xs text-slate-500&quot;&gt;"/> A domain_admin source always holds this; a shared mailbox never can. <x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">107,111</context>
+          <context context-type="linenumber">108,112</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.save-changes" datatype="html">
         <source>Save changes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">115,116</context>
+          <context context-type="linenumber">116,117</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.disable-account" datatype="html">
         <source>Disable account</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">117</context>
+          <context context-type="linenumber">118</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.enable-account" datatype="html">
         <source>Enable account</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">117,119</context>
+          <context context-type="linenumber">118,120</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.set-password" datatype="html">
         <source>Set password</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">144,146</context>
+          <context context-type="linenumber">145,147</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.send-a-single-use-set" datatype="html">
         <source> Send a single-use set-password link to the personal email. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">148,150</context>
+          <context context-type="linenumber">149,151</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.send-invitation" datatype="html">
         <source> Send invitation </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">154,155</context>
+          <context context-type="linenumber">155,156</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminUserEdit.set-a-personal-email-first" datatype="html">
         <source>Set a personal email first.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-user-edit.component.ts</context>
-          <context context-type="linenumber">157,160</context>
+          <context context-type="linenumber">158,161</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.organizations" datatype="html">
@@ -1019,98 +1019,98 @@
         <source>Organizations</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">177</context>
+          <context context-type="linenumber">178</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminOrganization" datatype="html">
         <source>Organization</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">183</context>
+          <context context-type="linenumber">185</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminThemes" datatype="html">
         <source>Themes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">188</context>
+          <context context-type="linenumber">191</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminDomains" datatype="html">
         <source>Domains</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">193</context>
+          <context context-type="linenumber">197</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminUsers" datatype="html">
         <source>Users</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">198</context>
+          <context context-type="linenumber">202</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminUserEdit" datatype="html">
         <source>Edit mailbox</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">204</context>
+          <context context-type="linenumber">208</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminAliases" datatype="html">
         <source>Aliases</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">209</context>
+          <context context-type="linenumber">213</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminSharedMailboxes" datatype="html">
         <source>Shared mailboxes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">215</context>
+          <context context-type="linenumber">219</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminImpersonation" datatype="html">
         <source>Impersonation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">221</context>
+          <context context-type="linenumber">226</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminQueue" datatype="html">
         <source>Outbound queue</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">226</context>
+          <context context-type="linenumber">232</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminHealth" datatype="html">
         <source>Health</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">231</context>
+          <context context-type="linenumber">238</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminAudit" datatype="html">
         <source>Audit log</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">236</context>
+          <context context-type="linenumber">244</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminPstImports" datatype="html">
         <source>PST import</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">242</context>
+          <context context-type="linenumber">251</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminImports" datatype="html">
         <source>Imports</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">247</context>
+          <context context-type="linenumber">257</context>
         </context-group>
       </trans-unit>
       <trans-unit id="theme.light" datatype="html">
@@ -2240,77 +2240,77 @@
         <source>Domains</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">10</context>
+          <context context-type="linenumber">11</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminNav.organizations" datatype="html">
         <source>Organizations</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">11</context>
+          <context context-type="linenumber">12</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminNav.themes" datatype="html">
         <source>Themes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">12</context>
+          <context context-type="linenumber">13</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminNav.users" datatype="html">
         <source>Users</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">13</context>
+          <context context-type="linenumber">14</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminNav.aliases" datatype="html">
         <source>Aliases</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">14</context>
+          <context context-type="linenumber">15</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminNav.sharedMailboxes" datatype="html">
         <source>Shared mailboxes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">15</context>
+          <context context-type="linenumber">16</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminNav.imports" datatype="html">
         <source>Imports</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">16</context>
+          <context context-type="linenumber">17</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminNav.impersonation" datatype="html">
         <source>Impersonation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">17</context>
+          <context context-type="linenumber">18</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminNav.queue" datatype="html">
         <source>Outbound queue</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">18</context>
+          <context context-type="linenumber">19</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminNav.health" datatype="html">
         <source>Health</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">19</context>
+          <context context-type="linenumber">20</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminNav.audit" datatype="html">
         <source>Audit log</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/admin/admin-nav.component.ts</context>
-          <context context-type="linenumber">20</context>
+          <context context-type="linenumber">21</context>
         </context-group>
       </trans-unit>
       <trans-unit id="partStat.needsAction" datatype="html">

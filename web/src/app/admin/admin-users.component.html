@@ -63,7 +63,9 @@
               <select class="{{ inputClass }}" name="source" [(ngModel)]="draft.source">
                 <option value="local">local — a password is stored here</option>
                 <option value="ldap">ldap — authenticated by a directory</option>
-                <option value="domain_admin">domain_admin — administers mail, holds none</option>
+                @if (auth.isDomainAdmin()) {
+                  <option value="domain_admin">domain_admin — administers mail, holds none</option>
+                }
               </select>
             </admin-field>
             <admin-field
@@ -101,22 +103,24 @@
                 placeholder="inherit domain limit"
               />
             </admin-field>
-            <label class="sm:col-span-2 flex items-start gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                name="isDomainAdmin"
-                class="mt-0.5 h-4 w-4 rounded border-slate-300"
-                [(ngModel)]="draft.isDomainAdmin"
-              />
-              <span>
-                May administer this domain
-                <span class="block text-xs text-slate-500">
-                  Gives access to these administration pages. It is a permission rather than a kind
-                  of account, so a user can hold a mailbox and administer at the same time. A
-                  domain_admin source always has it and needs nothing set here.
+            @if (auth.isDomainAdmin()) {
+              <label class="sm:col-span-2 flex items-start gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  name="isDomainAdmin"
+                  class="mt-0.5 h-4 w-4 rounded border-slate-300"
+                  [(ngModel)]="draft.isDomainAdmin"
+                />
+                <span>
+                  May administer this domain
+                  <span class="block text-xs text-slate-500">
+                    Gives access to these administration pages. It is a permission rather than a kind
+                    of account, so a user can hold a mailbox and administer at the same time. A
+                    domain_admin source always has it and needs nothing set here.
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+            }
             <div class="sm:col-span-2 flex items-center gap-3">
               <admin-button variant="primary" type="submit" [disabled]="busy()">
                 Create the mailbox

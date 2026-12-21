@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AdminApi } from '../core/admin/admin-api';
 import { User, formatBytes } from '../core/admin/admin.models';
+import { AuthService } from '../core/auth/auth.service';
 import { errorMessage } from '../core/http-error';
 import {
   AdminButton,
@@ -95,7 +96,7 @@ import { AdminPageComponent } from '../core/admin/admin-page.component';
               <admin-field label="Language" hint="The UI language for this account: en or it.">
                 <input class="{{ inputClass }}" name="language" [(ngModel)]="language" i18n-placeholder="@@adminUserEdit.en" placeholder="en" />
               </admin-field>
-              @if (u.source !== 'shared' && u.source !== 'domain_admin') {
+              @if (auth.isDomainAdmin() && u.source !== 'shared' && u.source !== 'domain_admin') {
                 <label class="sm:col-span-2 flex items-start gap-2 text-sm text-slate-700">
                   <input
                     type="checkbox"
@@ -165,6 +166,7 @@ import { AdminPageComponent } from '../core/admin/admin-page.component';
   `,
 })
 export class AdminUserEditComponent implements OnInit {
+  protected readonly auth = inject(AuthService);
   private readonly api = inject(AdminApi);
   private readonly route = inject(ActivatedRoute);
 
