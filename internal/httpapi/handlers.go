@@ -196,8 +196,17 @@ type meResponse struct {
 	Enabled        bool   `json:"enabled"`
 	MailboxEnabled bool   `json:"mailbox_enabled"`
 	// IsDomainAdmin lets the client decide whether to offer administration at
-	// all, without a failing request being the way it finds out.
+	// all, without a failing request being the way it finds out. It is the
+	// installation-wide (global) administrator grant.
 	IsDomainAdmin bool `json:"is_domain_admin"`
+	// IsOrgAdmin says the caller administers at least one organization. An
+	// organization administrator reaches the user, alias and shared-mailbox
+	// pages for the domains named in AdminDomains, and nothing installation-wide.
+	IsOrgAdmin bool `json:"is_org_admin"`
+	// AdminDomains are the domains the caller administers as an organization
+	// administrator; empty for a global administrator, whose scope is every
+	// domain.
+	AdminDomains []string `json:"admin_domains,omitempty"`
 	// Impersonating is the user a domain admin is acting as, or empty. It is
 	// read from the session row rather than the token because the session is
 	// the authority: revoking the session is what ends an impersonation.
@@ -243,6 +252,15 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		Impersonating:              session.Impersonating,
 		MustChangePassword:         principal.MustChangePassword,
 		ImpersonationRequiresGrant: s.policies.Impersonation.RequireGrant,
+	}
+	// An organization administrator is a workgroup member with the admin role;
+	// the domains that organization owns are their whole scope. A global
+	// administrator does not need the list: their scope is the installation.
+	if !out.IsDomainAdmin {
+		if domains, err := s.workgroups.AdministeredDomains(r.Context(), s.db, principal.Address); err == nil && len(domains) > 0 {
+			out.IsOrgAdmin = true
+			out.AdminDomains = domains
+		}
 	}
 	// The display name is decoration, so a lookup that fails must not fail the
 	// request: the client can render an address on its own.

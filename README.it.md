@@ -73,7 +73,10 @@ chat, riunioni o rubriche da installare: tutto è nello stesso server.
   dell'amministratore di dominio con motivo registrato.
 - Amministrazione di domini, utenti, alias, caselle condivise, workgroup,
   gruppi, quote, autorizzazioni di impersonificazione, coda di invio, registro
-  di audit e importazioni.
+  di audit e importazioni. Due ruoli vi accedono: l'amministratore globale
+  (`is_domain_admin`) vede tutte le pagine, mentre l'amministratore di
+  organizzazione gestisce solo utenti, alias e caselle condivise nei domini
+  della propria organizzazione.
 - Un'organizzazione può caricare un logo dall'amministrazione; sostituisce il
   nome nella barra superiore e compare in cima alle sue sale riunioni.
 

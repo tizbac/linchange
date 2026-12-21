@@ -337,21 +337,22 @@ func (s *Service) DeleteDomainHeaderRule(ctx context.Context, actor policy.Princ
 
 // CreateAlias adds an alias with one or more targets.
 func (s *Service) CreateAlias(ctx context.Context, actor policy.Principal, req store.CreateAliasRequest) error {
-	if err := requireAdmin(actor); err != nil {
-		return err
-	}
 	if err := validAddress(req.Address); err != nil {
 		return err
 	}
 	if len(req.Targets) == 0 {
 		return ErrInvalid
 	}
-	for _, t := range req.Targets {
-		if t.TargetAddress != nil {
-			if err := validAddress(*t.TargetAddress); err != nil {
-				return err
-			}
-		}
+	scope, err := s.adminScope(ctx, actor)
+	if err != nil {
+		return err
+	}
+	if !scope.allows(req.Address) {
+		return fmt.Errorf("%w: %s is outside the domains of the organizations %s administers",
+			ErrDenied, req.Address, actor.Address)
+	}
+	if err := s.validateAliasTargets(ctx, actor, scope, req.Targets); err != nil {
+		return err
 	}
 	return store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
 		if err := s.aliases.Create(ctx, q, req); err != nil {
@@ -374,17 +375,58 @@ func (s *Service) CreateAlias(ctx context.Context, actor policy.Principal, req s
 	})
 }
 
-// ListAliases returns every alias.
+// validateAliasTargets checks that every target is inside the actor's scope.
+// An organization administrator may create aliases for their own organization,
+// not ones that deliver another customer's mail: both a user or shared-mailbox
+// target outside the administered domains and a workgroup they do not administer
+// are refused.
+func (s *Service) validateAliasTargets(ctx context.Context, actor policy.Principal, scope adminScope, targets []store.AliasTargetRequest) error {
+	for _, t := range targets {
+		if t.TargetAddress != nil {
+			if err := validAddress(*t.TargetAddress); err != nil {
+				return err
+			}
+			if !scope.allows(*t.TargetAddress) {
+				return fmt.Errorf("%w: alias target %s is outside the domains of the organizations %s administers",
+					ErrDenied, *t.TargetAddress, actor.Address)
+			}
+		}
+		if t.WorkgroupID != nil && !scope.installation {
+			ok, err := s.workgroups.AdministersID(ctx, s.db, actor.Address, *t.WorkgroupID)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return fmt.Errorf("%w: alias target workgroup %d is not administered by %s",
+					ErrDenied, *t.WorkgroupID, actor.Address)
+			}
+		}
+	}
+	return nil
+}
+
+// ListAliases returns the aliases inside the actor's scope.
 func (s *Service) ListAliases(ctx context.Context, actor policy.Principal) ([]store.Alias, error) {
-	if err := requireAdmin(actor); err != nil {
+	scope, err := s.adminScope(ctx, actor)
+	if err != nil {
 		return nil, err
 	}
-	return s.aliases.List(ctx, s.db)
+	aliases, err := s.aliases.List(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.Alias, 0, len(aliases))
+	for _, a := range aliases {
+		if scope.allows(a.Address) {
+			out = append(out, a)
+		}
+	}
+	return out, nil
 }
 
 // SetAliasEnabled turns an alias on or off.
 func (s *Service) SetAliasEnabled(ctx context.Context, actor policy.Principal, address string, enabled bool) error {
-	if err := requireAdmin(actor); err != nil {
+	if _, err := s.requireAddressInScope(ctx, actor, address); err != nil {
 		return err
 	}
 	action := ActionAliasEnable
@@ -403,7 +445,7 @@ func (s *Service) SetAliasEnabled(ctx context.Context, actor policy.Principal, a
 
 // DeleteAlias removes an alias.
 func (s *Service) DeleteAlias(ctx context.Context, actor policy.Principal, address string) error {
-	if err := requireAdmin(actor); err != nil {
+	if _, err := s.requireAddressInScope(ctx, actor, address); err != nil {
 		return err
 	}
 	return store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
@@ -418,18 +460,15 @@ func (s *Service) DeleteAlias(ctx context.Context, actor policy.Principal, addre
 
 // UpdateAliasTargets replaces all targets for an alias.
 func (s *Service) UpdateAliasTargets(ctx context.Context, actor policy.Principal, address string, targets []store.AliasTargetRequest) error {
-	if err := requireAdmin(actor); err != nil {
+	scope, err := s.requireAddressInScope(ctx, actor, address)
+	if err != nil {
 		return err
 	}
 	if len(targets) == 0 {
 		return ErrInvalid
 	}
-	for _, t := range targets {
-		if t.TargetAddress != nil {
-			if err := validAddress(*t.TargetAddress); err != nil {
-				return err
-			}
-		}
+	if err := s.validateAliasTargets(ctx, actor, scope, targets); err != nil {
+		return err
 	}
 	return store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
 		if err := s.aliases.UpdateTargets(ctx, q, address, targets); err != nil {
@@ -456,7 +495,7 @@ func (s *Service) UpdateAliasTargets(ctx context.Context, actor policy.Principal
 // DeclareSharedMailbox turns an existing shared principal into a team mailbox.
 // If the shared principal does not exist, it is created automatically.
 func (s *Service) DeclareSharedMailbox(ctx context.Context, actor policy.Principal, req store.CreateSharedMailboxRequest) (store.SharedMailbox, error) {
-	if err := requireAdmin(actor); err != nil {
+	if _, err := s.requireAddressInScope(ctx, actor, req.Address); err != nil {
 		return store.SharedMailbox{}, err
 	}
 	if err := validAddress(req.Address); err != nil {
@@ -517,7 +556,7 @@ func (s *Service) DeclareSharedMailbox(ctx context.Context, actor policy.Princip
 
 // UpdateSharedMailbox changes a shared mailbox.
 func (s *Service) UpdateSharedMailbox(ctx context.Context, actor policy.Principal, address string, req store.UpdateSharedMailboxRequest) (store.SharedMailbox, error) {
-	if err := requireAdmin(actor); err != nil {
+	if _, err := s.requireAddressInScope(ctx, actor, address); err != nil {
 		return store.SharedMailbox{}, err
 	}
 	if req.Colour != nil && !isHexColour(*req.Colour) {
@@ -558,7 +597,7 @@ func (s *Service) UpdateSharedMailbox(ctx context.Context, actor policy.Principa
 // and its mail; this is only for the case where an address stops being a team
 // mailbox without being decommissioned.
 func (s *Service) UndeclareSharedMailbox(ctx context.Context, actor policy.Principal, address string) error {
-	if err := requireAdmin(actor); err != nil {
+	if _, err := s.requireAddressInScope(ctx, actor, address); err != nil {
 		return err
 	}
 	return store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
@@ -574,7 +613,7 @@ func (s *Service) UndeclareSharedMailbox(ctx context.Context, actor policy.Princ
 // ListSharedMailboxes returns the shared mailboxes the actor may administer,
 // with their members.
 func (s *Service) ListSharedMailboxes(ctx context.Context, actor policy.Principal) ([]SharedMailboxView, error) {
-	scope, err := s.sharedMailboxScope(ctx, actor)
+	scope, err := s.adminScope(ctx, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -606,36 +645,30 @@ type SharedMailboxView struct {
 	Members []store.SharedMailboxGrant `json:"members"`
 }
 
-// sharedMailboxScope is the set of shared mailboxes an administrator may
-// manage.
+// adminScope is the set of domains an administration actor may touch.
 //
-// Two roles reach the member routes, and their scopes differ:
+// Two roles reach the administration service, and their scopes differ:
 //
-//   - A domain admin administers the installation, and their scope is every
-//     declared shared mailbox. This is the deployment decision recorded here:
-//     linchange has no per-customer administrator assignment, so
-//     installation-wide administration is the only cross-customer role. Client
-//     staff who need to manage a team mailbox are made administrators of the
-//     organization instead, and the sharing they hand out stays visible in the
-//     audit log rather than becoming a second kind of administrator.
-//   - An admin member of an organization — a tenant administrator — is scoped to
-//     the domains that organization owns. The assignment is the workgroup
-//     membership row with the admin role: it establishes which customer the
-//     administrator represents, and the domains it establishes are the ones the
-//     administrator's scope covers.
+//   - A global administrator (the is_domain_admin grant) administers the
+//     installation, and their scope is every domain and every mailbox.
+//   - An organization administrator is a workgroup membership row with the
+//     admin role. The assignment establishes which organization the
+//     administrator represents, and the organization's domains are the ones
+//     the administrator's scope covers. That scope includes the users, aliases,
+//     shared mailboxes and grants inside those domains, and nothing else.
 //
-// Declaring, updating and undeclaring a mailbox stays a domain-admin act: the
-// mailbox's lifecycle belongs to the installation, its membership to the
-// organization.
-type sharedMailboxScope struct {
+// An address outside every administered domain is refused rather than treated
+// as a smaller scope: "not an administrator at all" and "administers a
+// different customer" get the same denial.
+type adminScope struct {
 	installation bool
 	domains      map[string]struct{}
 }
 
-// allows reports whether a shared mailbox address is inside the scope. The
-// mailbox's own domain is what decides: an organization's second domain does
-// not inherit the scope of its first when the mailbox lives in another one.
-func (sc sharedMailboxScope) allows(address string) bool {
+// allows reports whether an address lives inside the scope. The address's
+// domain is what decides: an organization's second domain does not inherit the
+// scope of its first when the address lives in another one.
+func (sc adminScope) allows(address string) bool {
 	if sc.installation {
 		return true
 	}
@@ -647,32 +680,67 @@ func (sc sharedMailboxScope) allows(address string) bool {
 	return ok
 }
 
-// sharedMailboxScope resolves the actor's scope over shared mailboxes.
-func (s *Service) sharedMailboxScope(ctx context.Context, actor policy.Principal) (sharedMailboxScope, error) {
+// allowsDomain reports whether a domain is inside the scope.
+func (sc adminScope) allowsDomain(domain string) bool {
+	if sc.installation {
+		return true
+	}
+	_, ok := sc.domains[strings.ToLower(strings.TrimSpace(domain))]
+	return ok
+}
+
+// adminScope resolves the actor's scope over the administration surface.
+func (s *Service) adminScope(ctx context.Context, actor policy.Principal) (adminScope, error) {
 	err := actor.Can(policy.ActionAdminister)
 	if err == nil {
-		return sharedMailboxScope{installation: true}, nil
+		return adminScope{installation: true}, nil
 	}
-	// Not a domain admin. The other refusals — disabled, password change, not
-	// authenticated — are not something a tenant assignment repairs, so only the
-	// "not an administrator" refusal falls through to the workgroup check.
+	// Not a global administrator. The other refusals — disabled, password
+	// change, not authenticated — are not something an organization assignment
+	// repairs, so only the "not an administrator" refusal falls through to the
+	// workgroup check.
 	if !policy.IsDenied(err, policy.CodeNotDomainAdmin) {
-		return sharedMailboxScope{}, fmt.Errorf("%w: %s", ErrDenied, err)
+		return adminScope{}, fmt.Errorf("%w: %s", ErrDenied, err)
 	}
 	domains, err := s.workgroups.AdministeredDomains(ctx, s.db, actor.Address)
 	if err != nil {
-		return sharedMailboxScope{}, err
+		return adminScope{}, err
 	}
 	if len(domains) == 0 {
-		// Neither a domain admin nor an administrator of any organization: an
-		// empty scope is not a smaller scope, it is no role at all, and the
-		// refusal is the same one the domain-admin check gives.
-		return sharedMailboxScope{}, fmt.Errorf("%w: %s does not administer any organization",
+		return adminScope{}, fmt.Errorf("%w: %s is not a global administrator and does not administer any organization",
 			ErrDenied, actor.Address)
 	}
-	scope := sharedMailboxScope{domains: map[string]struct{}{}}
+	scope := adminScope{domains: map[string]struct{}{}}
 	for _, d := range domains {
 		scope.domains[strings.ToLower(d)] = struct{}{}
+	}
+	return scope, nil
+}
+
+// requireAddressInScope resolves the scope and refuses an address outside it.
+func (s *Service) requireAddressInScope(ctx context.Context, actor policy.Principal, address string) (adminScope, error) {
+	scope, err := s.adminScope(ctx, actor)
+	if err != nil {
+		return adminScope{}, err
+	}
+	if !scope.allows(address) {
+		return scope, fmt.Errorf(
+			"%w: %s is outside the domains of the organizations %s administers",
+			ErrDenied, address, actor.Address)
+	}
+	return scope, nil
+}
+
+// requireDomainInScope resolves the scope and refuses a domain outside it.
+func (s *Service) requireDomainInScope(ctx context.Context, actor policy.Principal, domain string) (adminScope, error) {
+	scope, err := s.adminScope(ctx, actor)
+	if err != nil {
+		return adminScope{}, err
+	}
+	if !scope.allowsDomain(domain) {
+		return scope, fmt.Errorf(
+			"%w: %s is outside the domains of the organizations %s administers",
+			ErrDenied, domain, actor.Address)
 	}
 	return scope, nil
 }
@@ -682,7 +750,7 @@ func (s *Service) sharedMailboxScope(ctx context.Context, actor policy.Principal
 // real on the write paths: a tenant administrator who guesses another
 // customer's mailbox address is refused, and the refusal names the mailbox
 // rather than the rule.
-func (s *Service) requireSharedMailbox(ctx context.Context, scope sharedMailboxScope, shared string) (store.SharedMailbox, error) {
+func (s *Service) requireSharedMailbox(ctx context.Context, scope adminScope, shared string) (store.SharedMailbox, error) {
 	box, err := s.shared.Get(ctx, s.db, shared)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -703,7 +771,7 @@ func (s *Service) requireSharedMailbox(ctx context.Context, scope sharedMailboxS
 // changes the level rather than failing, because that is what an administrator
 // changing somebody's permissions means.
 func (s *Service) GrantSharedMailboxAccess(ctx context.Context, actor policy.Principal, shared, member string, level policy.GrantLevel) error {
-	scope, err := s.sharedMailboxScope(ctx, actor)
+	scope, err := s.adminScope(ctx, actor)
 	if err != nil {
 		return err
 	}
@@ -724,6 +792,12 @@ func (s *Service) GrantSharedMailboxAccess(ctx context.Context, actor policy.Pri
 	// exists") about the very thing that does not exist.
 	if _, err := s.requireSharedMailbox(ctx, scope, shared); err != nil {
 		return err
+	}
+	// A member outside the organization's domains is another customer's user,
+	// so an organization administrator cannot hand them access or take it away.
+	if !scope.allows(member) {
+		return fmt.Errorf("%w: %s is outside the domains of the organizations %s administers",
+			ErrDenied, member, actor.Address)
 	}
 	// The member must be able to hold mail (mailbox_enabled = true). Domain
 	// admins and disabled accounts cannot be members; they use impersonation.
@@ -765,12 +839,16 @@ func (s *Service) GrantSharedMailboxAccess(ctx context.Context, actor policy.Pri
 // the same way a grant against it is, and the audit entry names the actor, the
 // mailbox and the member in the same transaction as the change.
 func (s *Service) RevokeSharedMailboxAccess(ctx context.Context, actor policy.Principal, shared, member string) error {
-	scope, err := s.sharedMailboxScope(ctx, actor)
+	scope, err := s.adminScope(ctx, actor)
 	if err != nil {
 		return err
 	}
 	if _, err := s.requireSharedMailbox(ctx, scope, shared); err != nil {
 		return err
+	}
+	if !scope.allows(member) {
+		return fmt.Errorf("%w: %s is outside the domains of the organizations %s administers",
+			ErrDenied, member, actor.Address)
 	}
 	return store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
 		if err := s.grants.Revoke(ctx, q, shared, member); err != nil {

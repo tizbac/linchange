@@ -148,9 +148,9 @@
                       </svg>
                       Signature
                     </a>
-                    @if (auth.isDomainAdmin()) {
+                    @if (auth.isAdmin()) {
                       <a
-                        routerLink="/admin/domains"
+                        [routerLink]="auth.isDomainAdmin() ? '/admin/domains' : '/admin/users'"
                         (click)="menuOpen.set(false)"
                         class="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 transition hover:bg-slate-50"
                         i18n="@@nav.administration"

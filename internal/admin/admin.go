@@ -480,10 +480,13 @@ func (s *Service) WorkgroupPeople(ctx context.Context, actor policy.Principal, i
 
 // AddWorkgroupMember adds a member to a workgroup.
 //
-// Only addresses outside the group's own domains can be added: everybody else
-// is already in it by virtue of their address, and a row saying so would be
-// something an administrator could later remove while the person stayed a
-// member, which is how a list starts lying about who is in the group.
+// An address inside the group's own domain is already a member by virtue of the
+// domain, and a plain member row saying so would be something an administrator
+// could later remove while the person stayed in the group — which is how a
+// member list starts lying. The admin role is the exception: it has to be
+// recorded somewhere, and the membership row is the record. Adding an in-domain
+// person as an administrator therefore writes the row; removing it takes the
+// role back without taking their implicit membership.
 func (s *Service) AddWorkgroupMember(ctx context.Context, actor policy.Principal, id int64, address, role string) error {
 	if err := requireAdmin(actor); err != nil {
 		return err
@@ -492,8 +495,12 @@ func (s *Service) AddWorkgroupMember(ctx context.Context, actor policy.Principal
 	if err != nil {
 		return fmt.Errorf("admin: listing workgroup domains: %w", err)
 	}
+	role = strings.ToLower(strings.TrimSpace(role))
+	if role == "" {
+		role = store.WorkgroupRoleMember
+	}
 	at := strings.LastIndex(address, "@")
-	if at >= 0 {
+	if at >= 0 && role != store.WorkgroupRoleAdmin {
 		for _, domain := range domains {
 			if strings.EqualFold(address[at+1:], domain) {
 				return errors.Join(ErrInvalid, fmt.Errorf(

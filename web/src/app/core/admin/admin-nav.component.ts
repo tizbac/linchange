@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
 
 interface Tab {
   label: string;
@@ -20,13 +21,27 @@ const TABS: Tab[] = [
   { label: $localize`:@@adminNav.audit:Audit log`, path: '/admin/audit' },
 ];
 
+// The tabs that belong to the installation rather than to one organization.
+// They are hidden (and guarded) for an organization administrator, whose scope
+// is the users, aliases and shared mailboxes of its own domains.
+const GLOBAL_ONLY = new Set([
+  '/admin/domains',
+  '/admin/workgroups',
+  '/admin/themes',
+  '/admin/imports',
+  '/admin/impersonation',
+  '/admin/queue',
+  '/admin/health',
+  '/admin/audit',
+]);
+
 @Component({
   selector: 'admin-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, RouterLinkActive],
   template: `
     <nav class="flex flex-wrap gap-1 border-b border-slate-200">
-      @for (tab of tabs(); track tab.path) {
+      @for (tab of visibleTabs(); track tab.path) {
         <a
           [routerLink]="tab.path"
           routerLinkActive="border-brand-600 text-brand-700"
@@ -40,5 +55,11 @@ const TABS: Tab[] = [
   `,
 })
 export class AdminNavComponent {
+  private readonly auth = inject(AuthService);
   readonly tabs = input<Tab[]>(TABS);
+  // A global administrator sees every tab; an organization administrator only
+  // the pages its scope can answer for.
+  protected readonly visibleTabs = computed(() =>
+    this.tabs().filter((tab) => this.auth.isDomainAdmin() || !GLOBAL_ONLY.has(tab.path)),
+  );
 }

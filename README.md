@@ -75,7 +75,9 @@ address-book service to install: everything ships in the same server.
   session management and domain-admin impersonation with a recorded reason.
 - Administration for domains, users, aliases, shared mailboxes, workgroups,
   groups, quotas, impersonation grants, the outbound queue, the audit log and
-  imports.
+  imports. Two roles reach it: a global administrator (`is_domain_admin`) sees
+  every page, while an organization administrator administers only the users,
+  aliases and shared mailboxes inside its own organization's domains.
 - An organization can upload a logo in administration; it replaces the
   wordmark in the top bar and appears at the top of its meeting rooms.
 

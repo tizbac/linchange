@@ -566,6 +566,21 @@ func (w *Workgroups) IsAdmin(ctx context.Context, q Querier, workgroupID int64, 
 	return exists, nil
 }
 
+// AdministersID reports whether an address administers one workgroup. It is
+// the check a tenant administrator needs before naming a workgroup as an
+// alias target: only the organizations they administer are theirs to address.
+func (w *Workgroups) AdministersID(ctx context.Context, q Querier, address string, workgroupID int64) (bool, error) {
+	var exists bool
+	err := q.GetContext(ctx, &exists, `
+		SELECT EXISTS (SELECT 1 FROM workgroup_members
+		               WHERE workgroup_id = $1 AND address = $2 AND role = $3)`,
+		workgroupID, strings.ToLower(strings.TrimSpace(address)), WorkgroupRoleAdmin)
+	if err != nil {
+		return false, fmt.Errorf("store: checking workgroup administration: %w", err)
+	}
+	return exists, nil
+}
+
 // AdministeredDomains returns every domain of every organization the address
 // administers as a member, home domains and attached ones alike.
 //

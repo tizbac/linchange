@@ -52,12 +52,52 @@ type CreateUserRequest struct {
 	RecoveryEmail string
 }
 
+// requireUserAdministrable resolves the actor's scope and returns the user when
+// the account is one the actor may administer. An organization administrator
+// may touch only users inside its organization's domains, and may not touch a
+// global administrator even when that account lives in one of them: resetting
+// such an account's password would hand the organization administrator the
+// installation.
+func (s *Service) requireUserAdministrable(ctx context.Context, actor policy.Principal, address string) (adminScope, store.User, error) {
+	scope, err := s.adminScope(ctx, actor)
+	if err != nil {
+		return adminScope{}, store.User{}, err
+	}
+	if !scope.allows(address) {
+		return scope, store.User{}, fmt.Errorf(
+			"%w: %s is outside the domains of the organizations %s administers",
+			ErrDenied, address, actor.Address)
+	}
+	user, err := s.users.Get(ctx, s.db, address)
+	if err != nil {
+		return scope, store.User{}, mapStore(err)
+	}
+	if !scope.installation && user.IsDomainAdmin {
+		return scope, store.User{}, fmt.Errorf(
+			"%w: %s is a global administrator and cannot be changed by an organization administrator",
+			ErrDenied, address)
+	}
+	return scope, user, nil
+}
+
 // CreateUser provisions a principal. The user row, the password and the audit
 // entry are written in one transaction: an account that exists with no password,
 // or a password with no account, is not a state this can produce.
 func (s *Service) CreateUser(ctx context.Context, actor policy.Principal, req CreateUserRequest) (store.User, error) {
-	if err := requireAdmin(actor); err != nil {
+	scope, err := s.adminScope(ctx, actor)
+	if err != nil {
 		return store.User{}, err
+	}
+	if !scope.allows(req.Address) {
+		return store.User{}, fmt.Errorf(
+			"%w: %s is outside the domains of the organizations %s administers",
+			ErrDenied, req.Address, actor.Address)
+	}
+	// Only a global administrator may create another one, and the domain_admin
+	// source is the same role spelled differently.
+	if !scope.installation && (req.IsDomainAdmin || req.Source == policy.SourceDomainAdmin) {
+		return store.User{}, fmt.Errorf(
+			"%w: only a global administrator may grant global administration", ErrDenied)
 	}
 	if err := validAddress(req.Address); err != nil {
 		return store.User{}, err
@@ -82,7 +122,7 @@ func (s *Service) CreateUser(ctx context.Context, actor policy.Principal, req Cr
 	}
 
 	var created store.User
-	err := store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
+	err = store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
 		// A local account's password is hashed before the transaction opens the
 		// row, because argon2 is deliberately slow and holding a write lock
 		// across it would serialise every account creation.
@@ -185,8 +225,16 @@ type UpdateUserRequest struct {
 
 // UpdateUser changes a user in place.
 func (s *Service) UpdateUser(ctx context.Context, actor policy.Principal, address string, req UpdateUserRequest) (store.User, error) {
-	if err := requireAdmin(actor); err != nil {
+	scope, _, err := s.requireUserAdministrable(ctx, actor, address)
+	if err != nil {
 		return store.User{}, err
+	}
+	// Administration grants are installation-level facts: an organization
+	// administrator may neither hand one out nor take one away, even from an
+	// account inside their domains.
+	if !scope.installation && req.IsDomainAdmin != nil {
+		return store.User{}, fmt.Errorf(
+			"%w: only a global administrator may change global administration", ErrDenied)
 	}
 	// An administrator who takes their own grant away cannot undo it: the next
 	// request is refused for not being a domain admin, including this update's
@@ -196,7 +244,7 @@ func (s *Service) UpdateUser(ctx context.Context, actor policy.Principal, addres
 		return store.User{}, fmt.Errorf("%w: an administrator cannot remove their own administration grant", ErrInvalid)
 	}
 	var updated store.User
-	err := store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
+	err = store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
 		before, err := s.users.Get(ctx, q, address)
 		if err != nil {
 			return mapStore(err)
@@ -304,7 +352,7 @@ func (s *Service) UpdateUser(ctx context.Context, actor policy.Principal, addres
 // as well: an account that has been switched off must stop being usable by a
 // token that was already in flight, or disabling is not a control.
 func (s *Service) SetUserEnabled(ctx context.Context, actor policy.Principal, address string, enabled bool) error {
-	if err := requireAdmin(actor); err != nil {
+	if _, _, err := s.requireUserAdministrable(ctx, actor, address); err != nil {
 		return err
 	}
 	action := ActionUserEnable
@@ -338,7 +386,7 @@ func (s *Service) SetUserQuota(ctx context.Context, actor policy.Principal, addr
 // arrive as a nil daily pointer, but the edit screen means the latter when the
 // field is emptied.
 func (s *Service) SetUserLimits(ctx context.Context, actor policy.Principal, address string, quota *int64, daily *int, setDaily bool) error {
-	if err := requireAdmin(actor); err != nil {
+	if _, _, err := s.requireUserAdministrable(ctx, actor, address); err != nil {
 		return err
 	}
 	if quota != nil && *quota < 0 {
@@ -379,7 +427,7 @@ func (s *Service) SetUserLimits(ctx context.Context, actor policy.Principal, add
 // changing a password actually revokes access rather than leaving an old token
 // valid until it expires.
 func (s *Service) ResetUserPassword(ctx context.Context, actor policy.Principal, address, newPassword string) error {
-	if err := requireAdmin(actor); err != nil {
+	if _, _, err := s.requireUserAdministrable(ctx, actor, address); err != nil {
 		return err
 	}
 	if err := password.Validate(newPassword, s.minPasswordLength); err != nil {
@@ -410,7 +458,7 @@ func (s *Service) ResetUserPassword(ctx context.Context, actor policy.Principal,
 // it is the user's and a mistaken click should not destroy it; the sessions go
 // regardless.
 func (s *Service) DeleteUser(ctx context.Context, actor policy.Principal, address string) error {
-	if err := requireAdmin(actor); err != nil {
+	if _, _, err := s.requireUserAdministrable(ctx, actor, address); err != nil {
 		return err
 	}
 	return store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
@@ -428,14 +476,11 @@ func (s *Service) DeleteUser(ctx context.Context, actor policy.Principal, addres
 
 // GetUser returns one user with its measured usage.
 func (s *Service) GetUser(ctx context.Context, actor policy.Principal, address string) (UserView, error) {
-	if err := requireAdmin(actor); err != nil {
+	_, user, err := s.requireUserAdministrable(ctx, actor, address)
+	if err != nil {
 		return UserView{}, err
 	}
-	user, err := s.users.Get(ctx, s.db, address)
-	if err != nil {
-		return UserView{}, mapStore(err)
-	}
-	usage, err := s.quotas.Get(ctx, s.db, address)
+	usage, err := s.quotas.Get(ctx, s.db, user.Address)
 	if err != nil {
 		return UserView{}, err
 	}
@@ -445,7 +490,8 @@ func (s *Service) GetUser(ctx context.Context, actor policy.Principal, address s
 // ListUsers returns every principal, with usage, so a list page can show what
 // each account is holding without a request per row.
 func (s *Service) ListUsers(ctx context.Context, actor policy.Principal) ([]UserView, error) {
-	if err := requireAdmin(actor); err != nil {
+	scope, err := s.adminScope(ctx, actor)
+	if err != nil {
 		return nil, err
 	}
 	users, err := s.users.List(ctx, s.db)
@@ -454,6 +500,15 @@ func (s *Service) ListUsers(ctx context.Context, actor policy.Principal) ([]User
 	}
 	addresses := make([]string, 0, len(users))
 	for _, u := range users {
+		if !scope.allows(u.Address) {
+			continue
+		}
+		if !scope.installation && u.IsDomainAdmin {
+			// A global administrator is the installation's role, not one of
+			// the organization's accounts to manage, so the tenant
+			// administrator's list does not include it.
+			continue
+		}
 		addresses = append(addresses, u.Address)
 	}
 	used, err := s.senders.TodayBatch(ctx, s.db, addresses)
@@ -473,6 +528,12 @@ func (s *Service) ListUsers(ctx context.Context, actor policy.Principal) ([]User
 
 	out := make([]UserView, 0, len(users))
 	for _, u := range users {
+		if !scope.allows(u.Address) {
+			continue
+		}
+		if !scope.installation && u.IsDomainAdmin {
+			continue
+		}
 		usage, err := s.quotas.Get(ctx, s.db, u.Address)
 		if err != nil {
 			return nil, err
@@ -543,7 +604,7 @@ func normalisePersonalEmail(email string) (string, error) {
 // caller sends the mail: the admin service has no transport, and the HTTP layer
 // already holds the outbox and the public URL the link has to point at.
 func (s *Service) InviteUser(ctx context.Context, actor policy.Principal, address string) (store.User, error) {
-	if err := requireAdmin(actor); err != nil {
+	if _, _, err := s.requireUserAdministrable(ctx, actor, address); err != nil {
 		return store.User{}, err
 	}
 	var invited store.User

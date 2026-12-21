@@ -29,6 +29,11 @@ export interface Me {
   enabled: boolean;
   mailbox_enabled: boolean;
   is_domain_admin: boolean;
+  // Global administrator (the installation-wide grant), and organization
+  // administrator (a workgroup admin), are separate roles: the first reaches
+  // everything, the second only the domains listed in admin_domains.
+  is_org_admin?: boolean;
+  admin_domains?: string[];
   impersonating?: string;
   must_change_password?: boolean;
   // Whether this deployment requires an impersonation_grants row. The

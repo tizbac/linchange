@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { onlyGuests, requireAuth, requireDomainAdmin } from './core/auth/auth.guard';
+import { onlyGuests, requireAdminArea, requireAuth, requireGlobalAdmin } from './core/auth/auth.guard';
 import { ChangePasswordComponent } from './change-password/change-password.component';
 import { DashboardComponent } from './dashboard/dashboard.component';
 import { ForgotPasswordComponent } from './forgot-password/forgot-password.component';
@@ -168,27 +168,31 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
-    canActivate: [requireDomainAdmin],
+    canActivate: [requireAdminArea],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'domains' },
+      { path: '', pathMatch: 'full', redirectTo: 'users' },
       {
         path: 'workgroups',
+        canActivate: [requireGlobalAdmin],
         loadComponent: () => import('./admin/admin-workgroups.component').then((m) => m.AdminWorkgroupsComponent),
         title: $localize`:@@title.adminOrganizations:Organizations`,
       },
       {
         path: 'workgroups/:id',
+        canActivate: [requireGlobalAdmin],
         loadComponent: () =>
           import('./admin/admin-workgroup-manage.component').then((m) => m.AdminWorkgroupManageComponent),
         title: $localize`:@@title.adminOrganization:Organization`,
       },
       {
         path: 'themes',
+        canActivate: [requireGlobalAdmin],
         loadComponent: () => import('./admin/admin-themes.component').then((m) => m.AdminThemesComponent),
         title: $localize`:@@title.adminThemes:Themes`,
       },
       {
         path: 'domains',
+        canActivate: [requireGlobalAdmin],
         loadComponent: () => import('./admin/admin-domains.component').then((m) => m.AdminDomainsComponent),
         title: $localize`:@@title.adminDomains:Domains`,
       },
@@ -216,37 +220,43 @@ export const routes: Routes = [
       },
       {
         path: 'impersonation',
+        canActivate: [requireGlobalAdmin],
         loadComponent: () =>
           import('./admin/admin-impersonation.component').then((m) => m.AdminImpersonationComponent),
         title: $localize`:@@title.adminImpersonation:Impersonation`,
       },
       {
         path: 'queue',
+        canActivate: [requireGlobalAdmin],
         loadComponent: () => import('./admin/admin-queue.component').then((m) => m.AdminQueueComponent),
         title: $localize`:@@title.adminQueue:Outbound queue`,
       },
       {
         path: 'health',
+        canActivate: [requireGlobalAdmin],
         loadComponent: () => import('./admin/admin-health.component').then((m) => m.AdminHealthComponent),
         title: $localize`:@@title.adminHealth:Health`,
       },
       {
         path: 'audit',
+        canActivate: [requireGlobalAdmin],
         loadComponent: () => import('./admin/admin-audit.component').then((m) => m.AdminAuditComponent),
         title: $localize`:@@title.adminAudit:Audit log`,
       },
       {
         path: 'imports/pst',
+        canActivate: [requireGlobalAdmin],
         loadComponent: () =>
           import('./admin/admin-pst-import.component').then((m) => m.AdminPstImportComponent),
         title: $localize`:@@title.adminPstImports:PST import`,
       },
       {
         path: 'imports',
+        canActivate: [requireGlobalAdmin],
         loadComponent: () => import('./admin/admin-imports.component').then((m) => m.AdminImportsComponent),
         title: $localize`:@@title.adminImports:Imports`,
       },
-      { path: '**', redirectTo: 'domains' },
+      { path: '**', redirectTo: 'users' },
     ],
   },
   { path: '**', redirectTo: '' },

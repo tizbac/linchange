@@ -39,6 +39,14 @@ export class AuthService {
   private readonly _me = signal<Me | null>(null);
   readonly me = this._me.asReadonly();
   readonly isDomainAdmin = computed(() => this._me()?.is_domain_admin ?? false);
+  // isOrgAdmin is an administrator of an organization: users, aliases and
+  // shared mailboxes in its domains, and nothing installation-wide.
+  readonly isOrgAdmin = computed(() => this._me()?.is_org_admin ?? false);
+  // isAdmin is either role, which is the gate for the administration area.
+  readonly isAdmin = computed(() => this.isDomainAdmin() || this.isOrgAdmin());
+  // adminDomains is the organization administrator's scope; a global
+  // administrator has every domain and the list is empty.
+  readonly adminDomains = computed(() => this._me()?.admin_domains ?? []);
   readonly impersonating = computed(() => this._me()?.impersonating ?? '');
   readonly impersonationRequiresGrant = computed(
     () => this._me()?.impersonation_requires_grant ?? false,
@@ -83,8 +91,9 @@ export class AuthService {
       // tab that kept the old value would be sent back to the change form
       // forever. Keeping the two in step is what lets the guard decide.
       const state = this._state();
-      if (state && state.mustChangePassword !== !!me.must_change_password) {
-        this._state.set({ ...state, mustChangePassword: !!me.must_change_password });
+      if (state && me.must_change_password !== undefined &&
+          state.mustChangePassword !== me.must_change_password) {
+        this._state.set({ ...state, mustChangePassword: me.must_change_password });
       }
       this.applyTheme();
       return me;
