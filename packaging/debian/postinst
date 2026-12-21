@@ -10,8 +10,9 @@ set -e
 CONFIG=/etc/linchange/linchange.yaml
 EXAMPLE=/etc/linchange/linchange.example.yaml
 # prerm records whether the service was running before it stopped it for the
-# upgrade; restoring that state is what makes an upgrade restart the service
-# without also starting one the operator had deliberately stopped.
+# upgrade; the marker, or the unit being enabled before this script enables it,
+# is what makes an upgrade restart the service it was meant to run, while a
+# disabled and stopped service is left alone.
 STATE=/var/lib/linchange/.upgrade-active
 # Whether the unit was enabled before this script enabled it. An upgrade from a
 # version whose prerm predates the marker still left the unit enabled, and an

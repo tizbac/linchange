@@ -5,8 +5,9 @@ set -e
 # The service is stopped here on upgrade as well as on removal, so a running
 # process does not hold the sockets across the unpack. postinst cannot then use
 # "is it running" to decide whether to start it again: the stop already made
-# that false. The marker records the state the operator left the service in,
-# and postinst restarts it only when this file says it was running.
+# that false. The marker records the state the operator left the service in;
+# an enabled unit is the other statement that it should be running after the
+# upgrade, so a disabled and stopped service stays stopped either way.
 STATE=/var/lib/linchange/.upgrade-active
 
 case "$1" in
