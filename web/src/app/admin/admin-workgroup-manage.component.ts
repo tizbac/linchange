@@ -179,6 +179,13 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                     }
                   </select>
                 </label>
+                <label class="block">
+                  <span i18n="@@adminWorkgroupManage.access" class="mb-1 block text-xs font-medium text-slate-600">Access</span>
+                  <select class="{{ inputClass }}" [(ngModel)]="newMemberRole" name="newMemberRole">
+                    <option i18n="@@adminWorkgroupManage.member" value="member">Member</option>
+                    <option i18n="@@adminWorkgroupManage.administrator" value="admin">Administrator</option>
+                  </select>
+                </label>
                 <admin-button i18n="@@adminWorkgroupManage.add" [disabled]="busy() || !newMember" (pressed)="addMember()">Add</admin-button>
               </div>
               <table class="mt-4 w-full">
@@ -195,6 +202,15 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                       <td class="{{ cell }}">{{ m.address }}</td>
                       <td class="{{ cell }}">{{ m.role }}</td>
                       <td class="{{ cell }} text-right">
+                        @if (m.role !== 'admin') {
+                          <admin-button
+                            i18n="@@adminWorkgroupManage.make-administrator"
+                            [disabled]="busy()"
+                            (pressed)="promoteMember(m)"
+                          >
+                            Make administrator
+                          </admin-button>
+                        }
                         <admin-button i18n="@@adminWorkgroupManage.remove" variant="danger" [disabled]="busy()" (pressed)="removeMember(m)">Remove</admin-button>
                       </td>
                     </tr>
@@ -506,6 +522,11 @@ export class AdminWorkgroupManageComponent implements OnInit {
   protected memberQuery = '';
   protected memberPage = 1;
   protected newMember = '';
+  // The role a new explicit membership row carries. An in-domain person is
+  // already a member implicitly, so choosing Administrator here is how they
+  // become an organization administrator; an outside contractor is added as a
+  // member until promoted.
+  protected newMemberRole: 'member' | 'admin' = 'member';
 
   protected readonly calendars = signal<OrgCalendar[]>([]);
   protected readonly calendarTotal = signal(0);
@@ -698,11 +719,28 @@ export class AdminWorkgroupManageComponent implements OnInit {
     if (!this.newMember) return;
     this.busy.set(true);
     try {
-      await this.api.addWorkgroupMember(this.id, { address: this.newMember, role: 'member' });
+      await this.api.addWorkgroupMember(this.id, { address: this.newMember, role: this.newMemberRole });
       this.newMember = '';
+      this.newMemberRole = 'member';
       await this.loadMembers();
       await this.refreshWorkgroup();
       this.ok.set('Member added.');
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // promoteMember makes an explicit member an organization administrator. The
+  // membership row is upserted, which works for an in-domain person whose
+  // implicit membership never had a row.
+  protected async promoteMember(member: WorkgroupMember): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.api.addWorkgroupMember(this.id, { address: member.address, role: 'admin' });
+      await this.loadMembers();
+      this.ok.set(`${member.address} now administers this organization.`);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {

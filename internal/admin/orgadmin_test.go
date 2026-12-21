@@ -139,3 +139,34 @@ func TestOrganizationAdminScopeIsItsOrganization(t *testing.T) {
 }
 
 func ptrAddr(s string) *string { return &s }
+
+// A person inside the organization's own domain is already an implicit member,
+// so a plain member row is refused; the admin role is the row that has to exist.
+func TestInDomainPersonCanBecomeOrganizationAdministrator(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := context.Background()
+	root := seedDomainAndAdmin(t, svc)
+
+	if _, err := svc.CreateDomain(ctx, root, store.CreateDomainRequest{Name: "acme.test", IsLocal: true}); err != nil {
+		t.Fatalf("creating the domain: %v", err)
+	}
+	org, err := svc.CreateWorkgroup(ctx, root, admin.CreateWorkgroupRequest{Name: "acme", Domain: "acme.test"})
+	if err != nil {
+		t.Fatalf("creating the organization: %v", err)
+	}
+	if _, err := svc.CreateUser(ctx, root, admin.CreateUserRequest{
+		Address: "alice@acme.test", Source: policy.SourceLocal, Password: testPassword,
+	}); err != nil {
+		t.Fatalf("creating the person: %v", err)
+	}
+	if err := svc.AddWorkgroupMember(ctx, root, org.ID, "alice@acme.test", store.WorkgroupRoleMember); err == nil {
+		t.Error("an in-domain member row was accepted; it duplicates the implicit membership")
+	}
+	if err := svc.AddWorkgroupMember(ctx, root, org.ID, "alice@acme.test", store.WorkgroupRoleAdmin); err != nil {
+		t.Fatalf("making an in-domain person an organization administrator: %v", err)
+	}
+	orgAdmin := personPrincipal("alice@acme.test")
+	if _, err := svc.ListUsers(ctx, orgAdmin); err != nil {
+		t.Fatalf("the in-domain organization administrator could not list users: %v", err)
+	}
+}

@@ -7014,6 +7014,18 @@ carol@outside.example</source>
       <trans-unit id="adminDomains.spfDoesNotAuthorizeThisServer" datatype="html">
         <target> Die Adresse dieses Servers <x id="INTERPOLATION" equiv-text="{{ r.spf.expected_ip }}"/> ist nicht berechtigt, Mail für diese Domain zu versenden; Empfänger werden sie ablehnen oder in Quarantäne verschieben. </target>
       </trans-unit>
+      <trans-unit id="adminWorkgroupManage.member" datatype="html">
+        <source>Member</source>
+        <target>Mitglied</target>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.administrator" datatype="html">
+        <source>Administrator</source>
+        <target>Administrator</target>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.make-administrator" datatype="html">
+        <source>Make administrator</source>
+        <target>Zum Administrator machen</target>
+      </trans-unit>
 </body>
   </file>
 </xliff>
