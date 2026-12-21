@@ -84,6 +84,8 @@ export class LoginComponent {
       const next = returnUrl.startsWith('/') ? returnUrl : '/dashboard';
       if (challenge) {
         await this.router.navigate(['/second-factor'], { queryParams: { returnUrl: next } });
+      } else if (this.auth.mustChangePassword()) {
+        await this.router.navigate(['/change-password'], { queryParams: { returnUrl: next } });
       } else {
         await this.router.navigateByUrl(next);
       }

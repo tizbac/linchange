@@ -66,7 +66,12 @@ export class SecondFactorComponent implements OnInit {
     try {
       await this.auth.secondFactor(code);
       const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '';
-      await this.router.navigateByUrl(returnUrl.startsWith('/') ? returnUrl : '/dashboard');
+      const next = returnUrl.startsWith('/') ? returnUrl : '/dashboard';
+      if (this.auth.mustChangePassword()) {
+        await this.router.navigate(['/change-password'], { queryParams: { returnUrl: next } });
+      } else {
+        await this.router.navigateByUrl(next);
+      }
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {

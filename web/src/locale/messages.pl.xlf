@@ -6968,6 +6968,46 @@ carol@outside.example</source>
         <source>Sharing</source>
         <target>Udostępnianie</target>
       </trans-unit>
+      <trans-unit id="title.changePassword" datatype="html">
+        <source>Change password</source>
+        <target>Zmień hasło</target>
+      </trans-unit>
+      <trans-unit id="changePassword.title" datatype="html">
+        <source>Change your password</source>
+        <target>Zmień swoje hasło</target>
+      </trans-unit>
+      <trans-unit id="changePassword.blurb" datatype="html">
+        <source>Your account must choose a new password before it can use mail, calendars or the web interface.</source>
+        <target>Twoje konto musi wybrać nowe hasło, zanim będzie mogło korzystać z poczty, kalendarzy lub interfejsu webowego.</target>
+      </trans-unit>
+      <trans-unit id="changePassword.current" datatype="html">
+        <source>Current password</source>
+        <target>Obecne hasło</target>
+      </trans-unit>
+      <trans-unit id="changePassword.new" datatype="html">
+        <source>New password</source>
+        <target>Nowe hasło</target>
+      </trans-unit>
+      <trans-unit id="changePassword.confirm" datatype="html">
+        <source>Confirm new password</source>
+        <target>Potwierdź nowe hasło</target>
+      </trans-unit>
+      <trans-unit id="changePassword.saving" datatype="html">
+        <source>Saving…</source>
+        <target>Zapisywanie…</target>
+      </trans-unit>
+      <trans-unit id="changePassword.submit" datatype="html">
+        <source>Change password</source>
+        <target>Zmień hasło</target>
+      </trans-unit>
+      <trans-unit id="changePassword.mismatch" datatype="html">
+        <source>The new passwords do not match.</source>
+        <target>Nowe hasła nie są takie same.</target>
+      </trans-unit>
+      <trans-unit id="changePassword.minLength" datatype="html">
+        <source> At least <x id="INTERPOLATION" equiv-text="{ minLength() }"/> characters. </source>
+        <target> Co najmniej <x id="INTERPOLATION" equiv-text="{{ minLength() }}"/> znaków. </target>
+      </trans-unit>
 </body>
   </file>
 </xliff>

@@ -6968,6 +6968,46 @@ carol@outside.example</source>
         <source>Sharing</source>
         <target>Teilen</target>
       </trans-unit>
+      <trans-unit id="title.changePassword" datatype="html">
+        <source>Change password</source>
+        <target>Passwort ändern</target>
+      </trans-unit>
+      <trans-unit id="changePassword.title" datatype="html">
+        <source>Change your password</source>
+        <target>Ändern Sie Ihr Passwort</target>
+      </trans-unit>
+      <trans-unit id="changePassword.blurb" datatype="html">
+        <source>Your account must choose a new password before it can use mail, calendars or the web interface.</source>
+        <target>Ihr Konto muss ein neues Passwort wählen, bevor es Mail, Kalender oder die Weboberfläche nutzen kann.</target>
+      </trans-unit>
+      <trans-unit id="changePassword.current" datatype="html">
+        <source>Current password</source>
+        <target>Aktuelles Passwort</target>
+      </trans-unit>
+      <trans-unit id="changePassword.new" datatype="html">
+        <source>New password</source>
+        <target>Neues Passwort</target>
+      </trans-unit>
+      <trans-unit id="changePassword.confirm" datatype="html">
+        <source>Confirm new password</source>
+        <target>Neues Passwort bestätigen</target>
+      </trans-unit>
+      <trans-unit id="changePassword.saving" datatype="html">
+        <source>Saving…</source>
+        <target>Speichern…</target>
+      </trans-unit>
+      <trans-unit id="changePassword.submit" datatype="html">
+        <source>Change password</source>
+        <target>Passwort ändern</target>
+      </trans-unit>
+      <trans-unit id="changePassword.mismatch" datatype="html">
+        <source>The new passwords do not match.</source>
+        <target>Die neuen Passwörter stimmen nicht überein.</target>
+      </trans-unit>
+      <trans-unit id="changePassword.minLength" datatype="html">
+        <source> At least <x id="INTERPOLATION" equiv-text="{ minLength() }"/> characters. </source>
+        <target> Mindestens <x id="INTERPOLATION" equiv-text="{{ minLength() }}"/> Zeichen. </target>
+      </trans-unit>
 </body>
   </file>
 </xliff>

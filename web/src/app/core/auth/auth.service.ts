@@ -78,6 +78,14 @@ export class AuthService {
     try {
       const me = await firstValueFrom(this.http.get<Me>(`${API}/auth/me`));
       this._me.set(me);
+      // The forced-change flag is carried by the session, not only by the
+      // sign-in response: a password change clears it on the server, and a
+      // tab that kept the old value would be sent back to the change form
+      // forever. Keeping the two in step is what lets the guard decide.
+      const state = this._state();
+      if (state && state.mustChangePassword !== !!me.must_change_password) {
+        this._state.set({ ...state, mustChangePassword: !!me.must_change_password });
+      }
       this.applyTheme();
       return me;
     } catch {

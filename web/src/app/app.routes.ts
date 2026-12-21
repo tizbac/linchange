@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { onlyGuests, requireAuth, requireDomainAdmin } from './core/auth/auth.guard';
+import { ChangePasswordComponent } from './change-password/change-password.component';
 import { DashboardComponent } from './dashboard/dashboard.component';
 import { ForgotPasswordComponent } from './forgot-password/forgot-password.component';
 import { LoginComponent } from './login/login.component';
@@ -133,6 +134,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./meetings/meeting-room.component').then((m) => m.MeetingRoomComponent),
     title: $localize`:@@title.meeting:Meeting`,
+  },
+  // A forced password change lands here before any mailbox route. It is signed
+  // in and guarded, but nothing else is available until the form is sent.
+  {
+    path: 'change-password',
+    component: ChangePasswordComponent,
+    canActivate: [requireAuth],
+    title: $localize`:@@title.changePassword:Change password`,
   },
   {
     path: 'login',
