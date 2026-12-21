@@ -1117,301 +1117,322 @@
         <source>Month</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">108,109</context>
+          <context context-type="linenumber">121,122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.week" datatype="html">
         <source>Week</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">109,110</context>
+          <context context-type="linenumber">122,123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.day" datatype="html">
         <source>Day</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">110,111</context>
+          <context context-type="linenumber">123,124</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.list" datatype="html">
         <source>List</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">111,112</context>
+          <context context-type="linenumber">124,125</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="calendar.new-event-button" datatype="html">
+        <source>New Event</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">175,177</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="calendar.new-calendar-button" datatype="html">
+        <source>New calendar</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">183,185</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="calendar.sharing-button" datatype="html">
+        <source>Sharing</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
+          <context context-type="linenumber">191,193</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.from-offer-calendar-owner" datatype="html">
         <source>from <x id="INTERPOLATION" equiv-text="{{ offer.calendar_owner }}"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">205,206</context>
+          <context context-type="linenumber">218,219</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.accept" datatype="html">
         <source> Accept </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">218,219</context>
+          <context context-type="linenumber">231,232</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.decline" datatype="html">
         <source> Decline </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">226,227</context>
+          <context context-type="linenumber">239,240</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.ctxNewEvent" datatype="html">
         <source>New event</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">254,256</context>
+          <context context-type="linenumber">267,269</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.ctxNewMeeting" datatype="html">
         <source>New meeting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">261,263</context>
+          <context context-type="linenumber">274,276</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.time" datatype="html">
         <source>Time</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">294,296</context>
+          <context context-type="linenumber">307,309</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.location" datatype="html">
         <source>Location</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">311,313</context>
+          <context context-type="linenumber">324,326</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.attendees" datatype="html">
         <source>Attendees</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">321,323</context>
+          <context context-type="linenumber">334,336</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.edit" datatype="html">
         <source> Edit </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">356,357</context>
+          <context context-type="linenumber">369,370</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.delete" datatype="html">
         <source> Delete </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">363,364</context>
+          <context context-type="linenumber">376,377</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.this-calendar-was-shared-with" datatype="html">
         <source> This calendar was shared with you as view only. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">370,372</context>
+          <context context-type="linenumber">383,385</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.new-calendar-2" datatype="html">
         <source>New calendar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">392,394</context>
+          <context context-type="linenumber">405,407</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.name" datatype="html">
         <source> Name </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">411,412</context>
+          <context context-type="linenumber">424,425</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.trips-the-second-job-the" datatype="html">
         <source>Trips, the second job, the household…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">420,423</context>
+          <context context-type="linenumber">433,436</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.description" datatype="html">
         <source> Description <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;font-normal text-gray-400&quot;&gt;"/>(optional)<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">428,429</context>
+          <context context-type="linenumber">441,442</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.colour" datatype="html">
         <source> Colour </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">443,444</context>
+          <context context-type="linenumber">456,457</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.creating" datatype="html">
         <source>Creating…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">459</context>
+          <context context-type="linenumber">472</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.create-calendar" datatype="html">
         <source>Create calendar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">459,461</context>
+          <context context-type="linenumber">472,474</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.cancel" datatype="html">
         <source> Cancel </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">466,467</context>
+          <context context-type="linenumber">479,480</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.who-can-see-this-calendar" datatype="html">
         <source> Who can see this calendar </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">488,490</context>
+          <context context-type="linenumber">501,503</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.calendar" datatype="html">
         <source>Calendar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">502,504</context>
+          <context context-type="linenumber">515,517</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.shared-with" datatype="html">
         <source>Shared with</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">525,527</context>
+          <context context-type="linenumber">538,540</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.may-view" datatype="html">
         <source>may view</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">544,545</context>
+          <context context-type="linenumber">557,558</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.may-edit" datatype="html">
         <source>may edit</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">545,546</context>
+          <context context-type="linenumber">558,559</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.nobody-else-only-you-can" datatype="html">
         <source> Nobody else: only you can open this calendar. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">561,563</context>
+          <context context-type="linenumber">574,576</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.share-with" datatype="html">
         <source>Share with</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">572,574</context>
+          <context context-type="linenumber">585,587</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.choose-somebody" datatype="html">
         <source>Choose somebody…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">579,580</context>
+          <context context-type="linenumber">592,593</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.saving" datatype="html">
         <source>Saving…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">626</context>
+          <context context-type="linenumber">639</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.share" datatype="html">
         <source>Share</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">626,627</context>
+          <context context-type="linenumber">639,640</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.close" datatype="html">
         <source> Close </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">633,634</context>
+          <context context-type="linenumber">646,647</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.title" datatype="html">
         <source>Title</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">670,672</context>
+          <context context-type="linenumber">683,685</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.event-title" datatype="html">
         <source>Event title</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">678,680</context>
+          <context context-type="linenumber">691,693</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.calendar-2" datatype="html">
         <source>Calendar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">683,685</context>
+          <context context-type="linenumber">696,698</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.start" datatype="html">
         <source>Start</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">702,704</context>
+          <context context-type="linenumber">715,717</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.end" datatype="html">
         <source>End</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">714,715</context>
+          <context context-type="linenumber">727,728</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.all-day" datatype="html">
         <source>All day</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">733,735</context>
+          <context context-type="linenumber">746,748</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.location-2" datatype="html">
         <source>Location</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">737,739</context>
+          <context context-type="linenumber">750,752</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.timezone" datatype="html">
         <source>Timezone</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">749,751</context>
+          <context context-type="linenumber">762,764</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.cancel-2" datatype="html">
         <source> Cancel </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/calendar/calendar.component.ts</context>
-          <context context-type="linenumber">772,773</context>
+          <context context-type="linenumber">785,786</context>
         </context-group>
       </trans-unit>
       <trans-unit id="contacts.title" datatype="html">

@@ -5,6 +5,7 @@ import {
   effect,
   HostListener,
   inject,
+  LOCALE_ID,
   signal,
   viewChild,
   ViewEncapsulation,
@@ -21,7 +22,11 @@ import {
   EventApi,
   Calendar,
   DatesSetArg,
+  LocaleInput,
 } from '@fullcalendar/core';
+import deLocale from '@fullcalendar/core/locales/de';
+import itLocale from '@fullcalendar/core/locales/it';
+import plLocale from '@fullcalendar/core/locales/pl';
 import { EventResizeDoneArg } from '@fullcalendar/interaction';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
@@ -58,6 +63,14 @@ import { NgIf, NgFor, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CalIcon } from '../core/calendar/ui';
+
+// compiled-in Angular locale alone does not translate them. English is the
+// package's built-in locale and needs no import.
+const FULLCALENDAR_LOCALES: Record<string, LocaleInput | undefined> = {
+  de: deLocale,
+  it: itLocale,
+  pl: plLocale,
+};
 
 @Component({
   selector: 'app-calendar',
@@ -159,7 +172,7 @@ import { CalIcon } from '../core/calendar/ui';
             (click)="openCreateEvent()"
           >
             <app-cal-icon i18n="@@calendar.new-event" name="plus" [size]="16" class="mr-1 inline" />
-            New Event
+            <span i18n="@@calendar.new-event-button">New Event</span>
           </button>
           <button
             type="button"
@@ -167,7 +180,7 @@ import { CalIcon } from '../core/calendar/ui';
             (click)="openCreateCalendar()"
           >
             <app-cal-icon i18n="@@calendar.new-calendar" name="plus" [size]="16" class="mr-1 inline" />
-            New calendar
+            <span i18n="@@calendar.new-calendar-button">New calendar</span>
           </button>
           <button
             type="button"
@@ -175,7 +188,7 @@ import { CalIcon } from '../core/calendar/ui';
             (click)="openSharing()"
           >
             <app-cal-icon i18n="@@calendar.sharing" name="share" [size]="16" class="mr-1 inline" />
-            Sharing
+            <span i18n="@@calendar.sharing-button">Sharing</span>
           </button>
         </div>
       </div>
@@ -935,9 +948,15 @@ import { CalIcon } from '../core/calendar/ui';
     `,
   ],
 })
+// FullCalendar is given its own locale: its day names, month names and the
+// toolbar title are rendered by the calendar rather than by Angular, so the
 export class CalendarComponent implements AfterViewInit, OnDestroy {
   private readonly api = inject(CalendarApi);
   private readonly router = inject(Router);
+  // The build's locale, which is the language the whole page is in. The same
+  // code is handed to FullCalendar so its headings agree with the rest.
+  private readonly locale = inject(LOCALE_ID);
+  private readonly fullcalendarLocale = FULLCALENDAR_LOCALES[this.locale.split('-')[0]];
   // The directory the sharing dialog offers its people and groups from: it is
   // the organization's, and it is derived from the caller's own address on the
   // server, so there is nothing to pass it.
@@ -1285,6 +1304,7 @@ export class CalendarComponent implements AfterViewInit, OnDestroy {
 
   readonly calendarOptions: CalendarOptions = {
     plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin, rrulePlugin],
+    locale: this.fullcalendarLocale,
     initialView: 'dayGridMonth',
     headerToolbar: false, // We use our own toolbar
     height: 'auto',

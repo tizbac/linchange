@@ -6197,6 +6197,18 @@ carol@esterno.example</target></trans-unit>
         </context-group>
       
       <target>Salvataggio…</target></trans-unit>
-    </body>
+          <trans-unit id="calendar.new-event-button" datatype="html">
+        <source>New Event</source>
+        <target>Nuovo evento</target>
+      </trans-unit>
+      <trans-unit id="calendar.new-calendar-button" datatype="html">
+        <source>New calendar</source>
+        <target>Nuovo calendario</target>
+      </trans-unit>
+      <trans-unit id="calendar.sharing-button" datatype="html">
+        <source>Sharing</source>
+        <target>Condivisione</target>
+      </trans-unit>
+</body>
   </file>
 </xliff>

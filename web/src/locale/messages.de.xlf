@@ -6956,6 +6956,18 @@ carol@outside.example</source>
         </context-group>
       
       <target>Systemstatus</target></trans-unit>
-    </body>
+          <trans-unit id="calendar.new-event-button" datatype="html">
+        <source>New Event</source>
+        <target>Neuer Termin</target>
+      </trans-unit>
+      <trans-unit id="calendar.new-calendar-button" datatype="html">
+        <source>New calendar</source>
+        <target>Neuer Kalender</target>
+      </trans-unit>
+      <trans-unit id="calendar.sharing-button" datatype="html">
+        <source>Sharing</source>
+        <target>Teilen</target>
+      </trans-unit>
+</body>
   </file>
 </xliff>
