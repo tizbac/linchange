@@ -231,6 +231,18 @@ export class MailApi {
     return this.del(`/imports/${id}`);
   }
 
+  // retryImport re-queues one of the user's own finished imports. With no
+  // password it reuses the one stored with the job; a password replaces it.
+  retryImport(id: number, remotePassword?: string): Promise<ImportJob> {
+    return this.post(`/imports/${id}/retry`, { remote_password: remotePassword ?? '' });
+  }
+
+  // deleteImport removes a finished import from the history. The mail it
+  // already imported stays in the mailbox.
+  deleteImport(id: number): Promise<void> {
+    return this.post<void>(`/imports/${id}/delete`, {});
+  }
+
   remoteFolders(body: Omit<ImportJobRequest, 'source_root' | 'target_root'>): Promise<{ folders: string[] }> {
     return this.post('/imports/remote-folders', body);
   }

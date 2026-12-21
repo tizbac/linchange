@@ -6267,6 +6267,42 @@ carol@esterno.example</target></trans-unit>
         <source>Make administrator</source>
         <target>Nomina amministratore</target>
       </trans-unit>
-</body>
+      <trans-unit id="import.retry" datatype="html">
+        <source> Retry </source>
+        <target>Riprova</target>
+      </trans-unit>
+      <trans-unit id="import.delete" datatype="html">
+        <source> Delete </source>
+        <target>Elimina</target>
+      </trans-unit>
+      <trans-unit id="import.warnings" datatype="html">
+        <source>Warnings</source>
+        <target>Avvisi</target>
+      </trans-unit>
+      <trans-unit id="import.retry-import" datatype="html">
+        <source>Retry import</source>
+        <target>Riprova importazione</target>
+      </trans-unit>
+      <trans-unit id="import.retry-hint" datatype="html">
+        <source> The import runs again; messages that already landed are skipped. Leave the password empty to reuse the stored one, or type the new remote password if it changed. </source>
+        <target>L'importazione viene rieseguita; i messaggi già presenti vengono saltati. Lascia vuota la password per riutilizzare quella salvata, oppure inserisci la nuova password del server remoto se è cambiata.</target>
+      </trans-unit>
+      <trans-unit id="import.new-remote-password" datatype="html">
+        <source> New remote password (optional) </source>
+        <target>Nuova password del server remoto (facoltativa)</target>
+      </trans-unit>
+      <trans-unit id="import.re-running" datatype="html">
+        <source>Re-running…</source>
+        <target>Riesecuzione…</target>
+      </trans-unit>
+      <trans-unit id="import.rerun" datatype="html">
+        <source>Re-run import</source>
+        <target>Riesegui importazione</target>
+      </trans-unit>
+      <trans-unit id="import.close" datatype="html">
+        <source>Close</source>
+        <target>Chiudi</target>
+      </trans-unit>
+    </body>
   </file>
 </xliff>

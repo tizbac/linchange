@@ -65,6 +65,8 @@ export class AdminImportsComponent implements OnInit, OnDestroy {
   protected readonly ok = signal('');
   protected readonly remoteFolders = signal<string[]>([]);
   protected readonly creating = signal(false);
+  protected readonly retryJob = signal<ImportJob | null>(null);
+  protected readonly retryPassword = signal('');
 
   protected readonly draft = {
     owner: '',
@@ -193,6 +195,50 @@ export class AdminImportsComponent implements OnInit, OnDestroy {
     if (!window.confirm(`Cancel import #${job.id} for ${job.owner}?`)) return;
     try {
       await this.api.cancelImport(job.id);
+      await this.reload();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    }
+  }
+
+  // startRetry opens the retry panel for a finished job. The password field
+  // starts empty: the stored password is reused unless the operator types a
+  // new one, which is the case when the remote server changed it.
+  protected startRetry(job: ImportJob): void {
+    this.error.set('');
+    this.retryPassword.set('');
+    this.retryJob.set(job);
+  }
+
+  protected async confirmRetry(): Promise<void> {
+    const job = this.retryJob();
+    if (!job || this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.ok.set('');
+    try {
+      await this.api.retryImport(job.id, this.retryPassword() || undefined);
+      this.ok.set(`Import #${job.id} for ${job.owner} re-queued.`);
+      this.retryJob.set(null);
+      await this.reload();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async removeJob(job: ImportJob): Promise<void> {
+    if (!window.confirm(
+      `Delete import #${job.id} for ${job.owner} from the history? The mail it imported stays in the mailbox.`,
+    )) {
+      return;
+    }
+    try {
+      await this.api.deleteImport(job.id);
+      if (this.retryJob()?.id === job.id) {
+        this.retryJob.set(null);
+      }
       await this.reload();
     } catch (err) {
       this.error.set(errorMessage(err));

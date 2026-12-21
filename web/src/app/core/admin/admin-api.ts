@@ -434,6 +434,19 @@ export class AdminApi {
     return this.request('delete', `/imports/${id}`, null) as Promise<ImportJob>;
   }
 
+  // retryImport re-queues a finished import. With no password it reuses the
+  // one stored with the job; a password replaces it, which is how a retry
+  // after the remote server changed it works.
+  retryImport(id: number, remotePassword?: string): Promise<ImportJob> {
+    return this.post(`/imports/${id}/retry`, { remote_password: remotePassword ?? '' });
+  }
+
+  // deleteImport removes a finished import from the history. The mail it
+  // already imported stays in the mailbox.
+  deleteImport(id: number): Promise<void> {
+    return this.request('post', `/imports/${id}/delete`, null) as Promise<void>;
+  }
+
   remoteFolders(body: Omit<ImportJobRequest, 'source_root' | 'target_root'>): Promise<{ folders: string[] }> {
     return this.post('/imports/remote-folders', body);
   }

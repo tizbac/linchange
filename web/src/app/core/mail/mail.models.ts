@@ -185,6 +185,7 @@ export interface ImportJob {
   status: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
   cancel_requested: boolean;
   last_error?: string;
+  warnings?: string[];
   folders_total: number;
   folders_done: number;
   messages_seen: number;

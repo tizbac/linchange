@@ -7026,6 +7026,42 @@ carol@outside.example</source>
         <source>Make administrator</source>
         <target>Zum Administrator machen</target>
       </trans-unit>
-</body>
+      <trans-unit id="import.retry" datatype="html">
+        <source> Retry </source>
+        <target>Wiederholen</target>
+      </trans-unit>
+      <trans-unit id="import.delete" datatype="html">
+        <source> Delete </source>
+        <target>Löschen</target>
+      </trans-unit>
+      <trans-unit id="import.warnings" datatype="html">
+        <source>Warnings</source>
+        <target>Warnungen</target>
+      </trans-unit>
+      <trans-unit id="import.retry-import" datatype="html">
+        <source>Retry import</source>
+        <target>Import wiederholen</target>
+      </trans-unit>
+      <trans-unit id="import.retry-hint" datatype="html">
+        <source> The import runs again; messages that already landed are skipped. Leave the password empty to reuse the stored one, or type the new remote password if it changed. </source>
+        <target>Der Import wird erneut ausgeführt; bereits vorhandene Nachrichten werden übersprungen. Lass das Passwort leer, um das gespeicherte wiederzuverwenden, oder gib das neue Passwort des Remote-Servers ein, wenn es sich geändert hat.</target>
+      </trans-unit>
+      <trans-unit id="import.new-remote-password" datatype="html">
+        <source> New remote password (optional) </source>
+        <target>Neues Remote-Passwort (optional)</target>
+      </trans-unit>
+      <trans-unit id="import.re-running" datatype="html">
+        <source>Re-running…</source>
+        <target>Wird wiederholt…</target>
+      </trans-unit>
+      <trans-unit id="import.rerun" datatype="html">
+        <source>Re-run import</source>
+        <target>Import wiederholen</target>
+      </trans-unit>
+      <trans-unit id="import.close" datatype="html">
+        <source>Close</source>
+        <target>Schließen</target>
+      </trans-unit>
+    </body>
   </file>
 </xliff>

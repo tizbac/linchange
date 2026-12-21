@@ -1142,21 +1142,21 @@
         <source>Light</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.ts</context>
-          <context context-type="linenumber">80</context>
+          <context context-type="linenumber">87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="theme.dark" datatype="html">
         <source>Dark</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.ts</context>
-          <context context-type="linenumber">82</context>
+          <context context-type="linenumber">89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="theme.system" datatype="html">
         <source>System</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.ts</context>
-          <context context-type="linenumber">84</context>
+          <context context-type="linenumber">91</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.month" datatype="html">
@@ -5917,6 +5917,69 @@ carol@outside.example</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/settings/import.component.ts</context>
           <context context-type="linenumber">223,224</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="import.retry" datatype="html">
+        <source> Retry </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">231</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="import.delete" datatype="html">
+        <source> Delete </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">237,238</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="import.warnings" datatype="html">
+        <source>Warnings</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">243</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="import.retry-import" datatype="html">
+        <source>Retry import</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">263,264</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="import.retry-hint" datatype="html">
+        <source> The import runs again; messages that already landed are skipped. Leave the password empty to reuse the stored one, or type the new remote password if it changed. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">265,267</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="import.new-remote-password" datatype="html">
+        <source> New remote password (optional) </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">270,272</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="import.re-running" datatype="html">
+        <source>Re-running…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">286</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="import.rerun" datatype="html">
+        <source>Re-run import</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">286,287</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="import.close" datatype="html">
+        <source>Close</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/settings/import.component.ts</context>
+          <context context-type="linenumber">293,294</context>
         </context-group>
       </trans-unit>
       <trans-unit id="pstImportPanel.choose-an-outlook-data-file" datatype="html">
