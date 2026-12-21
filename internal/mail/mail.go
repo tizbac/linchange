@@ -13,6 +13,7 @@ package mail
 import (
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	gomail "github.com/emersion/go-message/mail"
 )
@@ -62,9 +63,11 @@ func (p *Parsed) Metadata() Metadata {
 	}
 
 	if subj, err := h.Subject(); err == nil {
-		meta.Subject = strings.TrimSpace(subj)
+		meta.Subject = validUTF8(strings.TrimSpace(subj))
 	}
 	meta.FromAddress, meta.FromName = p.primarySender()
+	meta.FromAddress = validUTF8(meta.FromAddress)
+	meta.FromName = validUTF8(meta.FromName)
 
 	if to, err := h.AddressList("To"); err == nil {
 		meta.To = convertAddresses(to)
@@ -83,17 +86,51 @@ func (p *Parsed) Metadata() Metadata {
 		meta.Date = d
 	}
 	if id, err := h.MessageID(); err == nil {
-		meta.MessageID = id
+		meta.MessageID = validUTF8(id)
 	}
-	meta.References = p.referenceIDs()
+	meta.References = validUTF8Slice(p.referenceIDs())
 
 	meta.ThreadSubject = NormaliseSubject(meta.Subject)
 	meta.ThreadKey = ThreadKey(meta.MessageID, meta.References, meta.Subject)
-	meta.Snippet = p.Snippet(SnippetLength)
+	meta.Snippet = validUTF8(p.Snippet(SnippetLength))
 	meta.HasAttachments = len(p.Attachments) > 0
 	meta.ItemClass = ItemClass(p)
 
 	return meta
+}
+
+// validUTF8 replaces runs of bytes that are not valid UTF-8 with the
+// replacement character.
+//
+// The message blob keeps the bytes exactly as the sender wrote them, but the
+// metadata derived from those bytes is stored in Postgres columns, and
+// Postgres refuses anything that is not valid UTF-8. Mail from old servers
+// carries legacy charsets that were declared, misdeclared or not declared at
+// all; a header or body snippet that arrives as raw 8-bit bytes would
+// otherwise fail the whole insert and lose the message.
+func validUTF8(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	return strings.ToValidUTF8(s, "\uFFFD")
+}
+
+func validUTF8Slice(in []string) []string {
+	if in == nil {
+		return nil
+	}
+	out := make([]string, len(in))
+	changed := false
+	for i, s := range in {
+		out[i] = validUTF8(s)
+		if out[i] != s {
+			changed = true
+		}
+	}
+	if !changed {
+		return in
+	}
+	return out
 }
 
 // Item class names (MS-OXPROPS §2.10.1). A message's class is what an Exchange
@@ -290,7 +327,7 @@ func convertAddresses(in []*gomail.Address) []Address {
 			continue
 		}
 		out = append(out, Address{
-			Name:    DecodeText(a.Name),
+			Name:    validUTF8(DecodeText(a.Name)),
 			Address: strings.ToLower(a.Address),
 		})
 	}

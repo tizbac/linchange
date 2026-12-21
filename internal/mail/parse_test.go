@@ -1,8 +1,10 @@
 package mail_test
 
 import (
+	"bytes"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/linchange/linchange/internal/mail"
 )
@@ -403,5 +405,109 @@ func TestScheduleDocumentFindsTheITIPPayload(t *testing.T) {
 	}
 	if doc := p.ScheduleDocument(); doc != nil {
 		t.Errorf("ScheduleDocument = %q, want nil for ordinary mail", doc)
+	}
+}
+
+// An RFC 2047 encoded word in a legacy charset must decode, not crash.
+//
+// go-message leaves message.CharsetReader nil until its charset subpackage
+// is imported; calling the nil variable took the whole process down with a
+// nil-pointer dereference the first time a production import met a
+// windows-1252 subject.
+func TestDecodeTextDecodesLegacyCharsets(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"=?iso-8859-1?Q?Caf=E9?=", "Café"},
+		{"=?windows-1252?Q?Sch=F6n?=", "Schön"},
+		{"Re: =?iso-8859-1?Q?Caf=E9?=", "Re: Café"},
+	}
+	for _, c := range cases {
+		if got := mail.DecodeText(c.in); got != c.want {
+			t.Errorf("DecodeText(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// An encoded word in a charset nobody has heard of is returned unchanged
+// rather than dropped or fatal: mojibake beats an empty name.
+func TestDecodeTextUnknownCharsetIsNotFatal(t *testing.T) {
+	in := "=?x-unknown-charset?Q?abc?="
+	if got := mail.DecodeText(in); got != in {
+		t.Errorf("DecodeText(%q) = %q, want the input unchanged", in, got)
+	}
+}
+
+// A message whose headers and body declare a legacy charset decodes into
+// valid UTF-8 end to end: the From name, the subject and the body snippet
+// all arrive as the sender's text, which is what the metadata columns and
+// the reader show.
+func TestDescribeLegacyCharsetMessage(t *testing.T) {
+	var raw bytes.Buffer
+	raw.WriteString("From: =?iso-8859-1?Q?B=F6b?= <bob@example.com>\r\n")
+	raw.WriteString("To: carol@example.com\r\n")
+	raw.WriteString("Subject: =?windows-1252?Q?Sch=F6n?=\r\n")
+	raw.WriteString("Message-ID: <legacy@example.com>\r\n")
+	raw.WriteString("Date: Mon, 02 Jan 2006 15:04:05 +0000\r\n")
+	raw.WriteString("Content-Type: text/plain; charset=iso-8859-1\r\n")
+	raw.WriteString("\r\n")
+	raw.WriteString("Gr\xfc\xdf")
+
+	meta, err := mail.Describe(raw.Bytes())
+	if err != nil {
+		t.Fatalf("Describe: %v", err)
+	}
+	if meta.FromName != "Böb" {
+		t.Errorf("FromName = %q, want %q", meta.FromName, "Böb")
+	}
+	if meta.Subject != "Schön" {
+		t.Errorf("Subject = %q, want %q", meta.Subject, "Schön")
+	}
+	parsed, err := mail.Parse(raw.Bytes())
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if parsed.Text != "Grüß" {
+		t.Errorf("Text = %q, want %q", parsed.Text, "Grüß")
+	}
+	if !utf8.ValidString(meta.Snippet) {
+		t.Errorf("Snippet is not valid UTF-8: %q", meta.Snippet)
+	}
+}
+
+// A sender that writes raw 8-bit bytes without declaring a charset produces
+// metadata Postgres would refuse (SQLSTATE 22021). The invalid runs become
+// replacement characters so the message is still stored and listed instead
+// of failing the insert.
+func TestDescribeSanitizesInvalidUTF8(t *testing.T) {
+	var raw bytes.Buffer
+	raw.WriteString("From: Alice Example <alice@example.com>\r\n")
+	raw.WriteString("To: bob@example.com\r\n")
+	raw.WriteString("Subject: Caf\xe8 t\xe4st\r\n")
+	raw.WriteString("Message-ID: <raw-8bit@example.com>\r\n")
+	raw.WriteString("Date: Mon, 02 Jan 2006 15:04:05 +0000\r\n")
+	raw.WriteString("Content-Type: text/plain; charset=us-ascii\r\n")
+	raw.WriteString("\r\n")
+	raw.WriteString("body \xe8\r\n")
+
+	meta, err := mail.Describe(raw.Bytes())
+	if err != nil {
+		t.Fatalf("Describe: %v", err)
+	}
+	for name, s := range map[string]string{
+		"Subject":       meta.Subject,
+		"FromName":      meta.FromName,
+		"FromAddress":   meta.FromAddress,
+		"MessageID":     meta.MessageID,
+		"ThreadSubject": meta.ThreadSubject,
+		"Snippet":       meta.Snippet,
+	} {
+		if !utf8.ValidString(s) {
+			t.Errorf("%s is not valid UTF-8: %q", name, s)
+		}
+	}
+	if !strings.Contains(meta.Subject, "\uFFFD") {
+		t.Errorf("Subject = %q, want replacement characters for the invalid bytes", meta.Subject)
+	}
+	if !strings.Contains(meta.Snippet, "\uFFFD") {
+		t.Errorf("Snippet = %q, want replacement characters for the invalid bytes", meta.Snippet)
 	}
 }

@@ -10,6 +10,11 @@ import (
 	"strings"
 
 	gomessage "github.com/emersion/go-message"
+	// The charset subpackage fills in message.CharsetReader at init time with
+	// a reader for the common legacy charsets. Without the import that
+	// variable stays nil, and a header carrying a non-UTF-8 encoded word
+	// takes the whole process down with a nil-pointer call.
+	_ "github.com/emersion/go-message/charset"
 	gomail "github.com/emersion/go-message/mail"
 )
 
@@ -17,6 +22,12 @@ import (
 // go-message so that a subject and a body from the same non-UTF-8 message are
 // decoded the same way.
 func charsetReader(charset string, input io.Reader) (io.Reader, error) {
+	if gomessage.CharsetReader == nil {
+		// The blank import above sets this at init time. The check stays so
+		// that a future refactor which drops the import degrades into an
+		// error for one header instead of crashing the server.
+		return nil, fmt.Errorf("mail: no charset reader registered for %q", charset)
+	}
 	return gomessage.CharsetReader(charset, input)
 }
 
