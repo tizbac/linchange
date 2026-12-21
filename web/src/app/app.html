@@ -77,7 +77,7 @@
               class="hidden rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 transition hover:border-slate-300 sm:block"
             >
               @for (option of auth.themeOptions(); track option.key) {
-                <option [value]="option.key">{{ themeLabel(option) }}</option>
+                <option [value]="option.key" [selected]="option.key === auth.theme()">{{ themeLabel(option) }}</option>
               }
             </select>
             <select
@@ -175,7 +175,7 @@
                         class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600"
                       >
                         @for (option of auth.themeOptions(); track option.key) {
-                          <option [value]="option.key">{{ themeLabel(option) }}</option>
+                          <option [value]="option.key" [selected]="option.key === auth.theme()">{{ themeLabel(option) }}</option>
                         }
                       </select>
                       <select
