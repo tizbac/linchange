@@ -77,7 +77,17 @@ func postgresAnswers(ctx context.Context, host string, port int) bool {
 	if tool, err := exec.LookPath("pg_isready"); err == nil {
 		check, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
-		return exec.CommandContext(check, tool, "-q", "-h", host, "-p", strconv.Itoa(port)).Run() == nil
+		if exec.CommandContext(check, tool, "-q", "-h", host, "-p", strconv.Itoa(port)).Run() == nil {
+			return true
+		}
+		// A Debian cluster can listen only on its local socket; the default
+		// socket answers the same question without a host.
+		if isLocalDBHost(host) {
+			socketCheck, socketCancel := context.WithTimeout(ctx, 3*time.Second)
+			defer socketCancel()
+			return exec.CommandContext(socketCheck, tool, "-q", "-p", strconv.Itoa(port)).Run() == nil
+		}
+		return false
 	}
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort(host, strconv.Itoa(port)), 2*time.Second)
 	if err != nil {
@@ -146,6 +156,14 @@ func waitForPostgres(ctx context.Context, host string, port int, timeout time.Du
 	}
 }
 
+// provisionExtensions are the extensions the schema's first migration creates.
+// pgcrypto is not a trusted extension, so creating it needs the superuser that
+// owns the cluster; pre-creating them here is what lets the migrations run as
+// the unprivileged linchange role afterwards. IF NOT EXISTS makes it a no-op in
+// a database that already has them.
+const provisionExtensions = `CREATE EXTENSION IF NOT EXISTS citext;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;`
+
 // ProvisionDatabase creates the role and database described by a, with a
 // generated password when one is not already set. It reports what it did
 // through the UI; the password itself is written to the configuration file and
@@ -184,6 +202,20 @@ func ProvisionDatabase(ctx context.Context, ui UI, a *Answers) error {
 			return fmt.Errorf("creating the database role: %w", err)
 		}
 		return fmt.Errorf("creating the database role: %w: %s", err, detail)
+	}
+	// The schema's first migration creates citext and pgcrypto. pgcrypto is not
+	// trusted, so it cannot be created by the unprivileged role that applies the
+	// migrations; install both now, while psql is still the cluster's superuser.
+	extensions := exec.CommandContext(ctx, "runuser", "-u", "postgres", "--",
+		"psql", "-v", "ON_ERROR_STOP=1", "-q", "-p", strconv.Itoa(a.DBPort), "-d", a.DBName, "-c", provisionExtensions)
+	extOut, err := extensions.CombinedOutput()
+	if err != nil {
+		run(err)
+		detail := strings.TrimSpace(string(extOut))
+		if detail == "" {
+			return fmt.Errorf("installing the database extensions: %w", err)
+		}
+		return fmt.Errorf("installing the database extensions: %w: %s", err, detail)
 	}
 	run(nil)
 	a.DBPassword = password
