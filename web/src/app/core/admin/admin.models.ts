@@ -287,6 +287,12 @@ export interface DnsSPF {
   valid: boolean;
   lookups: number;
   issues?: string[];
+  // expected_ip is the installation's configured public address; when it is
+  // set, ip_authorized is what the record says about mail this server sends,
+  // and matched_term is the SPF term that authorized it.
+  expected_ip?: string;
+  ip_authorized: boolean;
+  matched_term?: string;
 }
 
 // DnsCheckResult is the per-domain DNS check: the mail records the domain

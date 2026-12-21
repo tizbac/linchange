@@ -2,6 +2,20 @@
 <xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
   <file source-language="en" datatype="plaintext" original="ng2.template">
     <body>
+      <trans-unit id="adminDomains.spfAuthorizesThisServer" datatype="html">
+        <source> This server&apos;s address <x id="INTERPOLATION" equiv-text="{{ r.spf.expected_ip }}"/> is authorized to send mail for this domain (<x id="INTERPOLATION_1" equiv-text="{{ r.spf.matched_term }}"/>). </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-domains.component.html</context>
+          <context context-type="linenumber">386,387</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="adminDomains.spfDoesNotAuthorizeThisServer" datatype="html">
+        <source> This server&apos;s address <x id="INTERPOLATION" equiv-text="{{ r.spf.expected_ip }}"/> is not authorized to send mail for this domain; receivers will reject or quarantine it. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-domains.component.html</context>
+          <context context-type="linenumber">390,391</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="adminPstImport.imap-imports" datatype="html">
         <source> IMAP imports </source>
         <context-group purpose="location">

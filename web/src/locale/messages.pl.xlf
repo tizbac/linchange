@@ -7008,6 +7008,12 @@ carol@outside.example</source>
         <source> At least <x id="INTERPOLATION" equiv-text="{ minLength() }"/> characters. </source>
         <target> Co najmniej <x id="INTERPOLATION" equiv-text="{{ minLength() }}"/> znaków. </target>
       </trans-unit>
+      <trans-unit id="adminDomains.spfAuthorizesThisServer" datatype="html">
+        <target> Adres tego serwera <x id="INTERPOLATION" equiv-text="{{ r.spf.expected_ip }}"/> jest upoważniony do wysyłania poczty dla tej domeny (<x id="INTERPOLATION_1" equiv-text="{{ r.spf.matched_term }}"/>). </target>
+      </trans-unit>
+      <trans-unit id="adminDomains.spfDoesNotAuthorizeThisServer" datatype="html">
+        <target> Adres tego serwera <x id="INTERPOLATION" equiv-text="{{ r.spf.expected_ip }}"/> nie jest upoważniony do wysyłania poczty dla tej domeny; odbiorcy będą ją odrzucać lub umieszczać w kwarantannie. </target>
+      </trans-unit>
 </body>
   </file>
 </xliff>

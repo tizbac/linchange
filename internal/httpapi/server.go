@@ -609,7 +609,10 @@ If you did not ask for this, you can ignore this message.
 	// through a relay, the address receiving servers see is the relay's.
 	dnsCheck := opts.DNSCheck
 	if dnsCheck == nil {
-		dnsCheck = &dnscheck.Checker{}
+		// The SPF half of the check answers whether this installation's own
+		// address is authorized by the domain's sender policy, so it needs the
+		// configured public address rather than only the DNS answers.
+		dnsCheck = &dnscheck.Checker{ExpectedIP: cfg.Server.PublicIP}
 	}
 	healthChecker := opts.HealthChecker
 	if healthChecker == nil {

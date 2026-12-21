@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"net"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -84,6 +85,54 @@ type SPF struct {
 	Lookups int `json:"lookups"`
 	// Issues are the human-readable things a receiver would complain about.
 	Issues []string `json:"issues,omitempty"`
+	// ExpectedIP is the address this installation sends mail from. It is set
+	// when the checker was given one, and what the authorization answers below
+	// are about.
+	ExpectedIP string `json:"expected_ip,omitempty"`
+	// IPAuthorized says the record's mechanisms authorize ExpectedIP. It is
+	// only meaningful when ExpectedIP is set.
+	IPAuthorized bool `json:"ip_authorized"`
+	// MatchedTerm is the SPF term that authorized the address, for example
+	// "ip4:203.0.113.10" or "include:_spf.example.com". Empty when no term
+	// matched.
+	MatchedTerm string `json:"matched_term,omitempty"`
+}
+
+// Resolver is the DNS surface SPF evaluation needs. It is an interface so
+// tests can supply their own answers without a live DNS server; the default
+// implementation uses the host resolver.
+type Resolver interface {
+	LookupIP(ctx context.Context, host string) ([]net.IP, error)
+	LookupMX(ctx context.Context, domain string) ([]string, error)
+	LookupTXT(ctx context.Context, domain string) ([]string, error)
+	LookupPTR(ctx context.Context, ip net.IP) ([]string, error)
+}
+
+// systemResolver answers SPF questions with the host resolver.
+type systemResolver struct{}
+
+func (systemResolver) LookupIP(ctx context.Context, host string) ([]net.IP, error) {
+	return net.DefaultResolver.LookupIP(ctx, "ip", host)
+}
+
+func (systemResolver) LookupMX(ctx context.Context, domain string) ([]string, error) {
+	records, err := net.DefaultResolver.LookupMX(ctx, domain)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(records))
+	for _, r := range records {
+		names = append(names, strings.TrimSuffix(r.Host, "."))
+	}
+	return names, nil
+}
+
+func (systemResolver) LookupTXT(ctx context.Context, domain string) ([]string, error) {
+	return net.DefaultResolver.LookupTXT(ctx, domain)
+}
+
+func (systemResolver) LookupPTR(ctx context.Context, ip net.IP) ([]string, error) {
+	return net.DefaultResolver.LookupAddr(ctx, ip.String())
 }
 
 // Result is what the administration panel shows for one domain.
@@ -107,6 +156,13 @@ type Checker struct {
 	// Query sends the questions. Left nil, they go out as UDP to the server's
 	// port 53. Tests inject a local server or a canned answer.
 	Query QueryFunc
+	// ExpectedIP is the address this installation sends mail from. When set,
+	// the check evaluates the domain's SPF record against it and reports
+	// whether receivers would accept mail from this server.
+	ExpectedIP string
+	// Resolver answers the A/AAAA/MX/TXT/PTR questions SPF evaluation needs.
+	// Left nil, the host resolver answers them.
+	Resolver Resolver
 }
 
 // Check resolves the domain's mail records and reports what they say.
@@ -159,6 +215,26 @@ func (c *Checker) Check(ctx context.Context, domain string) (Result, error) {
 	result.MX = mx
 	result.SPF = analyzeSPF(spfTXT)
 
+	// The domain's SPF record answers two different questions: does it parse
+	// at all, and does it authorize this installation's address. The first is
+	// what receivers reject a domain for; the second is what decides whether
+	// this server's own outbound mail passes SPF. Both are reported.
+	if result.SPF.Present && result.SPF.Valid && c.ExpectedIP != "" {
+		ip := net.ParseIP(strings.TrimSpace(c.ExpectedIP))
+		if ip == nil {
+			result.SPF.Issues = append(result.SPF.Issues,
+				fmt.Sprintf("The configured public address %q is not an IP address, so SPF cannot be evaluated against it.", c.ExpectedIP))
+		} else {
+			result.SPF.ExpectedIP = ip.String()
+			authorized, term := c.spfAuthorizes(ctx, domain, ip, result.SPF.Record)
+			result.SPF.IPAuthorized = authorized
+			result.SPF.MatchedTerm = term
+			if !authorized {
+				result.SPF.Issues = append(result.SPF.Issues,
+					fmt.Sprintf("SPF does not authorize %s to send mail for %s: receivers will reject or quarantine mail this server sends.", ip, domain))
+			}
+		}
+	}
 	if len(mx) == 0 {
 		result.Notes = append(result.Notes,
 			"No MX record: senders will fall back to the domain's address record, which a domain that receives mail should not rely on.")
@@ -395,6 +471,299 @@ func analyzeSPF(txts []string) SPF {
 	}
 	return out
 }
+
+// spfAuthorizes evaluates an SPF record for ip and reports whether it results
+// in "pass", together with the term that matched. The lookup budget is shared
+// across include chains, as the RFC 7208 ten-lookup limit is: a record that
+// exceeds it is reported as invalid by analyzeSPF and never authorizes an
+// address.
+func (c *Checker) spfAuthorizes(ctx context.Context, domain string, ip net.IP, record string) (bool, string) {
+	out := c.spfVerdict(ctx, domain, ip, []string{record}, &spfBudget{}, map[string]bool{}, 0)
+	return out.result == spfPass, out.term
+}
+
+// spfResult is the outcome a receiver would reach for one address.
+type spfResult string
+
+const (
+	spfPass    spfResult = "pass"
+	spfFail    spfResult = "fail"
+	spfSoft    spfResult = "softfail"
+	spfNeutral spfResult = "neutral"
+	spfNone    spfResult = "none"
+)
+
+// spfOutcome is a verdict and the term that produced it.
+type spfOutcome struct {
+	result spfResult
+	term   string
+}
+
+// spfBudget counts the DNS lookups one evaluation makes.
+type spfBudget struct{ lookups int }
+
+func qualifierResult(q byte) spfResult {
+	switch q {
+	case '-':
+		return spfFail
+	case '~':
+		return spfSoft
+	case '?':
+		return spfNeutral
+	default: // '+' and no qualifier
+		return spfPass
+	}
+}
+
+// parseSPFTerm splits "~all", "include:example.com" or "redirect=example.com"
+// into its qualifier, mechanism name and argument.
+func parseSPFTerm(raw string) (qual byte, name, arg string) {
+	qual = '+'
+	if len(raw) > 0 && strings.ContainsRune("+-~?", rune(raw[0])) {
+		qual = raw[0]
+		raw = raw[1:]
+	}
+	lower := strings.ToLower(raw)
+	if i := strings.IndexAny(lower, ":="); i >= 0 {
+		return qual, lower[:i], raw[i+1:]
+	}
+	return qual, lower, ""
+}
+
+// splitHostCIDR reads the host and optional CIDR length of an a, mx or include
+// term argument. A missing argument means the checked domain itself.
+func splitHostCIDR(arg, domain string) (host string, cidr int) {
+	host = domain
+	if arg != "" {
+		host = arg
+	}
+	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if i := strings.Index(host, "/"); i >= 0 {
+		if n, err := strconv.Atoi(host[i+1:]); err == nil {
+			cidr = n
+		}
+		host = host[:i]
+	}
+	return host, cidr
+}
+
+// inNetwork reports whether ip is the target address itself, or - when a CIDR
+// length was given - inside the network the target address belongs to. The
+// SPF a/mx mechanism allows a sender network rather than only one address.
+func inNetwork(ip, target net.IP, cidr int) bool {
+	if ip == nil || target == nil {
+		return false
+	}
+	if !ip.Equal(target) && cidr == 0 {
+		return false
+	}
+	if cidr == 0 {
+		return ip.Equal(target)
+	}
+	var mask net.IPMask
+	if target.To4() != nil {
+		mask = net.CIDRMask(cidr, 32)
+	} else {
+		mask = net.CIDRMask(cidr, 128)
+	}
+	return (&net.IPNet{IP: target, Mask: mask}).Contains(ip)
+}
+
+// spfVerdict evaluates one domain's SPF record against ip. It returns the first
+// matching mechanism's verdict; a record whose mechanisms all miss has no
+// opinion (none). redirect is followed only when nothing matched, and include
+// only matches when the included domain itself results in pass.
+func (c *Checker) spfVerdict(ctx context.Context, domain string, ip net.IP, txts []string, budget *spfBudget, seen map[string]bool, depth int) spfOutcome {
+	if depth > maxLookups || seen[domain] {
+		return spfOutcome{result: spfNone}
+	}
+	var record string
+	found := 0
+	for _, txt := range txts {
+		txt = strings.TrimSpace(txt)
+		if strings.HasPrefix(strings.ToLower(txt), "v=spf1") {
+			record = txt
+			found++
+		}
+	}
+	if found != 1 {
+		// No record, or more than one: neither authorizes anything.
+		return spfOutcome{result: spfFail}
+	}
+	terms := strings.Fields(record)
+	if len(terms) < 2 {
+		return spfOutcome{result: spfNone}
+	}
+
+	seen[domain] = true
+	defer delete(seen, domain)
+
+	redirect := ""
+	for _, raw := range terms[1:] {
+		qual, name, arg := parseSPFTerm(raw)
+		switch name {
+		case "all":
+			return spfOutcome{result: qualifierResult(qual), term: raw}
+		case "ip4":
+			if ip.To4() == nil {
+				continue
+			}
+			target, network, err := net.ParseCIDR(cidrArg(arg))
+			if err == nil {
+				if target != nil && network.Contains(ip) {
+					return spfOutcome{result: qualifierResult(qual), term: raw}
+				}
+			} else if target = net.ParseIP(arg); target != nil && ip.Equal(target) {
+				return spfOutcome{result: qualifierResult(qual), term: raw}
+			}
+		case "ip6":
+			if ip.To4() != nil {
+				continue
+			}
+			target, network, err := net.ParseCIDR(cidrArg(arg))
+			if err == nil && target != nil && network.Contains(ip) {
+				return spfOutcome{result: qualifierResult(qual), term: raw}
+			} else if target = net.ParseIP(arg); err != nil && target != nil && ip.Equal(target) {
+				return spfOutcome{result: qualifierResult(qual), term: raw}
+			}
+		case "a", "mx":
+			host, cidr := splitHostCIDR(arg, domain)
+			if host == "" {
+				continue
+			}
+			budget.lookups++
+			if budget.lookups > maxLookups {
+				return spfOutcome{result: spfFail}
+			}
+			ips := c.spfIPs(ctx, host, name == "mx")
+			for _, candidate := range ips {
+				if inNetwork(ip, candidate, cidr) {
+					return spfOutcome{result: qualifierResult(qual), term: raw}
+				}
+			}
+		case "include":
+			host, _ := splitHostCIDR(arg, "")
+			if host == "" {
+				continue
+			}
+			budget.lookups++
+			if budget.lookups > maxLookups {
+				return spfOutcome{result: spfFail}
+			}
+			included, err := c.resolver().LookupTXT(ctx, host)
+			if err != nil {
+				continue
+			}
+			verdict := c.spfVerdict(ctx, host, ip, included, budget, seen, depth+1)
+			if verdict.result == spfPass {
+				return spfOutcome{result: qualifierResult(qual), term: raw}
+			}
+		case "exists":
+			host, _ := splitHostCIDR(arg, domain)
+			if host == "" {
+				continue
+			}
+			budget.lookups++
+			if budget.lookups > maxLookups {
+				return spfOutcome{result: spfFail}
+			}
+			ips, err := c.resolver().LookupIP(ctx, host)
+			if err == nil && len(ips) > 0 {
+				return spfOutcome{result: qualifierResult(qual), term: raw}
+			}
+		case "ptr":
+			budget.lookups++
+			if budget.lookups > maxLookups {
+				return spfOutcome{result: spfFail}
+			}
+			host := domain
+			if arg != "" {
+				host, _ = splitHostCIDR(arg, domain)
+			}
+			names, err := c.resolver().LookupPTR(ctx, ip)
+			if err != nil {
+				continue
+			}
+			for _, name := range names {
+				name = strings.TrimSuffix(strings.ToLower(name), ".")
+				if name == host || strings.HasSuffix(name, "."+host) {
+					return spfOutcome{result: qualifierResult(qual), term: raw}
+				}
+			}
+		case "redirect":
+			if arg != "" {
+				redirect = strings.TrimSuffix(strings.ToLower(arg), ".")
+			}
+		case "exp", "version":
+			// exp is not a match mechanism and version is the record's own
+			// prefix, repeated by some generators; neither can authorize.
+		}
+	}
+
+	if redirect != "" {
+		budget.lookups++
+		if budget.lookups > maxLookups {
+			return spfOutcome{result: spfFail}
+		}
+		txts, err := c.resolver().LookupTXT(ctx, redirect)
+		if err == nil {
+			out := c.spfVerdict(ctx, redirect, ip, txts, budget, seen, depth+1)
+			if out.result != spfNone {
+				return out
+			}
+		}
+	}
+	return spfOutcome{result: spfNone}
+}
+
+// cidrArg appends a full-length mask when a mechanism omitted one, so one
+// parser handles "ip4:203.0.113.10" and "ip4:203.0.113.10/24" alike.
+func cidrArg(arg string) string {
+	arg = strings.TrimSpace(arg)
+	if strings.Contains(arg, "/") {
+		return arg
+	}
+	if ip := net.ParseIP(arg); ip != nil {
+		if ip.To4() != nil {
+			return arg + "/32"
+		}
+		return arg + "/128"
+	}
+	return arg
+}
+
+// spfIPs resolves the addresses behind an a or mx mechanism.
+func (c *Checker) spfIPs(ctx context.Context, host string, mx bool) []net.IP {
+	if mx {
+		names, err := c.resolver().LookupMX(ctx, host)
+		if err != nil {
+			return nil
+		}
+		var out []net.IP
+		for _, name := range names {
+			ips, err := c.resolver().LookupIP(ctx, name)
+			if err == nil {
+				out = append(out, ips...)
+			}
+		}
+		return out
+	}
+	ips, err := c.resolver().LookupIP(ctx, host)
+	if err != nil {
+		return nil
+	}
+	return ips
+}
+
+// resolver is the Resolver the checker uses, with the host resolver as the
+// default.
+func (c *Checker) resolver() Resolver {
+	if c.Resolver != nil {
+		return c.Resolver
+	}
+	return systemResolver{}
+}
+
 
 // queryFunc is the Checker's query entry point, with the UDP default.
 func (c *Checker) queryFunc() QueryFunc {

@@ -53,6 +53,93 @@ func rrHeader(name string, qtype uint16) dns.RR_Header {
 	return dns.RR_Header{Name: name, Rrtype: qtype, Class: dns.ClassINET, Ttl: 300}
 }
 
+// fakeResolver answers the records SPF evaluation needs, so the evaluator can
+// be tested without live DNS.
+type fakeResolver struct {
+	ips map[string][]net.IP
+	mx  map[string][]string
+	txt map[string][]string
+	ptr map[string][]string
+}
+
+func (f fakeResolver) LookupIP(_ context.Context, host string) ([]net.IP, error) {
+	if ips := f.ips[host]; len(ips) > 0 {
+		return ips, nil
+	}
+	return nil, errors.New("no such host")
+}
+
+func (f fakeResolver) LookupMX(_ context.Context, domain string) ([]string, error) {
+	return f.mx[domain], nil
+}
+
+func (f fakeResolver) LookupTXT(_ context.Context, domain string) ([]string, error) {
+	return f.txt[domain], nil
+}
+
+func (f fakeResolver) LookupPTR(_ context.Context, ip net.IP) ([]string, error) {
+	return f.ptr[ip.String()], nil
+}
+
+// TestSPFAuthorizesExpectedIP keeps the answer the administration page gives:
+// the domain's record authorizes this installation's own address, and a record
+// whose mechanisms point somewhere else does not. The expected address is the
+// one the operator configured, not one guessed from the DNS.
+func TestSPFAuthorizesExpectedIP(t *testing.T) {
+	resolver := fakeResolver{
+		ips: map[string][]net.IP{
+			"example.test":     {net.ParseIP("203.0.113.10")},
+			"mail.example.test": {net.ParseIP("203.0.113.10")},
+		},
+		mx: map[string][]string{
+			"example.test": {"mail.example.test"},
+		},
+		txt: map[string][]string{
+			"_spf.example.test": {"v=spf1 ip4:203.0.113.10 -all"},
+		},
+	}
+	tests := []struct {
+		name   string
+		record string
+		want   bool
+		term   string
+	}{
+		{"ip4 match", "v=spf1 ip4:203.0.113.10 -all", true, "ip4:203.0.113.10"},
+		{"ip4 network", "v=spf1 ip4:203.0.113.0/24 -all", true, "ip4:203.0.113.0/24"},
+		{"address record", "v=spf1 a -all", true, "a"},
+		{"mail exchanger", "v=spf1 mx -all", true, "mx"},
+		{"include", "v=spf1 include:_spf.example.test -all", true, "include:_spf.example.test"},
+		{"hard fail", "v=spf1 -all", false, "-all"},
+		{"soft fail", "v=spf1 ~all", false, "~all"},
+		{"wrong network", "v=spf1 ip4:198.51.100.0/24 -all", false, "-all"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			checker := &Checker{Resolver: resolver}
+			got, term := checker.spfAuthorizes(context.Background(), "example.test",
+				net.ParseIP("203.0.113.10"), tc.record)
+			if got != tc.want {
+				t.Errorf("authorized = %v, want %v", got, tc.want)
+			}
+			if term != tc.term {
+				t.Errorf("term = %q, want %q", term, tc.term)
+			}
+		})
+	}
+}
+
+// TestSPFAuthorizesAWrongAddress is the other side of the same question: a
+// record that names one address does not authorize a different one, even when
+// the mechanisms parse.
+func TestSPFAuthorizesAWrongAddress(t *testing.T) {
+	checker := &Checker{Resolver: fakeResolver{}}
+	if ok, _ := checker.spfAuthorizes(context.Background(), "example.test",
+		net.ParseIP("198.51.100.4"), "v=spf1 ip4:203.0.113.10 -all"); ok {
+		t.Error("a record for 203.0.113.10 authorized 198.51.100.4")
+	}
+}
+
+
 // TestCheckWalksTheHierarchyLocally stands a local DNS server up for the whole
 // hierarchy — the root's answer for the TLD, the TLD's answer for the
 // delegation, and the authoritative answer for the mail records — and checks

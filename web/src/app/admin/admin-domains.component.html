@@ -379,6 +379,19 @@
                   >{{ r.spf.record }}</pre
                 >
               }
+              @if (r.spf.expected_ip) {
+                <p class="mt-2 text-sm">
+                  @if (r.spf.ip_authorized) {
+                    <span i18n="@@adminDomains.spfAuthorizesThisServer">
+                      This server's address {{ r.spf.expected_ip }} is authorized to send mail for this domain ({{ r.spf.matched_term }}).
+                    </span>
+                  } @else {
+                    <span class="text-rose-700" i18n="@@adminDomains.spfDoesNotAuthorizeThisServer">
+                      This server's address {{ r.spf.expected_ip }} is not authorized to send mail for this domain; receivers will reject or quarantine it.
+                    </span>
+                  }
+                </p>
+              }
               @if (r.spf.issues && r.spf.issues.length > 0) {
                 <ul class="mt-2 list-inside list-disc text-sm text-rose-700">
                   @for (issue of r.spf.issues; track issue) {
