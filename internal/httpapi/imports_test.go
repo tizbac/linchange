@@ -124,7 +124,38 @@ func TestAdminImportRoutesRefuseANonAdmin(t *testing.T) {
 	}
 }
 
-// An admin may create an import for any mailbox, including a shared one.
+// An organization administrator reaches the user pages for their organization
+// but not the server-side import routes: imports are installation-wide, and
+// the policy check admits only a global administrator.
+func TestAdminImportsRefuseOrganizationAdministrator(t *testing.T) {
+	srv, db := newAdminServer(t)
+	seedAdmin(t, srv, db)
+	seedUser(t, db, "org@example.com", "local", true, true)
+	setPassword(t, db, "org@example.com", "correct horse battery staple")
+	exec(t, db, `INSERT INTO workgroups (name, domain) VALUES ('acme', 'example.com')`)
+	exec(t, db, `
+		INSERT INTO workgroup_members (workgroup_id, address, role)
+		SELECT id, 'org@example.com', 'admin' FROM workgroups WHERE name = 'acme'`)
+	org := adminToken(t, srv, "org@example.com")
+
+	// The scope reaches the user list, which proves the principal really is an
+	// organization administrator rather than merely a normal user.
+	if code, body := do(t, srv, http.MethodGet, "/api/v1/admin/users", nil, org); code != http.StatusOK {
+		t.Fatalf("organization administrator listing users = %d %v, want 200", code, body)
+	}
+	for _, tc := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/admin/imports"},
+		{http.MethodPost, "/api/v1/admin/imports"},
+		{http.MethodPost, "/api/v1/admin/pst-import"},
+	} {
+		code, _ := do(t, srv, tc.method, tc.path, map[string]any{}, org)
+		if code != http.StatusForbidden {
+			t.Errorf("%s %s as an organization administrator = %d, want 403", tc.method, tc.path, code)
+		}
+	}
+}
+
+
 func TestAdminImportForAnyMailbox(t *testing.T) {
 	srv, db := newAdminServer(t)
 	adminAddr, headers := seedAdmin(t, srv, db)
