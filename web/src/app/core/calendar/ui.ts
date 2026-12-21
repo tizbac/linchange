@@ -161,12 +161,23 @@ export function isBusy(status: string, showAs: string): boolean {
   return true;
 }
 
+// The locale the UI is built for. Date formatting in this module is used from
+// plain helpers and components alike, and the browser's own locale is often
+// English even when the page is Italian, German or Polish. The active build's
+// locale is set once from the shell so dates agree with the rest of the page.
+let activeLocale = 'en';
+
+// setUILocale records the build's locale for the formatting helpers below.
+export function setUILocale(locale: string): void {
+  activeLocale = locale || 'en';
+}
+
 // formatDateTime renders an RFC 3339 timestamp for a calendar event.
 export function formatDateTime(iso: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString(activeLocale, { hour: '2-digit', minute: '2-digit' });
 }
 
 // formatDate renders an RFC 3339 date for an all-day event.
@@ -174,17 +185,17 @@ export function formatDate(iso: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return d.toLocaleDateString(activeLocale, { month: 'short', day: 'numeric' });
 }
 
 // formatMonthYear renders the calendar header.
 export function formatMonthYear(d: Date): string {
-  return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  return d.toLocaleDateString(activeLocale, { month: 'long', year: 'numeric' });
 }
 
 // formatDayHeader renders a day-of-week header.
 export function formatDayHeader(d: Date): string {
-  return d.toLocaleDateString(undefined, { weekday: 'short' });
+  return d.toLocaleDateString(activeLocale, { weekday: 'short' });
 }
 
 // eventColorClass returns a Tailwind color class for an event based on the

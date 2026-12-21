@@ -2,6 +2,7 @@ import { Component, HostListener, LOCALE_ID, OnInit, inject, signal } from '@ang
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth/auth.service';
 import { ThemeOption } from './core/auth/models';
+import { setUILocale } from './core/calendar/ui';
 
 // The locales the build produces. The language selector and the server agree on
 // this list: a value here is a directory the server can serve.
@@ -23,6 +24,12 @@ export class App implements OnInit {
   // The locale the app was built for. Angular's i18n is compile-time, so
   // switching means loading the other build rather than swapping strings.
   protected readonly locale = inject(LOCALE_ID);
+
+  constructor() {
+    // The page's own locale, not the browser's, is what dates in mail and
+    // calendar views should use.
+    setUILocale(this.locale);
+  }
 
   ngOnInit(): void {
     // The theme is applied before the shell is shown, and again once /me has
