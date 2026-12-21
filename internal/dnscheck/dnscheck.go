@@ -764,7 +764,6 @@ func (c *Checker) resolver() Resolver {
 	return systemResolver{}
 }
 
-
 // queryFunc is the Checker's query entry point, with the UDP default.
 func (c *Checker) queryFunc() QueryFunc {
 	if c.Query != nil {

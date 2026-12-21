@@ -88,7 +88,7 @@ func (f fakeResolver) LookupPTR(_ context.Context, ip net.IP) ([]string, error) 
 func TestSPFAuthorizesExpectedIP(t *testing.T) {
 	resolver := fakeResolver{
 		ips: map[string][]net.IP{
-			"example.test":     {net.ParseIP("203.0.113.10")},
+			"example.test":      {net.ParseIP("203.0.113.10")},
 			"mail.example.test": {net.ParseIP("203.0.113.10")},
 		},
 		mx: map[string][]string{
@@ -138,7 +138,6 @@ func TestSPFAuthorizesAWrongAddress(t *testing.T) {
 		t.Error("a record for 203.0.113.10 authorized 198.51.100.4")
 	}
 }
-
 
 // TestCheckWalksTheHierarchyLocally stands a local DNS server up for the whole
 // hierarchy — the root's answer for the TLD, the TLD's answer for the
