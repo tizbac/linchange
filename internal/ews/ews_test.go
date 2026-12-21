@@ -12,7 +12,9 @@ import (
 
 	"github.com/linchange/linchange/config"
 	"github.com/linchange/linchange/internal/auth/policy"
+	"github.com/linchange/linchange/internal/blobstore"
 	"github.com/linchange/linchange/internal/calendar"
+	"github.com/linchange/linchange/internal/imapd"
 	"github.com/linchange/linchange/internal/store"
 	"github.com/linchange/linchange/internal/testdb"
 	"github.com/linchange/linchange/internal/webmail"
@@ -426,6 +428,52 @@ func TestOutOfOfficeSettingsRoundTrip(t *testing.T) {
 	body := get.Body.String()
 	if !strings.Contains(body, "Gone until Monday") || !strings.Contains(body, "Enabled") {
 		t.Errorf("GetUserOofSettings body = %s", body)
+	}
+}
+
+// A copy this protocol files is a message row like any other, so the quota
+// charges the folder's owner for it in the same transaction that writes the
+// row. A copy that landed uncounted would be space the counter never knew
+// about, and deleting the copy would take that space away again.
+func TestEWSFileChargesTheFolderOwnersQuota(t *testing.T) {
+	db := testdb.Migrated(t)
+	ctx := context.Background()
+	if err := store.NewUsers().Create(ctx, db, store.CreateUserRequest{
+		Address: "alice@example.test", Source: policy.SourceLocal,
+	}); err != nil {
+		t.Fatalf("creating alice: %v", err)
+	}
+	var folderID int64
+	if err := db.GetContext(ctx, &folderID, `
+		INSERT INTO mailboxes (owner, name, uidvalidity, uidnext)
+		VALUES ('alice@example.test', 'INBOX', 1, 1) RETURNING id`); err != nil {
+		t.Fatalf("creating INBOX: %v", err)
+	}
+	blobs, err := blobstore.Open(blobstore.Options{Root: t.TempDir()})
+	if err != nil {
+		t.Fatalf("opening the blob store: %v", err)
+	}
+	e := New(Options{
+		Config: config.New(), DB: db, Blobs: blobs,
+		Messages: imapd.NewMessageRepo(),
+		Policy:   policy.Policy{},
+		Auth: fixedAuthenticator{who: policy.Principal{
+			Address: "alice@example.test", MailboxEnabled: true,
+		}},
+	})
+
+	raw := []byte("From: bob@example.test\r\nTo: alice@example.test\r\nSubject: Copy\r\n\r\nbody\r\n")
+	if _, err := e.file(ctx, folderID, raw, nil); err != nil {
+		t.Fatalf("file: %v", err)
+	}
+
+	usage, err := store.NewQuotas().Get(ctx, db, "alice@example.test")
+	if err != nil {
+		t.Fatalf("reading usage: %v", err)
+	}
+	if usage.UsedBytes != int64(len(raw)) || usage.MessageCount != 1 {
+		t.Errorf("usage = %d bytes in %d messages, want %d in 1",
+			usage.UsedBytes, usage.MessageCount, len(raw))
 	}
 }
 

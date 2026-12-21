@@ -470,6 +470,102 @@ func TestDeleteByUIDReportsAMissingMessage(t *testing.T) {
 	}
 }
 
+// Deleting a folder that still holds mail must give those bytes back: the
+// schema cascades the rows away with the folder, and a counter that kept
+// holding them would charge for mail that no longer exists anywhere. The
+// refund covers the whole subtree, because subfolders go too.
+func TestMailboxDeleteRefundsQuota(t *testing.T) {
+	db, inboxID := newTestMailbox(t, "bob@example.com")
+	ctx := context.Background()
+
+	var subID int64
+	if err := db.GetContext(ctx, &subID, `
+		INSERT INTO mailboxes (owner, name, parent_id, uidvalidity, uidnext)
+		VALUES ('bob@example.com', 'INBOX/Projects', $1, 1, 1) RETURNING id`, inboxID); err != nil {
+		t.Fatalf("create Projects: %v", err)
+	}
+
+	meta := describe(t, threadedRoot)
+	const size = 4096
+	repo := imapd.NewMessageRepo()
+	if _, err := repo.Insert(ctx, db, inboxID, []byte("d"), size, meta.Date, nil, meta); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	if _, err := repo.Insert(ctx, db, subID, []byte("d"), size, meta.Date, nil, meta); err != nil {
+		t.Fatalf("insert into the subfolder: %v", err)
+	}
+	if _, err := store.NewQuotas().Adjust(ctx, db, "bob@example.com", 2*size, 2); err != nil {
+		t.Fatalf("Adjust: %v", err)
+	}
+
+	if err := imapd.NewMailboxRepo().Delete(ctx, db, inboxID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+
+	usage, err := store.NewQuotas().Get(ctx, db, "bob@example.com")
+	if err != nil {
+		t.Fatalf("Get quota: %v", err)
+	}
+	if usage.UsedBytes != 0 || usage.MessageCount != 0 {
+		t.Errorf("usage after deleting a mailbox holding two %d-byte messages = %d bytes in %d messages, want zero",
+			size, usage.UsedBytes, usage.MessageCount)
+	}
+}
+
+// Moving a message into somebody else's mailbox — a shared mailbox, say —
+// hands its bytes over: the source owner's counter goes down and the
+// destination's goes up. Either counter left holding the old figure would
+// charge one owner for mail they no longer have and let the other keep it
+// for free.
+func TestMoveToAcrossOwnersShiftsQuota(t *testing.T) {
+	db, bobInbox := newTestMailbox(t, "bob@example.com")
+	ctx := context.Background()
+
+	if err := store.NewUsers().Create(ctx, db, store.CreateUserRequest{
+		Address: "carol@example.com", Source: "local",
+	}); err != nil {
+		t.Fatalf("create carol: %v", err)
+	}
+	var carolInbox int64
+	if err := db.GetContext(ctx, &carolInbox, `
+		INSERT INTO mailboxes (owner, name, uidvalidity, uidnext)
+		VALUES ('carol@example.com', 'INBOX', 1, 1) RETURNING id`); err != nil {
+		t.Fatalf("create carol's INBOX: %v", err)
+	}
+
+	meta := describe(t, threadedRoot)
+	const size = 2048
+	inserted, err := imapd.NewMessageRepo().Insert(ctx, db, bobInbox, []byte("d"), size, meta.Date, nil, meta)
+	if err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	quotas := store.NewQuotas()
+	if _, err := quotas.Adjust(ctx, db, "bob@example.com", size, 1); err != nil {
+		t.Fatalf("Adjust bob: %v", err)
+	}
+
+	if _, err := imapd.NewMessageRepo().MoveTo(ctx, db, bobInbox, []uint32{inserted.UID}, carolInbox); err != nil {
+		t.Fatalf("MoveTo: %v", err)
+	}
+
+	bobUsage, err := quotas.Get(ctx, db, "bob@example.com")
+	if err != nil {
+		t.Fatalf("Get bob's quota: %v", err)
+	}
+	if bobUsage.UsedBytes != 0 || bobUsage.MessageCount != 0 {
+		t.Errorf("bob after moving his message away = %d bytes in %d messages, want zero",
+			bobUsage.UsedBytes, bobUsage.MessageCount)
+	}
+	carolUsage, err := quotas.Get(ctx, db, "carol@example.com")
+	if err != nil {
+		t.Fatalf("Get carol's quota: %v", err)
+	}
+	if carolUsage.UsedBytes != size || carolUsage.MessageCount != 1 {
+		t.Errorf("carol after receiving the message = %d bytes in %d messages, want %d in 1",
+			carolUsage.UsedBytes, carolUsage.MessageCount, size)
+	}
+}
+
 // A message with no Date header still has to be filed under something sensible.
 func TestInsertAcceptsAMessageWithNoDate(t *testing.T) {
 	db, mailboxID := newTestMailbox(t, "bob@example.com")

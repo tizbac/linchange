@@ -55,6 +55,7 @@ const (
 	ActionUserEnable        = "user.enable"
 	ActionUserDisable       = "user.disable"
 	ActionUserQuota         = "user.quota"
+	ActionUserQuotaRecalc   = "user.quota_recalc"
 	ActionUserDelete        = "user.delete"
 	ActionUserResetPassword = "user.reset_password"
 	ActionUserInvite        = "user.invite"

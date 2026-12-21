@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/jmoiron/sqlx"
+
+	"github.com/linchange/linchange/internal/store"
 )
 
 // Mailbox holds mailbox metadata for IMAP.
@@ -74,18 +76,59 @@ func (r *MailboxRepo) Create(ctx context.Context, db *sqlx.DB, owner, name strin
 }
 
 // Delete removes a mailbox.
+//
+// The schema cascades the mailbox's messages — and any folders below it —
+// away with it, so the delete also gives their bytes back to the owner's
+// quota. A folder removed with mail still inside would otherwise leave the
+// counter holding space nobody's mail takes up any more.
 func (r *MailboxRepo) Delete(ctx context.Context, db *sqlx.DB, id int64) error {
-	const query = `DELETE FROM mailboxes WHERE id = $1`
-	result, err := db.ExecContext(ctx, query, id)
-	if err != nil {
-		return fmt.Errorf("store: delete mailbox: %w", err)
-	}
+	return store.InTx(ctx, db, func(tx *sqlx.Tx) error {
+		var owner string
+		if err := tx.GetContext(ctx, &owner, `SELECT owner FROM mailboxes WHERE id = $1`, id); err != nil {
+			if store.IsNotFound(err) {
+				return fmt.Errorf("store: mailbox not found")
+			}
+			return fmt.Errorf("store: read mailbox owner: %w", err)
+		}
 
-	if n, _ := result.RowsAffected(); n == 0 {
-		return fmt.Errorf("store: mailbox not found")
-	}
+		// Subfolders go with the parent, so the refund sums the whole subtree
+		// rather than just this row.
+		var gone struct {
+			Bytes int64 `db:"bytes"`
+			Count int64 `db:"count"`
+		}
+		if err := tx.GetContext(ctx, &gone, `
+			WITH RECURSIVE sub AS (
+				SELECT id FROM mailboxes WHERE id = $1
+				UNION ALL
+				SELECT m.id FROM mailboxes m JOIN sub s ON m.parent_id = s.id
+			)
+			SELECT COALESCE(sum(m.size), 0)::bigint AS bytes, count(*) AS count
+			FROM messages m
+			WHERE m.mailbox_id IN (SELECT id FROM sub)`, id); err != nil {
+			return fmt.Errorf("store: sum messages of deleted mailbox: %w", err)
+		}
 
-	return nil
+		res, err := tx.ExecContext(ctx, `DELETE FROM mailboxes WHERE id = $1`, id)
+		if err != nil {
+			return fmt.Errorf("store: delete mailbox: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return fmt.Errorf("store: mailbox not found")
+		}
+
+		if gone.Count > 0 {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE quota_usage
+				SET used_bytes = GREATEST(used_bytes - $2, 0),
+				    message_count = GREATEST(message_count - $3, 0),
+				    updated_at = now()
+				WHERE owner = $1`, owner, gone.Bytes, gone.Count); err != nil {
+				return fmt.Errorf("store: refund quota after mailbox delete: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // Rename changes a mailbox name.

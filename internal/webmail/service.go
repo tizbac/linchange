@@ -77,6 +77,7 @@ type Service struct {
 	dailySendLimit     int
 	dailyLimitOverride bool
 	sendCounters       *store.SendCounters
+	quotas             *store.Quotas
 
 	mailboxes  *imapd.MailboxRepo
 	messages   *imapd.MessageRepo
@@ -150,6 +151,7 @@ func New(opts Options) (*Service, error) {
 		dailySendLimit:     opts.Submission.DailySendLimit,
 		dailyLimitOverride: opts.Submission.DailySendLimitOverridable,
 		sendCounters:       store.NewSendCounters(),
+		quotas:             store.NewQuotas(),
 		mailboxes:          imapd.NewMailboxRepo(),
 		messages:           imapd.NewMessageRepo(),
 		users:              store.NewUsers(),

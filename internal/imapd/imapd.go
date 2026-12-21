@@ -1141,6 +1141,28 @@ func (s *session) Copy(numSet imap.NumSet, dest string) (*imap.CopyData, error) 
 		return nil, fmt.Errorf("imap: copy: %w", err)
 	}
 
+	// A copy is a message row in the destination mailbox and counts against
+	// that mailbox's owner exactly like an append does — including when the
+	// destination is a shared mailbox somebody else owns. The whole batch is
+	// checked up front so a copy either lands entirely or not at all.
+	var total int64
+	for _, msg := range messages {
+		total += msg.Size
+	}
+	limit, err := getQuotaLimit(ctx, s.backend.db, destOwner)
+	if err != nil {
+		return nil, fmt.Errorf("imap: copy: %w", err)
+	}
+	if limit > 0 {
+		usage, err := s.backend.quotaRepo.Get(ctx, s.backend.db, destOwner)
+		if err != nil {
+			return nil, fmt.Errorf("imap: copy: %w", err)
+		}
+		if usage.UsedBytes+total > limit {
+			return nil, errors.New("quota exceeded")
+		}
+	}
+
 	var uids []uint32
 	for _, msg := range messages {
 		// Read the blob.
@@ -1152,13 +1174,25 @@ func (s *session) Copy(numSet imap.NumSet, dest string) (*imap.CopyData, error) 
 		}
 
 		// A copy carries the source message's identity into the new folder, so
-		// that both copies of a conversation still thread together.
+		// that both copies of a conversation still thread together. The row and
+		// the quota charge move in one transaction: a copy that landed without
+		// its bytes counted would be space the counter never knew about, and
+		// deleting it later would take that space away again.
 		meta := msg.metadata()
-		result, err := s.backend.messageStore.Insert(ctx, s.backend.db, destMB.ID, digest[:], msg.Size, msg.InternalDate, msg.Flags, meta)
+		var newUID uint32
+		err = store.InTx(ctx, s.backend.db, func(tx *sqlx.Tx) error {
+			result, err := s.backend.messageStore.InsertTx(ctx, tx, destMB.ID, digest[:], msg.Size, msg.InternalDate, msg.Flags, meta)
+			if err != nil {
+				return err
+			}
+			newUID = result.UID
+			_, err = s.backend.quotaRepo.Adjust(ctx, tx, destOwner, msg.Size, 1)
+			return err
+		})
 		if err != nil {
 			continue
 		}
-		uids = append(uids, result.UID)
+		uids = append(uids, newUID)
 	}
 
 	srcUIDs := make(imap.UIDSet, len(messages))

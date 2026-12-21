@@ -182,6 +182,7 @@ func mountAdminRoutes(r chi.Router, s *Server) {
 			r.Delete("/", s.deleteUser)
 			r.Put("/enabled", s.setUserEnabled)
 			r.Put("/quota", s.setUserQuota)
+			r.Post("/quota/recalculate", s.recalculateUserQuota)
 			r.Put("/password", s.resetUserPassword)
 			// The invitation is a set-password link sent to the person's own
 			// address, not to the mailbox being created: somebody who has never
@@ -741,6 +742,22 @@ func (s *Server) setUserQuota(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// recalculateUserQuota repairs an account's usage counter from the mail and
+// drive rows it holds, and returns the corrected reading. The counter is a
+// cache; an operator who sees one that disagrees with the mailbox fixes it
+// here instead of in psql.
+func (s *Server) recalculateUserQuota(w http.ResponseWriter, r *http.Request) {
+	usage, err := s.admin.RecalculateQuota(r.Context(), Principal(r.Context()), pathParam(r, "address"))
+	if err != nil {
+		adminErrors(w, s, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"used_bytes":    usage.UsedBytes,
+		"message_count": usage.MessageCount,
+	})
 }
 
 func (s *Server) resetUserPassword(w http.ResponseWriter, r *http.Request) {

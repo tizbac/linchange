@@ -1543,3 +1543,73 @@ func TestSetUserQuotaAcceptsDailySendLimit(t *testing.T) {
 		t.Errorf("daily send limit = %v, want NULL", *cleared)
 	}
 }
+
+// The recalculate endpoint is the repair for a counter that has drifted: it
+// sums what the account actually holds — the message rows across every folder
+// plus the drive files — and writes that as the counter, returning the
+// corrected reading.
+func TestAdminRecalculateUserQuota(t *testing.T) {
+	srv, db := newAdminServer(t)
+	_, headers := seedAdmin(t, srv, db)
+	seedUser(t, db, "bob@example.com", "local", true, true)
+	setPassword(t, db, "bob@example.com", "correct horse battery staple")
+
+	// What bob holds: one 4096-byte message and one 1024-byte drive file.
+	// What his counter claims: something else entirely.
+	var mbID int64
+	if err := db.Get(&mbID, `
+		INSERT INTO mailboxes (owner, name, uidvalidity, uidnext)
+		VALUES ('bob@example.com', 'INBOX', 1, 1) RETURNING id`); err != nil {
+		t.Fatalf("create INBOX: %v", err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO messages (mailbox_id, uid, blob_sha256, size, internal_date, thread_key)
+		VALUES ($1, 1, '\x00', 4096, now(), 'thread')`, mbID); err != nil {
+		t.Fatalf("insert message: %v", err)
+	}
+	var folderID int64
+	if err := db.Get(&folderID, `
+		INSERT INTO drive_folders (owner, parent_id, name) VALUES ('bob@example.com', NULL, 'My files') RETURNING id`); err != nil {
+		t.Fatalf("create the drive root: %v", err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO drive_files (folder_id, name, size, blob_sha256, created_by)
+		VALUES ($1, 'photo.jpg', 1024, '\x00', 'bob@example.com')`, folderID); err != nil {
+		t.Fatalf("insert drive file: %v", err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO quota_usage (owner, used_bytes, message_count)
+		VALUES ('bob@example.com', 1, 1)`); err != nil {
+		t.Fatalf("seed the drifted counter: %v", err)
+	}
+
+	code, body := do(t, srv, http.MethodPost,
+		"/api/v1/admin/users/bob@example.com/quota/recalculate", nil, headers)
+	if code != http.StatusOK {
+		t.Fatalf("recalculating = %d %v, want 200", code, body)
+	}
+	if used, _ := body["used_bytes"].(float64); used != 5120 {
+		t.Errorf("used_bytes = %v, want 5120 (4096 mail + 1024 drive)", body["used_bytes"])
+	}
+	if count, _ := body["message_count"].(float64); count != 1 {
+		t.Errorf("message_count = %v, want 1", body["message_count"])
+	}
+	var stored int64
+	if err := db.Get(&stored, `SELECT used_bytes FROM quota_usage WHERE owner = 'bob@example.com'`); err != nil {
+		t.Fatalf("reading the repaired counter: %v", err)
+	}
+	if stored != 5120 {
+		t.Errorf("stored used_bytes = %d, want 5120", stored)
+	}
+
+	// A non-admin is refused, and an unknown account is a 404.
+	bob := adminToken(t, srv, "bob@example.com")
+	if code, _ := do(t, srv, http.MethodPost,
+		"/api/v1/admin/users/bob@example.com/quota/recalculate", nil, bob); code != http.StatusForbidden {
+		t.Errorf("recalculating as a non-admin = %d, want 403", code)
+	}
+	if code, _ := do(t, srv, http.MethodPost,
+		"/api/v1/admin/users/nobody@example.com/quota/recalculate", nil, headers); code != http.StatusNotFound {
+		t.Errorf("recalculating for an unknown account = %d, want 404", code)
+	}
+}

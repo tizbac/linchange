@@ -689,9 +689,13 @@ func (r *MessageRepo) DeleteByUID(ctx context.Context, db *sqlx.DB, mailboxID in
 //
 // A move is a relocation, not a copy followed by a delete: the rows keep their
 // message_id, thread key, reference rows and address rows, so a message that
-// is moved mid-conversation still threads with its replies. It also cannot
-// change the owner's usage, because the same bytes are now in a different
-// folder rather than in two of them.
+// is moved mid-conversation still threads with its replies.
+//
+// Within one owner's mail the move cannot change usage, because the same bytes
+// are now in a different folder rather than in two of them. Across owners —
+// a message moved into a shared mailbox, say — the bytes change hands: the
+// source owner gives the quota up and the destination owner takes it on, so
+// neither counter ends up holding mail that is no longer in their folders.
 //
 // UIDs are new in the destination, as RFC 3501 requires: a UID is only unique
 // within its own mailbox.
@@ -704,6 +708,32 @@ func (r *MessageRepo) MoveTo(ctx context.Context, db *sqlx.DB,
 
 	var destUIDs []uint32
 	err := store.InTx(ctx, db, func(tx *sqlx.Tx) error {
+		var owners struct {
+			Src string `db:"src"`
+			Dst string `db:"dst"`
+		}
+		if err := tx.GetContext(ctx, &owners, `
+			SELECT (SELECT owner FROM mailboxes WHERE id = $1) AS src,
+			       (SELECT owner FROM mailboxes WHERE id = $2) AS dst`,
+			fromMailboxID, toMailboxID); err != nil {
+			return fmt.Errorf("store: read mailbox owners for move: %w", err)
+		}
+		if owners.Src == "" || owners.Dst == "" {
+			return fmt.Errorf("store: mailbox not found for move")
+		}
+
+		var movedBytes struct {
+			Bytes int64 `db:"bytes"`
+			Count int64 `db:"count"`
+		}
+		if err := tx.GetContext(ctx, &movedBytes, `
+			SELECT COALESCE(sum(size), 0)::bigint AS bytes, count(*) AS count
+			FROM messages
+			WHERE mailbox_id = $1 AND uid = ANY($2::bigint[])`,
+			fromMailboxID, uids); err != nil {
+			return fmt.Errorf("store: sum messages for move: %w", err)
+		}
+
 		destUIDs = make([]uint32, 0, len(uids))
 		for _, uid := range uids {
 			var newUID uint32
@@ -732,6 +762,30 @@ func (r *MessageRepo) MoveTo(ctx context.Context, db *sqlx.DB,
 				return fmt.Errorf("store: clear \\Recent on move: %w", err)
 			}
 			destUIDs = append(destUIDs, newUID)
+		}
+
+		if strings.EqualFold(owners.Src, owners.Dst) || movedBytes.Count == 0 {
+			return nil
+		}
+		// The bytes left the source owner's folders and joined the
+		// destination's. Both counters move; the subtraction is clamped so a
+		// counter that had already drifted cannot fail somebody's move.
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE quota_usage
+			SET used_bytes = GREATEST(used_bytes - $2, 0),
+			    message_count = GREATEST(message_count - $3, 0),
+			    updated_at = now()
+			WHERE owner = $1`, owners.Src, movedBytes.Bytes, movedBytes.Count); err != nil {
+			return fmt.Errorf("store: move quota off source owner: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO quota_usage (owner, used_bytes, message_count)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (owner) DO UPDATE SET
+				used_bytes = quota_usage.used_bytes + $2,
+				message_count = quota_usage.message_count + $3,
+				updated_at = now()`, owners.Dst, movedBytes.Bytes, movedBytes.Count); err != nil {
+			return fmt.Errorf("store: move quota onto destination owner: %w", err)
 		}
 		return nil
 	})

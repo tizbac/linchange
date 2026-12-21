@@ -762,6 +762,71 @@ func TestCopyMessage(t *testing.T) {
 	}
 }
 
+// A copy is a message row in the destination mailbox, so it counts against
+// that mailbox's owner exactly like an append does. A copy that landed
+// uncounted would be space the counter never knew about, and deleting the
+// copy would take that space away again.
+func TestCopyChargesQuota(t *testing.T) {
+	_, db, addr := setupServer(t)
+	ctx := context.Background()
+
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO mailboxes (owner, name, uidvalidity, uidnext)
+		 VALUES ('alice@example.com', 'Archive', 2, 1)`,
+	); err != nil {
+		t.Fatalf("create Archive mailbox: %v", err)
+	}
+
+	client, err := imapclient.DialInsecure(addr, nil)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer client.Close()
+
+	if err := client.Login("alice@example.com", "testpassword123").Wait(); err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	if _, err := client.Select("INBOX", nil).Wait(); err != nil {
+		t.Fatalf("select INBOX: %v", err)
+	}
+
+	msg := []byte("From: alice@example.com\r\nTo: bob@example.com\r\nSubject: To Archive\r\n\r\nCount me.\r\n")
+	appendCmd := client.Append("INBOX", int64(len(msg)), nil)
+	if _, err := appendCmd.Write(msg); err != nil {
+		t.Fatalf("append: %v", err)
+	}
+	if err := appendCmd.Close(); err != nil {
+		t.Fatalf("append close: %v", err)
+	}
+	if _, err := appendCmd.Wait(); err != nil {
+		t.Fatalf("append wait: %v", err)
+	}
+
+	quotas := store.NewQuotas()
+	afterAppend, err := quotas.Get(ctx, db, "alice@example.com")
+	if err != nil {
+		t.Fatalf("Get quota: %v", err)
+	}
+	if afterAppend.UsedBytes != int64(len(msg)) || afterAppend.MessageCount != 1 {
+		t.Fatalf("after append = %d bytes in %d messages, want %d in 1",
+			afterAppend.UsedBytes, afterAppend.MessageCount, len(msg))
+	}
+
+	copyCmd := client.Copy(imap.SeqSetNum(1), "Archive")
+	if _, err := copyCmd.Wait(); err != nil {
+		t.Fatalf("copy: %v", err)
+	}
+
+	afterCopy, err := quotas.Get(ctx, db, "alice@example.com")
+	if err != nil {
+		t.Fatalf("Get quota: %v", err)
+	}
+	if afterCopy.UsedBytes != 2*int64(len(msg)) || afterCopy.MessageCount != 2 {
+		t.Errorf("after copy = %d bytes in %d messages, want %d in 2",
+			afterCopy.UsedBytes, afterCopy.MessageCount, 2*len(msg))
+	}
+}
+
 func TestExpungeMessage(t *testing.T) {
 	_, _, addr := setupServer(t)
 

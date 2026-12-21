@@ -164,6 +164,62 @@ func TestQuotaUsageReset(t *testing.T) {
 	}
 }
 
+// Recalculate is the repair for a counter that has drifted: it sums what the
+// owner actually holds — message rows across every folder, plus the drive
+// files whose bytes are still on disk — and writes that as the counter. The
+// count tracks mail alone, the way the delivery path counts it.
+func TestQuotaRecalculate(t *testing.T) {
+	db := testMigratedDB(t)
+	person, _ := seedAdminFixtures(t, db)
+	quotas := store.NewQuotas()
+	ctx := context.Background()
+
+	var inboxID, archiveID, folderID int64
+	if err := db.GetContext(ctx, &inboxID, `
+		INSERT INTO mailboxes (owner, name, uidvalidity, uidnext)
+		VALUES ($1, 'INBOX', 1, 1) RETURNING id`, person); err != nil {
+		t.Fatalf("create INBOX: %v", err)
+	}
+	if err := db.GetContext(ctx, &archiveID, `
+		INSERT INTO mailboxes (owner, name, uidvalidity, uidnext)
+		VALUES ($1, 'Archive', 1, 1) RETURNING id`, person); err != nil {
+		t.Fatalf("create Archive: %v", err)
+	}
+	for _, box := range []int64{inboxID, archiveID} {
+		if _, err := db.ExecContext(ctx, `
+			INSERT INTO messages (mailbox_id, uid, blob_sha256, size, internal_date, thread_key)
+			VALUES ($1, 1, '\x00', 100, now(), 'thread')`, box); err != nil {
+			t.Fatalf("insert message: %v", err)
+		}
+	}
+	if err := db.GetContext(ctx, &folderID, `
+		INSERT INTO drive_folders (owner, parent_id, name) VALUES ($1, NULL, 'My files') RETURNING id`, person); err != nil {
+		t.Fatalf("create the drive root: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO drive_files (folder_id, name, size, blob_sha256, created_by)
+		VALUES ($1, 'photo.jpg', 300, '\x00', $2)`, folderID, person); err != nil {
+		t.Fatalf("insert drive file: %v", err)
+	}
+
+	// The counter has drifted far below the truth, the way a delete path that
+	// missed its adjust leaves it.
+	if _, err := quotas.Adjust(ctx, db, person, 40, 1); err != nil {
+		t.Fatalf("seeding the drifted counter: %v", err)
+	}
+
+	got, err := quotas.Recalculate(ctx, db, person)
+	if err != nil {
+		t.Fatalf("recalculating: %v", err)
+	}
+	if got.UsedBytes != 500 {
+		t.Errorf("used_bytes = %d, want 500 (200 mail + 300 drive)", got.UsedBytes)
+	}
+	if got.MessageCount != 2 {
+		t.Errorf("message_count = %d, want 2: the count tracks mail alone", got.MessageCount)
+	}
+}
+
 func TestSendCounterIncrementsPerDay(t *testing.T) {
 	db := testMigratedDB(t)
 	person, _ := seedAdminFixtures(t, db)

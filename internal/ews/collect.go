@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jmoiron/sqlx"
+
 	"github.com/linchange/linchange/internal/auth/policy"
 	"github.com/linchange/linchange/internal/calendar"
 	"github.com/linchange/linchange/internal/imapd"
@@ -341,7 +343,10 @@ func (e *EWS) copyMessages(c *call, ids []int64, destination int64) ([]int64, *s
 //
 // It goes through the blob store the same way every other path does, so a copy
 // and a delivery land on the same content-addressed bytes and a folder holding
-// two copies of one message holds one copy of it on disk.
+// two copies of one message holds one copy of it on disk. The row and the
+// quota charge move together: a copy that landed without its bytes counted
+// would be space the counter never knew about, and deleting the copy later
+// would take that space away again.
 func (e *EWS) file(ctx context.Context, folderID int64, raw []byte, flags []string) (int64, error) {
 	digest, size, err := e.blobs.Put(raw)
 	if err != nil {
@@ -352,11 +357,27 @@ func (e *EWS) file(ctx context.Context, folderID int64, raw []byte, flags []stri
 		return 0, fmt.Errorf("ews: read the message: %w", err)
 	}
 	meta.Size = size
-	result, err := e.messages.Insert(ctx, e.db, folderID, digest[:], size, time.Now(), flags, meta)
+
+	var owner string
+	if err := e.db.GetContext(ctx, &owner,
+		`SELECT owner FROM mailboxes WHERE id = $1`, folderID); err != nil {
+		return 0, fmt.Errorf("ews: read the folder owner: %w", err)
+	}
+
+	var id int64
+	err = store.InTx(ctx, e.db, func(tx *sqlx.Tx) error {
+		result, err := e.messages.InsertTx(ctx, tx, folderID, digest[:], size, time.Now(), flags, meta)
+		if err != nil {
+			return err
+		}
+		id = result.ID
+		_, err = e.quotas.Adjust(ctx, tx, owner, size, 1)
+		return err
+	})
 	if err != nil {
 		return 0, fmt.Errorf("ews: insert the copy: %w", err)
 	}
-	return result.ID, nil
+	return id, nil
 }
 
 // itemClassOf is the class a client is told for a message.

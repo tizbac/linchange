@@ -587,11 +587,24 @@ func (s *Service) file(ctx context.Context, owner, folder string, raw []byte, fl
 		return 0, fmt.Errorf("webmail: describe the message: %w", err)
 	}
 
-	res, err := s.messages.Insert(ctx, s.db, box.ID, digest[:], size, meta.Date, flags, meta)
+	// The Sent copy and every draft are message rows like any other, and
+	// deleting one gives its bytes back through DeleteByUID. The row and the
+	// quota move together or not at all: a message counted only by the delete
+	// side would take space away from a counter that never had it.
+	var id int64
+	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
+		res, err := s.messages.InsertTx(ctx, tx, box.ID, digest[:], size, meta.Date, flags, meta)
+		if err != nil {
+			return err
+		}
+		id = res.ID
+		_, err = s.quotas.Adjust(ctx, tx, owner, size, 1)
+		return err
+	})
 	if err != nil {
 		return 0, err
 	}
-	return res.ID, nil
+	return id, nil
 }
 
 // decodedAttachment is one attachment with its bytes in hand.

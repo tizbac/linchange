@@ -423,6 +423,37 @@ func (s *Service) SetUserLimits(ctx context.Context, actor policy.Principal, add
 	})
 }
 
+// RecalculateQuota recomputes an account's usage counter from the mail and
+// drive rows it actually holds, and returns the corrected reading. The counter
+// is a cache that every write path is expected to keep in step; this is the
+// repair for one that has drifted — a mailbox removed by a path that missed
+// its adjust, a restored dump, an old bug.
+func (s *Service) RecalculateQuota(ctx context.Context, actor policy.Principal, address string) (store.QuotaUsage, error) {
+	if _, _, err := s.requireUserAdministrable(ctx, actor, address); err != nil {
+		return store.QuotaUsage{}, err
+	}
+	var usage store.QuotaUsage
+	err := store.InTx(ctx, s.db, func(q *sqlx.Tx) error {
+		user, err := s.users.Get(ctx, q, address)
+		if err != nil {
+			return mapStore(err)
+		}
+		var rerr error
+		usage, rerr = s.quotas.Recalculate(ctx, q, user.Address)
+		if rerr != nil {
+			return rerr
+		}
+		return s.record(ctx, q, actor, change{
+			action: ActionUserQuotaRecalc, targetType: "user", targetID: address, target: address,
+			detail: map[string]any{"used_bytes": usage.UsedBytes, "message_count": usage.MessageCount},
+		})
+	})
+	if err != nil {
+		return store.QuotaUsage{}, err
+	}
+	return usage, nil
+}
+
 // ResetUserPassword sets somebody's password. It ends their sessions, so
 // changing a password actually revokes access rather than leaving an old token
 // valid until it expires.

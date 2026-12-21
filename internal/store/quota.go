@@ -106,6 +106,41 @@ func (q *Quotas) Reset(ctx context.Context, qr Querier, owner string, bytes, mes
 	return nil
 }
 
+// Recalculate recomputes an owner's usage from what they actually hold and
+// writes it as the counter: every message row in every mailbox the owner has,
+// plus every drive file, trashed ones included because their bytes are still
+// on disk. The counter is a cache of those rows, and a cache that has drifted
+// — through a delete path that missed an adjust, an old bug, or a restored
+// dump — is only ever made honest this way.
+//
+// The message count tracks mail alone, the way the delivery path counts it;
+// drive bytes ride in used_bytes only, the way file uploads move it.
+func (q *Quotas) Recalculate(ctx context.Context, qr Querier, owner string) (QuotaUsage, error) {
+	var mail struct {
+		Bytes int64 `db:"bytes"`
+		Count int64 `db:"count"`
+	}
+	if err := qr.GetContext(ctx, &mail, `
+		SELECT COALESCE(sum(m.size), 0)::bigint AS bytes, count(*) AS count
+		FROM messages m
+		JOIN mailboxes mb ON mb.id = m.mailbox_id
+		WHERE mb.owner = $1`, owner); err != nil {
+		return QuotaUsage{}, fmt.Errorf("store: summing messages for quota: %w", err)
+	}
+	var fileBytes int64
+	if err := qr.GetContext(ctx, &fileBytes, `
+		SELECT COALESCE(sum(f.size), 0)::bigint
+		FROM drive_files f
+		JOIN drive_folders fo ON fo.id = f.folder_id
+		WHERE fo.owner = $1`, owner); err != nil {
+		return QuotaUsage{}, fmt.Errorf("store: summing drive files for quota: %w", err)
+	}
+	if err := q.Reset(ctx, qr, owner, mail.Bytes+fileBytes, mail.Count); err != nil {
+		return QuotaUsage{}, err
+	}
+	return q.Get(ctx, qr, owner)
+}
+
 // Exceeded reports whether a delta would push an owner past their quota, and
 // is the check the delivery path makes before it accepts a message. A quota of
 // zero or less means no limit, which is how an unlimited account is spelled.

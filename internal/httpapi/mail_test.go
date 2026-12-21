@@ -368,6 +368,55 @@ func TestSendingStillNeedsARecipientAndABody(t *testing.T) {
 	}
 }
 
+// The Sent copy of a composed message is a message row like any other, so the
+// quota charges it when it is filed and gives the bytes back exactly once
+// when the copy is deleted. A Sent copy that was never counted would make a
+// later delete take away space the counter never held.
+func TestSentCopyCountsAgainstQuota(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	headers := mailUser(t, srv, db, "alice@example.com")
+
+	code, body := do(t, srv, http.MethodPost, "/api/v1/mail/compose/send", map[string]any{
+		"to":        []map[string]any{{"address": "bob@example.com"}},
+		"text_body": "count me",
+	}, headers)
+	if code != http.StatusAccepted {
+		t.Fatalf("send = %d %v, want 202", code, body)
+	}
+	sentID, _ := body["sent_message_id"].(float64)
+	if sentID == 0 {
+		t.Fatalf("the send did not report the Sent copy: %v", body)
+	}
+
+	var used, count int64
+	if err := db.GetContext(context.Background(), &used,
+		`SELECT used_bytes FROM quota_usage WHERE owner = 'alice@example.com'`); err != nil {
+		t.Fatalf("reading used_bytes: %v", err)
+	}
+	if err := db.GetContext(context.Background(), &count,
+		`SELECT message_count FROM quota_usage WHERE owner = 'alice@example.com'`); err != nil {
+		t.Fatalf("reading message_count: %v", err)
+	}
+	if used == 0 || count != 1 {
+		t.Errorf("quota after sending = %d bytes in %d messages, want the Sent copy counted", used, count)
+	}
+
+	// Deleting the Sent copy gives the bytes back, exactly once.
+	code, body = do(t, srv, http.MethodPost, "/api/v1/mail/messages/delete", map[string]any{
+		"ids": []int64{int64(sentID)},
+	}, headers)
+	if code != http.StatusOK {
+		t.Fatalf("delete = %d %v, want 200", code, body)
+	}
+	if n, _ := body["used_bytes"].(float64); n != 0 {
+		t.Errorf("used_bytes after deleting the Sent copy = %v, want 0", body["used_bytes"])
+	}
+	if n, _ := body["message_count"].(float64); n != 0 {
+		t.Errorf("message_count after deleting the Sent copy = %v, want 0", body["message_count"])
+	}
+}
+
 // downloadMessagePart fetches a binary response from the mail API with the
 // caller's authorization header, for checks that the bytes really survived.
 func downloadMessagePart(t *testing.T, srv *httpapi.Server, headers map[string]string, path string) []byte {

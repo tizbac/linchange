@@ -90,6 +90,10 @@ type EWS struct {
 	// in the other rather than agreed between two copies of the rule.
 	shared *store.SharedMailboxes
 	grants *store.SharedMailboxGrants
+	// quotas keeps the byte counter honest for items this protocol files: a
+	// copy is a message row like any other, and the delete side gives its
+	// bytes back through the webmail service.
+	quotas *store.Quotas
 	// version is the ServerVersion this build reports, so that a client that
 	// asks and a test that checks are reading the same number.
 	version string
@@ -124,6 +128,7 @@ func New(opts Options) *EWS {
 		policy:   opts.Policy,
 		shared:   store.NewSharedMailboxes(),
 		grants:   store.NewSharedMailboxGrants(),
+		quotas:   store.NewQuotas(),
 		log:      log,
 		version:  serverVersionMajor + "." + serverVersionMinor,
 	}
