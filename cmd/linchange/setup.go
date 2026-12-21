@@ -71,6 +71,7 @@ Flags:
 		dbPassword = fs.String("db-password", "", "password of the PostgreSQL role")
 		dbPassStd  = fs.Bool("db-password-stdin", false, "read the database password from the first line of stdin")
 		dbSSLMode  = fs.String("db-sslmode", "", "disable, require or verify-full")
+		dbCreate   = fs.Bool("create-database", false, "create the local PostgreSQL role and database (random password when none is given)")
 		noMigrate  = fs.Bool("no-migrate", false, "do not apply database migrations")
 
 		domain    = fs.String("domain", "", "mail domain to host, e.g. example.com")
@@ -121,7 +122,7 @@ Flags:
 	if err := applyFlags(&answers, flagValues{
 		hostname: *hostname, publicIP: *publicIP, dataDir: *dataDir,
 		dbHost: *dbHost, dbPort: *dbPort, dbName: *dbName, dbUser: *dbUser,
-		dbPassword: *dbPassword, dbPassStdin: *dbPassStd, dbSSLMode: *dbSSLMode,
+		dbPassword: *dbPassword, dbPassStdin: *dbPassStd, dbSSLMode: *dbSSLMode, dbCreate: *dbCreate,
 		domain: *domain, relayOnly: *relayOnly,
 		protocols: *protocols, webPort: *webPort, httpsPort: *httpsPort, noHTTPS: *noHTTPS,
 		tlsMode: *tlsMode, acmeEmail: *acmeEmail, certFile: *certFile, keyFile: *keyFile,
@@ -178,6 +179,7 @@ type flagValues struct {
 	dbHost, dbName, dbUser, dbPassword, dbSSLMode string
 	dbPort                                        int
 	dbPassStdin                                   bool
+	dbCreate                                      bool
 	domain                                        string
 	relayOnly                                     bool
 	protocols                                     string
@@ -212,6 +214,9 @@ func applyFlags(a *setup.Answers, v flagValues) error {
 	set(&a.DBName, v.dbName)
 	set(&a.DBUser, v.dbUser)
 	set(&a.DBSSLMode, v.dbSSLMode)
+	if v.dbCreate {
+		a.DBProvision = true
+	}
 	switch {
 	case v.dbPassStdin:
 		line, err := readSecret(os.Stdin, "")

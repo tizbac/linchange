@@ -10,6 +10,28 @@ set -e
 CONFIG=/etc/linchange/linchange.yaml
 EXAMPLE=/etc/linchange/linchange.example.yaml
 
+# ensure_postgres starts PostgreSQL if it is installed and waits for it,
+# because dpkg may configure linchange before PostgreSQL's own postinst has
+# brought the cluster up. The wizard then finds a database that answers and can
+# provision the linchange role and database itself. A machine without
+# PostgreSQL, or without systemd, is left alone: the wizard says so.
+ensure_postgres() {
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl start postgresql.service >/dev/null 2>&1 || true
+    fi
+    if command -v pg_isready >/dev/null 2>&1; then
+        i=0
+        while [ "$i" -lt 30 ]; do
+            if pg_isready -q >/dev/null 2>&1; then
+                return 0
+            fi
+            i=$((i + 1))
+            sleep 1
+        done
+    fi
+    return 0
+}
+
 case "$1" in
     configure)
         # The system account and its directories are created with systemd's
@@ -27,6 +49,13 @@ case "$1" in
         mkdir -p /etc/linchange
         chown root:linchange /etc/linchange
         chmod 750 /etc/linchange
+
+        # A fresh install needs the database before the wizard can offer to
+        # provision it. An upgrade already has a configuration, so PostgreSQL
+        # is left exactly as the operator runs it.
+        if [ ! -e "$CONFIG" ]; then
+            ensure_postgres
+        fi
 
         if command -v systemctl >/dev/null 2>&1; then
             # A reload that cannot happen - a container or a chroot, where

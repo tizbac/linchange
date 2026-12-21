@@ -365,29 +365,35 @@ Il builder scrive `dist/linchange_<versione>_<architettura>.deb`. Copialo sul
 server (il glob sotto presuppone `amd64`; usa la tua architettura altrimenti), poi:
 
 ```bash
-# 1. PostgreSQL e un database per linchange
-sudo apt update
-sudo apt install -y postgresql
-sudo -u postgres psql <<'SQL'
-CREATE ROLE linchange LOGIN PASSWORD 'sostituisci-con-una-password-forte';
-CREATE DATABASE linchange OWNER linchange;
-SQL
-
-# 2. Installa il pacchetto
+# 1. Installa il pacchetto; PostgreSQL viene installato con esso
 sudo apt install ./dist/linchange_*_amd64.deb
 
-# 3. Configura il server (salta se il postinst ha già avviato il wizard)
+# 2. Configura il server (salta se il postinst ha già avviato il wizard)
 sudo linchange setup --config /etc/linchange/linchange.yaml
 
-# 4. Avvialo
+# 3. Avvialo
 sudo systemctl enable --now linchange
 ```
 
-Il `postinst` del pacchetto offre lo stesso wizard quando viene eseguito da un
-terminale. In un'installazione non presidiata stampa il comando da eseguire in
-seguito. Il wizard chiede la connessione al database, hostname, IP pubblico,
-dominio ospitato, protocolli, modalità TLS e il primo account amministratore;
-applica lo schema del database e crea l'admin.
+Il `postinst` del pacchetto avvia PostgreSQL (che il pacchetto installa) e
+attende il cluster prima di offrire il wizard, così il database risponde quando
+il wizard ne ha bisogno. Il wizard può creare da sé il ruolo `linchange` e il
+database e generare una password casuale, scrivendola nel file di
+configurazione; in quel caso resta da rispondere solo sulla modalità di
+cifratura. Un'installazione non presidiata fa lo stesso con:
+
+```bash
+sudo linchange setup --config /etc/linchange/linchange.yaml --non-interactive \
+  --create-database \
+  --hostname mail.example.com --public-ip 203.0.113.10 \
+  --domain example.com --tls none \
+  --admin-email admin@example.com --admin-password-stdin < password.txt
+```
+
+Il wizard chiede hostname, IP pubblico, dominio ospitato, protocolli, modalità
+TLS e il primo account amministratore; applica lo schema del database e crea
+l'admin. Per un database su un altro host, crea prima ruolo e database e passa
+`--db-host`, `--db-user` e la password.
 
 Se preferisci creare il primo amministratore separatamente:
 

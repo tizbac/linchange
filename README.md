@@ -368,29 +368,35 @@ The builder writes `dist/linchange_<version>_<arch>.deb`. Copy it to the
 server (the glob below assumes `amd64`; use your architecture otherwise), then:
 
 ```bash
-# 1. PostgreSQL and a database for linchange
-sudo apt update
-sudo apt install -y postgresql
-sudo -u postgres psql <<'SQL'
-CREATE ROLE linchange LOGIN PASSWORD 'replace-with-a-strong-password';
-CREATE DATABASE linchange OWNER linchange;
-SQL
-
-# 2. Install the package
+# 1. Install the package; PostgreSQL comes with it
 sudo apt install ./dist/linchange_*_amd64.deb
 
-# 3. Configure the server (skip if postinst already ran the wizard)
+# 2. Configure the server (skip if postinst already ran the wizard)
 sudo linchange setup --config /etc/linchange/linchange.yaml
 
-# 4. Start it
+# 3. Start it
 sudo systemctl enable --now linchange
 ```
 
-The package's `postinst` offers the same wizard when it is run from a
-terminal. In an unattended install it prints the command to run later. The
-wizard asks for the database connection, hostname, public IP, hosted domain,
-protocols, TLS mode and the first administrator account; it applies the
-database schema and creates the admin.
+The package's `postinst` starts PostgreSQL (which it installs) and waits for
+the cluster before offering the wizard, so the database answers when the wizard
+needs it. The wizard can create the `linchange` role and database itself and
+generate a random password, writing it into the configuration file; in that case
+the only database answer left is the encryption mode. An unattended run does
+the same with:
+
+```bash
+sudo linchange setup --config /etc/linchange/linchange.yaml --non-interactive \
+  --create-database \
+  --hostname mail.example.com --public-ip 203.0.113.10 \
+  --domain example.com --tls none \
+  --admin-email admin@example.com --admin-password-stdin < password.txt
+```
+
+The wizard asks for the hostname, public IP, hosted domain, protocols, TLS mode
+and the first administrator account; it applies the database schema and creates
+the admin. For a database elsewhere, create the role and database first and pass
+`--db-host`, `--db-user` and the password.
 
 If you prefer to create the first administrator separately:
 

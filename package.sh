@@ -143,8 +143,7 @@ Description: ${DESCRIPTION}
   - Full-text search
 Homepage: ${HOMEPAGE}
 License: ${LICENSE}
-Depends: systemd (>= 247), postgresql-client (>= 14), ca-certificates, tzdata
-Recommends: postgresql (>= 14)
+Depends: systemd (>= 247), postgresql (>= 14), postgresql-client (>= 14), ca-certificates, tzdata
 Conflicts: courier-imap, courier-pop, dovecot-imapd, dovecot-pop3d, postfix, exim4
 Provides: mail-transport-agent, imap-server, pop3-server
 Section: mail

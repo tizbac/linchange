@@ -60,7 +60,10 @@ type Answers struct {
 	DBUser     string
 	DBPassword string
 	DBSSLMode  string
-	AutoMigr   bool
+	// DBProvision asks the wizard to create the local cluster's role and
+	// database itself, with a generated password when one was not supplied.
+	DBProvision bool
+	AutoMigr    bool
 
 	// The mail domain hosted here, and whether mail for it is delivered by
 	// this server rather than merely relayed.

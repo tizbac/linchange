@@ -140,7 +140,17 @@ func Apply(ctx context.Context, ui UI, opts Options) (*Result, error) {
 	if opts.Base == nil {
 		opts.Base = config.New()
 	}
-	cfg, warnings, err := BuildConfig(opts.Base, opts.Answers)
+	a := opts.Answers
+	// An unattended run can create the database before writing the file, which
+	// is what makes --create-database work without a terminal. The interactive
+	// step has already done this by the time Apply is called; creating again is
+	// idempotent, so one code path serves both.
+	if opts.Provision && a.DBProvision {
+		if err := ProvisionDatabase(ctx, ui, &a); err != nil {
+			return nil, err
+		}
+	}
+	cfg, warnings, err := BuildConfig(opts.Base, a)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +168,7 @@ func Apply(ctx context.Context, ui UI, opts Options) (*Result, error) {
 		ui.Detail("the previous file was saved as %s", backup)
 	}
 
-	result := &Result{ConfigPath: opts.Path, BackupPath: backup, Answers: opts.Answers}
+	result := &Result{ConfigPath: opts.Path, BackupPath: backup, Answers: a}
 	if opts.Provision {
 		done := ui.Progress("Connecting to the database")
 		db, err := store.OpenFromConfig(ctx, cfg, "linchange-setup")
@@ -173,7 +183,7 @@ func Apply(ctx context.Context, ui UI, opts Options) (*Result, error) {
 		}
 		done(nil)
 
-		if err := Provision(ctx, ui, db, cfg, opts.Answers, result); err != nil {
+		if err := Provision(ctx, ui, db, cfg, a, result); err != nil {
 			return result, err
 		}
 		result.Provisioned = true
@@ -310,21 +320,68 @@ func stepIdentity(ui UI, a *Answers) error {
 	return k.err
 }
 
-// stepDatabase collects the PostgreSQL connection and proves it answers.
 // stepDatabase collects the PostgreSQL connection, and - when the database is
-// about to be provisioned - proves that it answers. Skipping the check when it
-// is not means a configuration can be written while the database is still
-// being installed, which is the normal order on a fresh machine.
+// about to be provisioned - proves that it answers. A local cluster is also
+// offered automatic provisioning: the role and database are created with a
+// generated password, which is the difference between a wizard that just
+// describes a psql snippet and one that leaves a working installation behind.
 func stepDatabase(ctx context.Context, ui UI, a *Answers, check bool) error {
 	ui.Section(2, Steps, "Database",
 		"linchange stores accounts, mailboxes and calendar data in PostgreSQL.")
 
-	ui.Hint("PostgreSQL is not installed by the package, because many servers " +
-		"already run one. On Debian: **sudo apt install postgresql**, then " +
+	ui.Hint("PostgreSQL is installed by the package on Debian. When the " +
+		"cluster is on this machine and the wizard runs as root, it can create " +
+		"the role and database itself and generate their password. For a " +
+		"database elsewhere, create the role and database first: " +
 		"**sudo -u postgres createdb linchange** and " +
 		"**sudo -u postgres psql -c \"CREATE USER linchange WITH PASSWORD '...';\"**. " +
 		"MySQL and MariaDB are not supported: the schema uses PostgreSQL " +
 		"features such as citext and triggers.")
+
+	finish := func(k *asker) (bool, error) {
+		if k.err != nil {
+			return false, k.err
+		}
+		a.DBSSLMode = []string{"disable", "require", "verify-full"}[k.selectOne(
+			"Encryption towards the database",
+			[]tui.Choice{
+				{Label: "None (sslmode=disable)",
+					Hint: "Same machine, or a private network you trust. The usual first choice."},
+				{Label: "Required (sslmode=require)",
+					Hint: "Encrypted, the certificate is not checked. Right for a managed database on the same cloud."},
+				{Label: "Fully verified (sslmode=verify-full)",
+					Hint: "Encrypted and the server certificate is checked against its name. Right for a database over the public internet."},
+			}, sslChoice(a.DBSSLMode),
+			"A local PostgreSQL usually has SSL off by default; a hosted one "+
+				"always has it on.")]
+		if k.err != nil {
+			return false, k.err
+		}
+
+		if !check {
+			ui.Info("the connection is not tested here; it is when the database is prepared")
+			return false, nil
+		}
+
+		testCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		done := ui.Progress("Testing the database connection")
+		testErr := testDatabase(testCtx, a.DBURL())
+		cancel()
+		done(testErr)
+		if testErr == nil {
+			ui.Success("the database answers")
+			return false, nil
+		}
+		ui.Warn("could not reach the database")
+		again, err := ui.Confirm("Try these values again?", true, "")
+		if err != nil {
+			return false, err
+		}
+		if !again {
+			return false, fmt.Errorf("the database did not answer: %w", testErr)
+		}
+		return true, nil
+	}
 
 	for {
 		k := asker{ui: ui}
@@ -338,6 +395,45 @@ func stepDatabase(ctx context.Context, ui UI, a *Answers, check bool) error {
 			Default:  strconv.Itoa(a.DBPort),
 			Validate: validatePort,
 		}, "The PostgreSQL port, **5432** unless you changed it."), a.DBPort)
+		if k.err != nil {
+			return k.err
+		}
+
+		// Automatic provisioning is offered only where it can honestly work:
+		// a cluster on this machine, a root session (psql is reached through
+		// runuser as the postgres OS user) and psql itself.
+		if check && isLocalDBHost(a.DBHost) && canProvisionLocally() {
+			if !postgresAnswers(ctx, a.DBHost, a.DBPort) && !waitForPostgres(ctx, a.DBHost, a.DBPort, 10*time.Second) {
+				ui.Warn("PostgreSQL is not answering yet; if it is still starting, run the wizard again once it is up")
+			} else {
+				auto := k.confirm("Create the database and its role automatically?", true,
+					"The wizard will create the **"+or(a.DBUser, "linchange")+"** role and "+
+						"**"+or(a.DBName, "linchange")+"** database, set the database owner, "+
+						"and generate a password that is written to the configuration file. "+
+						"If they exist, the password is reset and the owner corrected.")
+				if k.err != nil {
+					return k.err
+				}
+				if auto {
+					a.DBProvision = true
+					a.DBUser = or(a.DBUser, "linchange")
+					a.DBName = or(a.DBName, "linchange")
+					if err := ProvisionDatabase(ctx, ui, a); err != nil {
+						ui.Warn("could not set up the database automatically: %v", err)
+						ui.Info("continuing with the existing role and database")
+					} else {
+						ui.Success("the %s database exists with the %s role as its owner",
+							a.DBName, a.DBUser)
+						retry, err := finish(&k)
+						if err != nil || !retry {
+							return err
+						}
+						continue
+					}
+				}
+			}
+		}
+
 		a.DBName = k.input("Database name", tui.InputOpts{
 			Default:  a.DBName,
 			Validate: notEmpty("name"),
@@ -355,41 +451,9 @@ func stepDatabase(ctx context.Context, ui UI, a *Answers, check bool) error {
 		if k.err != nil {
 			return k.err
 		}
-
-		a.DBSSLMode = []string{"disable", "require", "verify-full"}[k.selectOne(
-			"Encryption towards the database",
-			[]tui.Choice{
-				{Label: "None (sslmode=disable)",
-					Hint: "Same machine, or a private network you trust. The usual first choice."},
-				{Label: "Required (sslmode=require)",
-					Hint: "Encrypted, the certificate is not checked. Right for a managed database on the same cloud."},
-				{Label: "Fully verified (sslmode=verify-full)",
-					Hint: "Encrypted and the server certificate is checked against its name. Right for a database over the public internet."},
-			}, sslChoice(a.DBSSLMode),
-			"A local PostgreSQL usually has SSL off by default; a hosted one "+
-				"always has it on.")]
-
-		if !check {
-			ui.Info("the connection is not tested here; it is when the database is prepared")
-			return nil
-		}
-
-		testCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		done := ui.Progress("Testing the database connection")
-		err := testDatabase(testCtx, a.DBURL())
-		cancel()
-		done(err)
-		if err == nil {
-			ui.Success("the database answers")
-			return nil
-		}
-		ui.Warn("could not reach the database")
-		again, err := ui.Confirm("Try these values again?", true, "")
-		if err != nil {
+		retry, err := finish(&k)
+		if err != nil || !retry {
 			return err
-		}
-		if !again {
-			return fmt.Errorf("the database did not answer: %w", err)
 		}
 	}
 }
