@@ -224,6 +224,12 @@ export class AdminApi {
     return this.request('put', `/users/${encodeURIComponent(address)}/quota`, body);
   }
 
+  // recalcUserQuota rebuilds the account's usage counter from the mail and
+  // files it actually holds, and returns the corrected reading.
+  recalcUserQuota(address: string): Promise<{ used_bytes: number; message_count: number }> {
+    return this.post(`/users/${encodeURIComponent(address)}/quota/recalculate`, {});
+  }
+
   resetUserPassword(address: string, password: string): Promise<unknown> {
     return this.request('put', `/users/${encodeURIComponent(address)}/password`, { password });
   }

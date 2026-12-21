@@ -128,6 +128,14 @@ import { AdminPageComponent } from '../core/admin/admin-page.component';
                 The account currently holds {{ formatBytes(u.quota_used_bytes) }} in
                 {{ u.quota_message_count }} message(s).
               </p>
+              <div class="flex flex-wrap items-center gap-3">
+                <admin-button [disabled]="busy()" (pressed)="recalcQuota(u)">
+                  Recalculate usage
+                </admin-button>
+                <span class="text-xs text-slate-400">
+                  Rebuilds the stored counter from the mail and files the account actually holds.
+                </span>
+              </div>
               <form class="flex flex-wrap items-end gap-3" (ngSubmit)="setPassword(u)">
                 <admin-field
                   label="Set a new password"
@@ -283,6 +291,33 @@ export class AdminUserEditComponent implements OnInit {
     try {
       const res = await this.api.inviteUser(u.address);
       this.ok.set(`An invitation was sent to ${res.sent_to}.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // recalcQuota repairs a usage counter that disagrees with the mailbox: the
+  // server recomputes it from the rows and the corrected reading comes back,
+  // so the page can show the new figure without a reload round-trip.
+  protected async recalcQuota(u: User): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    this.ok.set('');
+    try {
+      const res = await this.api.recalcUserQuota(u.address);
+      this.ok.set(
+        `Usage recalculated for ${u.address}: ${this.formatBytes(res.used_bytes)} in ${res.message_count} message(s).`,
+      );
+      const current = this.user();
+      if (current) {
+        this.user.set({
+          ...current,
+          quota_used_bytes: res.used_bytes,
+          quota_message_count: res.message_count,
+        });
+      }
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
