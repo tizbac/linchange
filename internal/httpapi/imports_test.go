@@ -116,6 +116,8 @@ func TestAdminImportRoutesRefuseANonAdmin(t *testing.T) {
 		{http.MethodPost, "/api/v1/admin/imports/remote-folders"},
 		{http.MethodGet, "/api/v1/admin/imports/1"},
 		{http.MethodDelete, "/api/v1/admin/imports/1"},
+		{http.MethodPost, "/api/v1/admin/imports/1/retry"},
+		{http.MethodPost, "/api/v1/admin/imports/1/delete"},
 	} {
 		code, _ := do(t, srv, tc.method, tc.path, map[string]any{}, bob)
 		if code != http.StatusForbidden {
@@ -146,6 +148,7 @@ func TestAdminImportsRefuseOrganizationAdministrator(t *testing.T) {
 	for _, tc := range []struct{ method, path string }{
 		{http.MethodGet, "/api/v1/admin/imports"},
 		{http.MethodPost, "/api/v1/admin/imports"},
+		{http.MethodPost, "/api/v1/admin/imports/1/retry"},
 		{http.MethodPost, "/api/v1/admin/pst-import"},
 	} {
 		code, _ := do(t, srv, tc.method, tc.path, map[string]any{}, org)
@@ -154,7 +157,6 @@ func TestAdminImportsRefuseOrganizationAdministrator(t *testing.T) {
 		}
 	}
 }
-
 
 func TestAdminImportForAnyMailbox(t *testing.T) {
 	srv, db := newAdminServer(t)
@@ -210,6 +212,114 @@ func TestAdminImportCancel(t *testing.T) {
 	}
 	if str(body, "status") != "cancelled" {
 		t.Errorf("job status after cancel = %q, want cancelled", str(body, "status"))
+	}
+}
+
+// A user may retry and delete their own finished imports, and neither touches
+// somebody else's job.
+func TestUserImportRetryAndDelete(t *testing.T) {
+	srv, db := newAdminServer(t)
+	seedAdmin(t, srv, db)
+	seedUser(t, db, "bob@example.com", "local", true, true)
+	seedUser(t, db, "carol@example.com", "local", true, true)
+	setPassword(t, db, "bob@example.com", "correct horse battery staple")
+	setPassword(t, db, "carol@example.com", "correct horse battery staple")
+	bob := adminToken(t, srv, "bob@example.com")
+	carol := adminToken(t, srv, "carol@example.com")
+
+	code, body := do(t, srv, http.MethodPost, "/api/v1/mail/imports", map[string]any{
+		"remote_host":     "imap.old.example.com",
+		"remote_username": "bob@old.example.com",
+		"remote_password": "old-secret",
+	}, bob)
+	if code != http.StatusAccepted {
+		t.Fatalf("creating an import = %d %v, want 202", code, body)
+	}
+	jobID := int64(body["id"].(float64))
+
+	// Carol cannot retry or delete bob's job, and must not change it either.
+	if code, _ := do(t, srv, http.MethodPost, "/api/v1/mail/imports/"+itoa(jobID)+"/retry",
+		map[string]any{}, carol); code != http.StatusNotFound {
+		t.Errorf("carol retrying bob's job = %d, want 404", code)
+	}
+	if code, _ := do(t, srv, http.MethodPost, "/api/v1/mail/imports/"+itoa(jobID)+"/delete",
+		nil, carol); code != http.StatusNotFound {
+		t.Errorf("carol deleting bob's job = %d, want 404", code)
+	}
+
+	// A job that is still queued cannot be retried; finish it first.
+	if code, _ := do(t, srv, http.MethodPost, "/api/v1/mail/imports/"+itoa(jobID)+"/retry",
+		map[string]any{}, bob); code != http.StatusBadRequest {
+		t.Errorf("retrying a queued job = %d, want 400", code)
+	}
+	exec(t, db, `UPDATE imap_import_jobs SET status = 'completed' WHERE id = $1`, jobID)
+
+	// Retry with a new password re-queues the job.
+	code, body = do(t, srv, http.MethodPost, "/api/v1/mail/imports/"+itoa(jobID)+"/retry",
+		map[string]any{"remote_password": "new-secret"}, bob)
+	if code != http.StatusAccepted {
+		t.Fatalf("retrying a completed job = %d %v, want 202", code, body)
+	}
+	if status := str(body, "status"); status != "queued" {
+		t.Errorf("job status after retry = %q, want queued", status)
+	}
+	if str(body, "last_error") != "" {
+		t.Errorf("job kept last_error after retry: %q", str(body, "last_error"))
+	}
+
+	// Delete removes the finished job from the history.
+	exec(t, db, `UPDATE imap_import_jobs SET status = 'failed' WHERE id = $1`, jobID)
+	if code, _ := do(t, srv, http.MethodPost, "/api/v1/mail/imports/"+itoa(jobID)+"/delete",
+		nil, bob); code != http.StatusNoContent {
+		t.Fatalf("deleting a finished job = %d, want 204", code)
+	}
+	code, body = do(t, srv, http.MethodGet, "/api/v1/mail/imports", nil, bob)
+	if code != http.StatusOK {
+		t.Fatalf("listing imports = %d %v, want 200", code, body)
+	}
+	if imports, _ := body["imports"].([]any); len(imports) != 0 {
+		t.Errorf("listed %d imports after delete, want 0", len(imports))
+	}
+}
+
+// An admin may retry and delete any import, for any owner.
+func TestAdminImportRetryAndDelete(t *testing.T) {
+	srv, db := newAdminServer(t)
+	_, headers := seedAdmin(t, srv, db)
+	seedUser(t, db, "bob@example.com", "local", true, true)
+
+	code, body := do(t, srv, http.MethodPost, "/api/v1/admin/imports", map[string]any{
+		"owner":           "bob@example.com",
+		"remote_host":     "imap.old.example.com",
+		"remote_username": "bob@old.example.com",
+		"remote_password": "old-secret",
+	}, headers)
+	if code != http.StatusAccepted {
+		t.Fatalf("creating an import = %d %v, want 202", code, body)
+	}
+	jobID := int64(body["id"].(float64))
+
+	exec(t, db, `UPDATE imap_import_jobs SET status = 'cancelled' WHERE id = $1`, jobID)
+	code, body = do(t, srv, http.MethodPost, "/api/v1/admin/imports/"+itoa(jobID)+"/retry",
+		map[string]any{}, headers)
+	if code != http.StatusAccepted {
+		t.Fatalf("admin retrying a cancelled job = %d %v, want 202", code, body)
+	}
+	if status := str(body, "status"); status != "queued" {
+		t.Errorf("job status after retry = %q, want queued", status)
+	}
+
+	exec(t, db, `UPDATE imap_import_jobs SET status = 'completed' WHERE id = $1`, jobID)
+	if code, _ := do(t, srv, http.MethodPost, "/api/v1/admin/imports/"+itoa(jobID)+"/delete",
+		nil, headers); code != http.StatusNoContent {
+		t.Fatalf("admin deleting a finished job = %d, want 204", code)
+	}
+	code, body = do(t, srv, http.MethodGet, "/api/v1/admin/imports", nil, headers)
+	if code != http.StatusOK {
+		t.Fatalf("admin listing imports = %d %v, want 200", code, body)
+	}
+	if imports, _ := body["imports"].([]any); len(imports) != 0 {
+		t.Errorf("admin listed %d imports after delete, want 0", len(imports))
 	}
 }
 

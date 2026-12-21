@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
+	"syscall"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
@@ -68,7 +71,9 @@ func (s *Service) sync(ctx context.Context, job Job) error {
 		folders = append(folders, entry.Mailbox)
 	}
 
-	p := progress{folders: len(folders)}
+	// warnings starts as an empty slice, not nil: pgx encodes a nil slice as
+	// SQL NULL and the column is NOT NULL.
+	p := progress{folders: len(folders), warnings: []string{}}
 	s.saveProgress(ctx, job.ID, p)
 
 	quotaLimit, err := s.quotaLimit(ctx, job.Owner)
@@ -81,6 +86,18 @@ func (s *Service) sync(ctx context.Context, job Job) error {
 			return err
 		}
 		if err := s.syncFolder(ctx, client, job, folder, delim, quotaLimit, &p); err != nil {
+			// A folder that cannot be selected or prepared is a broken folder
+			// on the remote server, not a broken import: the rest of the mail
+			// still gets in. Record the warning and keep going.
+			var skip folderSkipError
+			if errors.As(err, &skip) {
+				s.log.Warn("imapimport: folder skipped",
+					"job", job.ID, "owner", job.Owner, "folder", folder, "err", skip.err)
+				p.warn("folder %q skipped: %v", folder, skip.err)
+				p.foldersDone++
+				s.saveProgress(ctx, job.ID, p)
+				continue
+			}
 			return err
 		}
 		p.foldersDone++
@@ -89,10 +106,44 @@ func (s *Service) sync(ctx context.Context, job Job) error {
 	return nil
 }
 
+// folderSkipError marks a per-folder failure the caller should warn about and
+// move on from, rather than failing the whole import. It never carries a
+// transport or database failure, which the retry loop must still see.
+type folderSkipError struct{ err error }
+
+func (e folderSkipError) Error() string { return e.err.Error() }
+func (e folderSkipError) Unwrap() error { return e.err }
+
+// isTransportError reports whether an IMAP failure is the connection itself
+// dropping, which the job runner retries, rather than one broken folder or
+// message, which the import skips.
+func isTransportError(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		return true
+	}
+	return errors.Is(err, io.EOF) ||
+		errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, syscall.ECONNABORTED) ||
+		errors.Is(err, syscall.EPIPE) ||
+		errors.Is(err, syscall.ETIMEDOUT)
+}
+
 func (s *Service) syncFolder(ctx context.Context, client *imapclient.Client, job Job, folder string, delim rune, quotaLimit int64, p *progress) error {
 	sel, err := client.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait()
 	if err != nil {
-		return fmt.Errorf("imapimport: selecting %q: %w", folder, err)
+		// A mailbox the server refuses to select — a non-mailbox entry such as
+		// dovecot-uidlist, or a folder the account cannot read — is skipped
+		// with a warning. Failing the import here would discard every folder
+		// after it. A dropped connection is a different thing: it goes back to
+		// the runner, which reconnects and retries the whole sync.
+		if isTransportError(err) {
+			return fmt.Errorf("imapimport: selecting %q: %w", folder, err)
+		}
+		return folderSkipError{fmt.Errorf("selecting %q: %w", folder, err)}
 	}
 	if sel.NumMessages == 0 {
 		return nil
@@ -131,7 +182,12 @@ func (s *Service) syncFolder(ctx context.Context, client *imapclient.Client, job
 		})
 		messages, err := cmd.Collect()
 		if err != nil {
-			return fmt.Errorf("imapimport: fetching from %q: %w", folder, err)
+			if isTransportError(err) {
+				return fmt.Errorf("imapimport: fetching from %q: %w", folder, err)
+			}
+			// The server refused the batch itself, not just one message in
+			// it: skip the folder with a warning rather than fail the import.
+			return folderSkipError{fmt.Errorf("fetching from %q: %w", folder, err)}
 		}
 
 		for _, msg := range messages {
@@ -160,7 +216,13 @@ func (s *Service) syncFolder(ctx context.Context, client *imapclient.Client, job
 
 			digest, size, err := s.blobs.Put(raw)
 			if err != nil {
-				return fmt.Errorf("imapimport: storing blob: %w", err)
+				// One message that cannot be stored is skipped with a warning,
+				// not fatal: the rest of the folder still imports.
+				s.log.Warn("imapimport: message skipped",
+					"job", job.ID, "folder", folder, "uid", uid, "err", err)
+				p.warn("message %d in %q could not be stored: %v", uid, folder, err)
+				p.skipped++
+				continue
 			}
 			sha := digest[:]
 
@@ -187,13 +249,22 @@ func (s *Service) syncFolder(ctx context.Context, client *imapclient.Client, job
 
 			meta, err := mail.Describe(raw)
 			if err != nil {
+				// A message whose content cannot be parsed is a broken message,
+				// not a broken import: skip it and carry on.
+				s.log.Warn("imapimport: message skipped",
+					"job", job.ID, "folder", folder, "uid", uid, "err", err)
+				p.warn("message %d in %q could not be parsed: %v", uid, folder, err)
 				p.skipped++
 				continue
 			}
 
 			flags := importFlags(msg.Flags)
 			if _, err := s.messages.Insert(ctx, s.db, mailboxID, sha, size, msg.InternalDate, flags, meta); err != nil {
-				return fmt.Errorf("imapimport: inserting message: %w", err)
+				s.log.Warn("imapimport: message skipped",
+					"job", job.ID, "folder", folder, "uid", uid, "err", err)
+				p.warn("message %d in %q could not be imported: %v", uid, folder, err)
+				p.skipped++
+				continue
 			}
 			if _, err := s.quotas.Adjust(ctx, s.db, job.Owner, size, 1); err != nil {
 				return err

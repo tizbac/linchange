@@ -35,6 +35,7 @@ type Job struct {
 	Status           string     `db:"status" json:"status"`
 	CancelRequested  bool       `db:"cancel_requested" json:"cancel_requested"`
 	LastError        *string    `db:"last_error" json:"last_error,omitempty"`
+	Warnings         []string   `db:"warnings" json:"warnings,omitempty"`
 	FoldersTotal     int        `db:"folders_total" json:"folders_total"`
 	FoldersDone      int        `db:"folders_done" json:"folders_done"`
 	MessagesSeen     int64      `db:"messages_seen" json:"messages_seen"`
@@ -185,7 +186,7 @@ func (s *Service) CreateJob(ctx context.Context, params CreateJobParams) (Job, e
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		RETURNING id, owner, started_by, remote_host, remote_port, remote_tls, remote_username,
 		          accept_self_signed, source_root, target_root, status, cancel_requested,
-		          last_error, folders_total, folders_done, messages_seen, messages_imported,
+		          last_error, warnings, folders_total, folders_done, messages_seen, messages_imported,
 		          messages_skipped, bytes_imported, created_at, started_at, finished_at`
 	err = s.db.GetContext(ctx, &job, insert,
 		params.Owner, params.StartedBy, params.RemoteHost, params.RemotePort, params.RemoteTLS,
@@ -206,7 +207,7 @@ func (s *Service) ListJobs(ctx context.Context, owner *string) ([]Job, error) {
 		err = s.db.SelectContext(ctx, &jobs, `
 			SELECT id, owner, started_by, remote_host, remote_port, remote_tls, remote_username,
 			       accept_self_signed, source_root, target_root, status, cancel_requested,
-			       last_error, folders_total, folders_done, messages_seen, messages_imported,
+			       last_error, warnings, folders_total, folders_done, messages_seen, messages_imported,
 			       messages_skipped, bytes_imported, created_at, started_at, finished_at
 			FROM imap_import_jobs
 			WHERE owner = $1
@@ -216,7 +217,7 @@ func (s *Service) ListJobs(ctx context.Context, owner *string) ([]Job, error) {
 		err = s.db.SelectContext(ctx, &jobs, `
 			SELECT id, owner, started_by, remote_host, remote_port, remote_tls, remote_username,
 			       accept_self_signed, source_root, target_root, status, cancel_requested,
-			       last_error, folders_total, folders_done, messages_seen, messages_imported,
+			       last_error, warnings, folders_total, folders_done, messages_seen, messages_imported,
 			       messages_skipped, bytes_imported, created_at, started_at, finished_at
 			FROM imap_import_jobs
 			ORDER BY created_at DESC
@@ -241,7 +242,7 @@ func (s *Service) getJob(ctx context.Context, id int64) (Job, error) {
 	const query = `
 		SELECT id, owner, started_by, remote_host, remote_port, remote_tls, remote_username,
 		       accept_self_signed, source_root, target_root, status, cancel_requested,
-		       last_error, folders_total, folders_done, messages_seen, messages_imported,
+		       last_error, warnings, folders_total, folders_done, messages_seen, messages_imported,
 		       messages_skipped, bytes_imported, created_at, started_at, finished_at
 		FROM imap_import_jobs
 		WHERE id = $1`
@@ -280,7 +281,7 @@ func (s *Service) cancelJob(ctx context.Context, id int64, owner string) (Job, e
 		WHERE id = $1 AND ($2 = '' OR lower(owner) = lower($2))
 		RETURNING id, owner, started_by, remote_host, remote_port, remote_tls, remote_username,
 		          accept_self_signed, source_root, target_root, status, cancel_requested,
-		          last_error, folders_total, folders_done, messages_seen, messages_imported,
+		          last_error, warnings, folders_total, folders_done, messages_seen, messages_imported,
 		          messages_skipped, bytes_imported, created_at, started_at, finished_at`
 	var job Job
 	if err := s.db.GetContext(ctx, &job, update, id, owner); err != nil {
@@ -302,6 +303,80 @@ func (s *Service) cancelInFlight(id int64) {
 	}
 }
 
+// RetryJob re-queues a job that has already finished, so it runs again. A
+// completed job picks up anything that arrived since the last run and skips
+// what is already in the target mailbox; a cancelled or failed job resumes
+// from its recorded items. The stored password is reused unless a new one is
+// supplied, which is how a retry after a server-side password change works.
+func (s *Service) RetryJob(ctx context.Context, id int64, owner, newPassword string) (Job, error) {
+	job, err := s.getJob(ctx, id)
+	if err != nil {
+		return Job{}, err
+	}
+	owner = strings.TrimSpace(owner)
+	if owner != "" && !strings.EqualFold(job.Owner, owner) {
+		return Job{}, store.ErrNotFound
+	}
+	switch job.Status {
+	case StatusQueued, StatusRunning:
+		return Job{}, fmt.Errorf("%w: that import is already queued or running", ErrInvalid)
+	}
+
+	var sealed any
+	if newPassword != "" {
+		b, encErr := encryptPassword(s.key, newPassword)
+		if encErr != nil {
+			return Job{}, encErr
+		}
+		sealed = b
+	}
+	const update = `
+		UPDATE imap_import_jobs
+		SET status = 'queued', cancel_requested = false, last_error = NULL,
+		    started_at = NULL, finished_at = NULL,
+		    folders_total = 0, folders_done = 0, messages_seen = 0,
+		    messages_imported = 0, messages_skipped = 0,
+		    bytes_imported = 0, warnings = '{}',
+		    remote_password = COALESCE($2::bytea, remote_password)
+		WHERE id = $1 AND ($3 = '' OR lower(owner) = lower($3))
+		  AND status NOT IN ('queued', 'running')
+		RETURNING id, owner, started_by, remote_host, remote_port, remote_tls, remote_username,
+		          accept_self_signed, source_root, target_root, status, cancel_requested,
+		          last_error, warnings, folders_total, folders_done, messages_seen, messages_imported,
+		          messages_skipped, bytes_imported, created_at, started_at, finished_at`
+	var retried Job
+	if err := s.db.GetContext(ctx, &retried, update, id, sealed, owner); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Job{}, store.ErrNotFound
+		}
+		return Job{}, fmt.Errorf("imapimport: retrying job %d: %w", id, err)
+	}
+	return retried, nil
+}
+
+// DeleteJob removes a finished job and its per-message records. The mail it
+// already imported stays in the target mailbox; only the import history goes.
+// A queued or running job is cancelled first through its own route, not
+// deleted out from under the runner.
+func (s *Service) DeleteJob(ctx context.Context, id int64, owner string) error {
+	job, err := s.getJob(ctx, id)
+	if err != nil {
+		return err
+	}
+	owner = strings.TrimSpace(owner)
+	if owner != "" && !strings.EqualFold(job.Owner, owner) {
+		return store.ErrNotFound
+	}
+	switch job.Status {
+	case StatusQueued, StatusRunning:
+		return fmt.Errorf("%w: cancel the import before deleting it", ErrInvalid)
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM imap_import_jobs WHERE id = $1`, id); err != nil {
+		return fmt.Errorf("imapimport: deleting job %d: %w", id, err)
+	}
+	return nil
+}
+
 func (s *Service) claimNext(ctx context.Context) (*Job, error) {
 	const claim = `
 		UPDATE imap_import_jobs
@@ -315,7 +390,7 @@ func (s *Service) claimNext(ctx context.Context) (*Job, error) {
 		)
 		RETURNING id, owner, started_by, remote_host, remote_port, remote_tls, remote_username,
 		          accept_self_signed, source_root, target_root, status, cancel_requested,
-		          last_error, folders_total, folders_done, messages_seen, messages_imported,
+		          last_error, warnings, folders_total, folders_done, messages_seen, messages_imported,
 		          messages_skipped, bytes_imported, created_at, started_at, finished_at`
 	var job Job
 	err := s.db.GetContext(ctx, &job, claim)
@@ -379,15 +454,32 @@ type progress struct {
 	bytes       int64
 	folders     int
 	foldersDone int
+	warnings    []string
+}
+
+// maxJobWarnings caps the warning list stored on a job. A source server full
+// of broken folders would otherwise grow the row without bound; the log keeps
+// every warning regardless.
+const maxJobWarnings = 100
+
+// warn records a non-fatal problem with the import. Warnings never stop the
+// job; they are what the user sees of the folders and messages that had to be
+// skipped.
+func (p *progress) warn(format string, args ...any) {
+	if len(p.warnings) >= maxJobWarnings {
+		return
+	}
+	p.warnings = append(p.warnings, fmt.Sprintf(format, args...))
 }
 
 func (s *Service) saveProgress(ctx context.Context, id int64, p progress) {
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE imap_import_jobs
 		SET messages_seen = $2, messages_imported = $3, messages_skipped = $4,
-		    bytes_imported = $5, folders_total = $6, folders_done = $7
+		    bytes_imported = $5, folders_total = $6, folders_done = $7,
+		    warnings = $8
 		WHERE id = $1`,
-		id, p.seen, p.imported, p.skipped, p.bytes, p.folders, p.foldersDone)
+		id, p.seen, p.imported, p.skipped, p.bytes, p.folders, p.foldersDone, p.warnings)
 	if err != nil {
 		s.log.Warn("imapimport: saving progress", "job", id, "err", err)
 	}

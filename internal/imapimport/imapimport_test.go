@@ -1,6 +1,13 @@
 package imapimport
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/emersion/go-imap/v2"
@@ -104,3 +111,50 @@ func TestIsPermanentSyncError(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+func TestIsTransportError(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"nil", nil, true},
+		{"canceled context", context.Canceled, true},
+		{"expired context", context.DeadlineExceeded, true},
+		{"EOF", io.EOF, true},
+		{"connection reset", fmt.Errorf("read: %w", syscall.ECONNRESET), true},
+		{"broken pipe", fmt.Errorf("write: %w", syscall.EPIPE), true},
+		{"net error", &net.OpError{Op: "read", Err: io.ErrUnexpectedEOF}, true},
+		{"imap NO", errString(`imap: NO [CANNOT] Mailbox isn't a valid mbox file`), false},
+		{"plain error", errors.New("boom"), false},
+	}
+	for _, c := range cases {
+		if got := isTransportError(c.err); got != c.want {
+			t.Errorf("isTransportError(%s) = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestProgressWarnCaps(t *testing.T) {
+	p := progress{}
+	for i := 0; i < maxJobWarnings+10; i++ {
+		p.warn("warning %d", i)
+	}
+	if len(p.warnings) != maxJobWarnings {
+		t.Errorf("collected %d warnings, want the cap of %d", len(p.warnings), maxJobWarnings)
+	}
+	if p.warnings[0] != "warning 0" {
+		t.Errorf("first warning = %q, want %q", p.warnings[0], "warning 0")
+	}
+}
+
+func TestFolderSkipErrorUnwraps(t *testing.T) {
+	inner := errString(`imap: NO [CANNOT] Mailbox isn't a valid mbox file`)
+	skip := folderSkipError{fmt.Errorf("selecting %q: %w", "dovecot-uidlist", inner)}
+	if !errors.Is(skip, inner) {
+		t.Error("folderSkipError should unwrap to the underlying error")
+	}
+	if !strings.Contains(skip.Error(), "dovecot-uidlist") {
+		t.Errorf("folderSkipError message = %q, want it to name the folder", skip.Error())
+	}
+}

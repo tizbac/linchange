@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -38,10 +39,32 @@ type remoteFoldersRequest struct {
 	AcceptSelfSigned bool   `json:"accept_self_signed,omitempty"`
 }
 
+// retryImportRequest is the wire shape for retrying a finished import. The
+// password is optional: leaving it out reuses the one stored with the job,
+// which is the normal case. Supplying one replaces the stored password, which
+// is how a retry after the remote server changed it works.
+type retryImportRequest struct {
+	RemotePassword string `json:"remote_password,omitempty"`
+}
+
 func decodeImportBody(w http.ResponseWriter, r *http.Request, v any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, maxImportBody)
 	defer r.Body.Close()
 	return strictJSON(r).Decode(v)
+}
+
+// decodeOptionalImportBody is decodeImportBody for requests whose body may be
+// absent: a retry with no new password sends nothing at all.
+func decodeOptionalImportBody(w http.ResponseWriter, r *http.Request, v any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxImportBody)
+	defer r.Body.Close()
+	if err := strictJSON(r).Decode(v); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 
 func importErrors(w http.ResponseWriter, s *Server, err error) {
@@ -72,6 +95,8 @@ func (s *Server) mountImportRoutes(r chi.Router) {
 		r.Route("/{id}", func(r chi.Router) {
 			r.Get("/", s.handleGetImport)
 			r.Delete("/", s.handleCancelImport)
+			r.Post("/retry", s.handleRetryImport)
+			r.Post("/delete", s.handleDeleteImport)
 		})
 	})
 }
@@ -88,6 +113,8 @@ func (s *Server) mountAdminImportRoutes(r chi.Router) {
 		r.Route("/{id}", func(r chi.Router) {
 			r.Get("/", s.handleAdminGetImport)
 			r.Delete("/", s.handleAdminCancelImport)
+			r.Post("/retry", s.handleAdminRetryImport)
+			r.Post("/delete", s.handleAdminDeleteImport)
 		})
 	})
 }
@@ -193,6 +220,55 @@ func (s *Server) handleCancelImport(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusOK, job)
 }
 
+// handleRetryImport re-queues one of the caller's own finished imports. The
+// stored password is reused unless the request carries a new one.
+func (s *Server) handleRetryImport(w http.ResponseWriter, r *http.Request) {
+	actor := Principal(r.Context())
+	if err := refuseSharedPrincipal(actor); err != nil {
+		importErrors(w, s, err)
+		return
+	}
+	id, ok := pathID(r, "id")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid job id")
+		return
+	}
+	var in retryImportRequest
+	if err := decodeOptionalImportBody(w, r, &in); err != nil {
+		s.writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	job, err := s.imports.RetryJob(r.Context(), id, mailOwner(r), in.RemotePassword)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			s.writeError(w, http.StatusNotFound, "no such job")
+			return
+		}
+		importErrors(w, s, err)
+		return
+	}
+	s.writeJSON(w, http.StatusAccepted, job)
+}
+
+// handleDeleteImport removes one of the caller's own finished imports from the
+// history. The mail it already imported stays in the mailbox.
+func (s *Server) handleDeleteImport(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid job id")
+		return
+	}
+	if err := s.imports.DeleteJob(r.Context(), id, mailOwner(r)); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			s.writeError(w, http.StatusNotFound, "no such job")
+			return
+		}
+		importErrors(w, s, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) handleRemoteFolders(w http.ResponseWriter, r *http.Request) {
 	var in remoteFoldersRequest
 	if err := decodeImportBody(w, r, &in); err != nil {
@@ -295,10 +371,64 @@ func (s *Server) handleAdminCancelImport(w http.ResponseWriter, r *http.Request)
 	}
 	job, err := s.imports.CancelJob(r.Context(), id)
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			s.writeError(w, http.StatusNotFound, "no such job")
+			return
+		}
 		importErrors(w, s, err)
 		return
 	}
 	s.writeJSON(w, http.StatusOK, job)
+}
+
+// handleAdminRetryImport re-queues any finished import, for any owner.
+func (s *Server) handleAdminRetryImport(w http.ResponseWriter, r *http.Request) {
+	if err := requireImportAdmin(Principal(r.Context())); err != nil {
+		importErrors(w, s, err)
+		return
+	}
+	id, ok := pathID(r, "id")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid job id")
+		return
+	}
+	var in retryImportRequest
+	if err := decodeOptionalImportBody(w, r, &in); err != nil {
+		s.writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	job, err := s.imports.RetryJob(r.Context(), id, "", in.RemotePassword)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			s.writeError(w, http.StatusNotFound, "no such job")
+			return
+		}
+		importErrors(w, s, err)
+		return
+	}
+	s.writeJSON(w, http.StatusAccepted, job)
+}
+
+// handleAdminDeleteImport removes any finished import from the history.
+func (s *Server) handleAdminDeleteImport(w http.ResponseWriter, r *http.Request) {
+	if err := requireImportAdmin(Principal(r.Context())); err != nil {
+		importErrors(w, s, err)
+		return
+	}
+	id, ok := pathID(r, "id")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid job id")
+		return
+	}
+	if err := s.imports.DeleteJob(r.Context(), id, ""); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			s.writeError(w, http.StatusNotFound, "no such job")
+			return
+		}
+		importErrors(w, s, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) handleAdminRemoteFolders(w http.ResponseWriter, r *http.Request) {
