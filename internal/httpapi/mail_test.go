@@ -1,9 +1,12 @@
 package httpapi_test
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,6 +14,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"github.com/linchange/linchange/internal/blobstore"
 	"github.com/linchange/linchange/internal/httpapi"
 	"github.com/linchange/linchange/internal/imapd"
 	"github.com/linchange/linchange/internal/mail"
@@ -807,5 +811,141 @@ func TestMailSortPreference(t *testing.T) {
 	}
 	if code, _ := do(t, srv, http.MethodPut, path, map[string]any{"key": "date", "dir": "up"}, alice); code != http.StatusBadRequest {
 		t.Errorf("saving an unknown direction = %d, want 400", code)
+	}
+}
+
+// seedMessageWithRaw files one message whose body really is in the blob store,
+// so a handler that serves the message's raw bytes has something to serve. The
+// row's digest points at the bytes Put, which is what makes Raw succeed where
+// the counting seedMessage — whose digest has no blob behind it — would fail.
+func seedMessageWithRaw(t *testing.T, db *sqlx.DB, blobs *blobstore.Store, owner, folder string, uid int, subject string, raw []byte) int64 {
+	t.Helper()
+	var mailboxID int64
+	if err := db.GetContext(context.Background(), &mailboxID,
+		`SELECT id FROM mailboxes WHERE owner = $1 AND name = $2`, owner, folder); err != nil {
+		t.Fatalf("reading the id of %s: %v", folder, err)
+	}
+	digest, _, err := blobs.Put(raw)
+	if err != nil {
+		t.Fatalf("storing the message body: %v", err)
+	}
+	var id int64
+	err = db.QueryRowContext(context.Background(), `
+		INSERT INTO messages (mailbox_id, uid, blob_sha256, size, internal_date,
+		                      flags, subject, from_address, message_id, thread_key)
+		VALUES ($1, $2, $3, $4, now(), '{}', $5, 'someone@example.com', $6, $6)
+		RETURNING id`,
+		mailboxID, uid, digest[:], len(raw), subject, fmt.Sprintf("raw-%d@example.com", uid)).Scan(&id)
+	if err != nil {
+		t.Fatalf("seeding a message into %s: %v", folder, err)
+	}
+	return id
+}
+
+// doRaw posts a JSON body and returns the response without decoding it, for
+// endpoints that answer with bytes rather than JSON.
+func doRaw(t *testing.T, srv *httpapi.Server, method, path string, body any, headers map[string]string) (int, http.Header, []byte) {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("encoding request body: %v", err)
+		}
+		reader = bytes.NewReader(b)
+	} else {
+		reader = strings.NewReader("")
+	}
+	req := httptest.NewRequest(method, path, reader)
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	rr := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rr, req)
+	return rr.Code, rr.Header(), rr.Body.Bytes()
+}
+
+// The export endpoint hands the selected messages back as one zip of .eml
+// files: each entry holds exactly the bytes a single raw export would serve,
+// named after the message's subject, and repeated subjects stay distinguishable.
+func TestExportMessagesZipsSelectedMessages(t *testing.T) {
+	db := testMigratedDB(t)
+	cfg := testConfig()
+	blobs := testBlobs(t)
+	srv, err := httpapi.New(httpapi.Options{DB: db, Config: cfg, Blobs: blobs, Captcha: testCaptcha(t)})
+	if err != nil {
+		t.Fatalf("building server: %v", err)
+	}
+	alice := mailUser(t, srv, db, "alice@example.com")
+
+	rawA := []byte("From: a@example.com\r\nSubject: Hello\r\n\r\nfirst")
+	rawB := []byte("From: b@example.com\r\nSubject: Hello\r\n\r\nsecond")
+	rawC := []byte("From: c@example.com\r\nSubject: Bye\r\n\r\nthird")
+	idA := seedMessageWithRaw(t, db, blobs, "alice@example.com", "INBOX", 1, "Hello", rawA)
+	idB := seedMessageWithRaw(t, db, blobs, "alice@example.com", "INBOX", 2, "Hello", rawB)
+	idC := seedMessageWithRaw(t, db, blobs, "alice@example.com", "INBOX", 3, "Bye", rawC)
+
+	code, hdr, body := doRaw(t, srv, http.MethodPost, "/api/v1/mail/messages/export",
+		map[string]any{"ids": []int64{idA, idB, idC}}, alice)
+	if code != http.StatusOK {
+		t.Fatalf("export = %d %s, want 200", code, body)
+	}
+	if got := hdr.Get("Content-Type"); got != "application/zip" {
+		t.Errorf("content type = %q, want application/zip", got)
+	}
+
+	zr, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+	if err != nil {
+		t.Fatalf("reading the export archive: %v", err)
+	}
+	if len(zr.File) != 3 {
+		t.Fatalf("archive holds %d entries, want 3", len(zr.File))
+	}
+	byName := make(map[string][]byte, len(zr.File))
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatalf("opening %s: %v", f.Name, err)
+		}
+		b, err := io.ReadAll(rc)
+		rc.Close()
+		if err != nil {
+			t.Fatalf("reading %s: %v", f.Name, err)
+		}
+		byName[f.Name] = b
+	}
+	if !bytes.Equal(byName["Hello.eml"], rawA) {
+		t.Errorf("Hello.eml = %q, want the first message's raw bytes", byName["Hello.eml"])
+	}
+	if !bytes.Equal(byName["Hello-2.eml"], rawB) {
+		t.Errorf("the repeated subject got a distinct name holding the second message: %q", byName["Hello-2.eml"])
+	}
+	if !bytes.Equal(byName["Bye.eml"], rawC) {
+		t.Errorf("Bye.eml = %q, want the third message's raw bytes", byName["Bye.eml"])
+	}
+
+	// An export of one message is the same archive with one entry, and an empty
+	// selection or an over-long one is refused rather than streamed.
+	code, _, body = doRaw(t, srv, http.MethodPost, "/api/v1/mail/messages/export",
+		map[string]any{"ids": []int64{idC}}, alice)
+	if code != http.StatusOK {
+		t.Fatalf("single export = %d %s, want 200", code, body)
+	}
+	zr, err = zip.NewReader(bytes.NewReader(body), int64(len(body)))
+	if err != nil || len(zr.File) != 1 {
+		t.Fatalf("single export archive = %d entries (err %v), want 1", len(zr.File), err)
+	}
+	if code, hdr, _ := doRaw(t, srv, http.MethodPost, "/api/v1/mail/messages/export",
+		map[string]any{"ids": []int64{}}, alice); code != http.StatusBadRequest {
+		t.Errorf("empty export = %d, want 400 (content type %q)", code, hdr.Get("Content-Type"))
+	}
+	tooMany := make([]int64, 501)
+	for i := range tooMany {
+		tooMany[i] = idA
+	}
+	if code, _, _ := doRaw(t, srv, http.MethodPost, "/api/v1/mail/messages/export",
+		map[string]any{"ids": tooMany}, alice); code != http.StatusBadRequest {
+		t.Errorf("over-long export = %d, want 400", code)
 	}
 }

@@ -139,6 +139,17 @@ export class MailApi {
     return this.blob(`/messages/${id}/raw${query({ owner })}`);
   }
 
+  // exportMessages streams the selected messages as one zip of .eml files.
+  exportMessages(ids: number[], owner?: string): Promise<Blob> {
+    return firstValueFrom(
+      this.http.post(
+        `${API}/messages/export${query({ owner })}`,
+        { ids },
+        { responseType: 'blob' as const },
+      ),
+    );
+  }
+
   attachment(id: number, index: number, owner?: string): Promise<Blob> {
     return this.blob(`/messages/${id}/attachments/${index}${query({ owner })}`);
   }

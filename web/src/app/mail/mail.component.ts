@@ -507,7 +507,11 @@ function flattenFolders(folders: Folder[]): Folder[] {
           </div>
         }
 
-        <div class="min-h-0 flex-1 overflow-y-auto" (scroll)="onListScroll($event)">
+        <div
+          class="min-h-0 flex-1 overflow-y-auto"
+          (scroll)="onListScroll($event)"
+          (mousedown)="onListMouseDown($event)"
+        >
           @if (error()) {
             <p class="border-b border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
               {{ error() }}
@@ -555,9 +559,13 @@ function flattenFolders(folders: Folder[]): Folder[] {
             } @else {
               @for (m of listData().messages; track m.id) {
                 <div
+                  data-msg-row
+                  [attr.data-msg-id]="m.id"
                   class="flex cursor-pointer items-start gap-2 border-b border-slate-100 px-3 py-2 transition hover:bg-slate-50"
                   [class.bg-slate-100]="isOpen(m.id)"
-                  (click)="openMessage(m)"
+                  [class.bg-brand-50]="isSelected(m.id)"
+                  (click)="onRowClick(m, $event)"
+                  (contextmenu)="onRowContext($event, m)"
                 >
                   <input
                     type="checkbox"
@@ -618,6 +626,46 @@ function flattenFolders(folders: Folder[]): Folder[] {
           }
         </div>
       </section>
+
+      @if (marquee(); as mq) {
+        <div
+          class="pointer-events-none fixed z-30 rounded border border-brand-500 bg-brand-500/10"
+          [style.left.px]="mq.x"
+          [style.top.px]="mq.y"
+          [style.width.px]="mq.w"
+          [style.height.px]="mq.h"
+        ></div>
+      }
+
+      @if (contextMenu(); as menu) {
+        <div class="fixed inset-0 z-40" (click)="closeContextMenu()" (contextmenu)="closeContextMenu()">
+          <div
+            class="absolute w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
+            [style.left.px]="menu.x"
+            [style.top.px]="menu.y"
+            role="menu"
+          >
+            @if (menu.message) {
+              <button type="button" role="menuitem" (click)="openMessage(menu.message); closeContextMenu()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.open">Open</button>
+            }
+            @if (selectedIds().length > 1) {
+              <button type="button" role="menuitem" (click)="exportSelected()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.save-selected-zip">Save selected as .zip</button>
+            } @else if (selectedIds().length === 1) {
+              <button type="button" role="menuitem" (click)="exportSelected()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.save-selected-eml">Save as .eml</button>
+            }
+            @if (selectedIds().length > 0) {
+              <div class="my-1 border-t border-slate-100"></div>
+              <p class="px-3 py-1 text-xs font-medium text-slate-400" i18n="@@mail.move-selected-to">Move selected to</p>
+              @for (f of moveTargets(); track f.id) {
+                <button type="button" role="menuitem" (click)="moveSelectedFromMenu(f.id)" class="block w-full truncate px-3 py-1.5 text-left text-sm hover:bg-slate-50">{{ f.name }}</button>
+              }
+              <div class="my-1 border-t border-slate-100"></div>
+              <button type="button" role="menuitem" (click)="batch('trash'); closeContextMenu()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.move-selected-trash">Move selected to trash</button>
+              <button type="button" role="menuitem" (click)="batch('delete'); closeContextMenu()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50" i18n="@@mail.delete-selected">Delete selected</button>
+            }
+          </div>
+        </div>
+      }
 
       <app-mail-reader
         [selection]="selection()"
@@ -781,6 +829,10 @@ export class MailComponent implements OnInit, OnDestroy {
   readonly moreLoading = signal(false);
   readonly batchBusy = signal(false);
   readonly selectedIds = signal<number[]>([]);
+  // The right-click menu on a message row, and the drag-selection rectangle.
+  // Both are viewport-positioned overlays drawn above the list.
+  readonly contextMenu = signal<{ x: number; y: number; message: MessageSummary | null } | null>(null);
+  readonly marquee = signal<{ x: number; y: number; w: number; h: number } | null>(null);
   readonly error = signal('');
   searchInput = '';
   // The AI search toggle: by meaning instead of by words, when the server's
@@ -1421,6 +1473,180 @@ export class MailComponent implements OnInit, OnDestroy {
     const checked = (event.target as HTMLInputElement).checked;
     const cur = this.selectedIds();
     this.selectedIds.set(checked ? [...cur, m.id] : cur.filter((x) => x !== m.id));
+  }
+
+  // --- multi-selection and the row menu ---------------------------------------
+
+  // A plain click opens the message; ctrl/cmd adds or removes it from the
+  // selection, and shift extends from the last row the user clicked. The
+  // anchor is what shift measures from, so clicking around and then shift-
+  // clicking extends from the most recent plain or ctrl click.
+  protected onRowClick(m: MessageSummary, event: MouseEvent): void {
+    if (this.suppressClick) return;
+    if (event.ctrlKey || event.metaKey) {
+      this.toggleSelectId(m.id);
+      this.anchorId = m.id;
+      return;
+    }
+    if (event.shiftKey && this.anchorId) {
+      this.selectRange(this.anchorId, m.id);
+      return;
+    }
+    this.anchorId = m.id;
+    this.openMessage(m);
+  }
+
+  // Right-clicking a row selects it unless it is already part of the
+  // selection, so the menu's actions apply to what the user pointed at — and
+  // to the rest of the selection when they pointed at a member of it.
+  protected onRowContext(event: MouseEvent, m: MessageSummary): void {
+    event.preventDefault();
+    if (!this.isSelected(m.id)) {
+      this.selectedIds.set([m.id]);
+      this.anchorId = m.id;
+    }
+    const width = 224;
+    const height = 360;
+    this.contextMenu.set({
+      x: Math.max(8, Math.min(event.clientX, window.innerWidth - width)),
+      y: Math.max(8, Math.min(event.clientY, window.innerHeight - height)),
+      message: m,
+    });
+  }
+
+  protected closeContextMenu(): void {
+    this.contextMenu.set(null);
+  }
+
+  private toggleSelectId(id: number): void {
+    const cur = this.selectedIds();
+    this.selectedIds.set(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
+  }
+
+  // selectRange replaces the selection with everything between the anchor and
+  // the clicked row, in list order — the standard shift-click behaviour.
+  private selectRange(anchorId: number, endId: number): void {
+    const msgs = this.listData().messages;
+    const a = msgs.findIndex((m) => m.id === anchorId);
+    const b = msgs.findIndex((m) => m.id === endId);
+    if (a < 0 || b < 0) return;
+    const [lo, hi] = a <= b ? [a, b] : [b, a];
+    this.selectedIds.set(msgs.slice(lo, hi + 1).map((m) => m.id));
+  }
+
+  // Drag selection: pressing in the list and dragging draws a rectangle; on
+  // release every row it touches becomes the selection. A press that never
+  // moves is an ordinary click and is left to the row handler.
+  private marqueeStart: { x: number; y: number } | null = null;
+  private marqueeActive = false;
+  private suppressClick = false;
+  private anchorId = 0;
+
+  protected onListMouseDown(event: MouseEvent): void {
+    if (event.button !== 0) return;
+    const target = event.target as HTMLElement | null;
+    // Buttons, checkboxes and links keep their own click behaviour; the
+    // marquee must not steal it.
+    if (target?.closest('button, input, select, a')) return;
+    const start = { x: event.clientX, y: event.clientY };
+    this.marqueeStart = start;
+    this.marqueeActive = false;
+    const move = (e: MouseEvent): void => {
+      if (!this.marqueeStart) return;
+      const dx = Math.abs(e.clientX - this.marqueeStart.x);
+      const dy = Math.abs(e.clientY - this.marqueeStart.y);
+      if (!this.marqueeActive && dx + dy < 6) return;
+      this.marqueeActive = true;
+      this.marquee.set(this.rectFrom(this.marqueeStart.x, this.marqueeStart.y, e.clientX, e.clientY));
+    };
+    const up = (e: MouseEvent): void => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      this.marqueeStart = null;
+      this.marquee.set(null);
+      if (this.marqueeActive) {
+        this.selectInRect(this.rectFrom(start.x, start.y, e.clientX, e.clientY));
+        // The click that follows a drag must not open a message.
+        this.suppressClick = true;
+        setTimeout(() => (this.suppressClick = false), 0);
+      }
+      this.marqueeActive = false;
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  }
+
+  private rectFrom(x1: number, y1: number, x2: number, y2: number): { x: number; y: number; w: number; h: number } {
+    return {
+      x: Math.min(x1, x2),
+      y: Math.min(y1, y2),
+      w: Math.abs(x2 - x1),
+      h: Math.abs(y2 - y1),
+    };
+  }
+
+  private selectInRect(rect: { x: number; y: number; w: number; h: number }): void {
+    const rows = document.querySelectorAll<HTMLElement>('[data-msg-row]');
+    const ids: number[] = [];
+    rows.forEach((row) => {
+      const id = Number(row.dataset['msgId']);
+      if (!id) return;
+      const r = row.getBoundingClientRect();
+      const touches =
+        r.bottom >= rect.y && r.top <= rect.y + rect.h && r.right >= rect.x && r.left <= rect.x + rect.w;
+      if (touches) ids.push(id);
+    });
+    this.selectedIds.set(ids);
+    if (ids.length) this.anchorId = ids[ids.length - 1];
+  }
+
+  // --- row menu actions --------------------------------------------------------
+
+  // Save the selection: one message becomes an .eml, several become a zip the
+  // server builds from the same raw bytes a single export serves.
+  protected async exportSelected(): Promise<void> {
+    const ids = this.selectedIds();
+    if (!ids.length) return;
+    this.closeContextMenu();
+    this.batchBusy.set(true);
+    this.error.set('');
+    try {
+      if (ids.length === 1) {
+        const blob = await this.api.raw(ids[0], this.currentOwner());
+        this.saveBlob(blob, this.messageFileName(ids[0]));
+      } else {
+        const blob = await this.api.exportMessages(ids, this.currentOwner());
+        this.saveBlob(blob, 'messages.zip');
+      }
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.batchBusy.set(false);
+    }
+  }
+
+  // messageFileName names a single export after the message's subject, with
+  // the characters no file name may carry replaced.
+  private messageFileName(id: number): string {
+    const m = this.listData().messages.find((x) => x.id === id);
+    const subject = (m?.subject || '').replace(/[\\/:*?"<>|\r\n]/g, '-').trim().slice(0, 80);
+    return `${subject || `message-${id}`}.eml`;
+  }
+
+  private saveBlob(blob: Blob, name: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  protected moveSelectedFromMenu(folderId: number): void {
+    this.closeContextMenu();
+    void this.moveSelected(folderId);
   }
 
   protected async quickFlag(m: MessageSummary, event: Event): Promise<void> {

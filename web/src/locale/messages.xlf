@@ -4170,88 +4170,130 @@
         <source>Loading…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">517,518</context>
+          <context context-type="linenumber">521,522</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">614</context>
+          <context context-type="linenumber">622</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.no-conversations-in-this-folder" datatype="html">
         <source>No conversations in this folder.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">520,522</context>
+          <context context-type="linenumber">524,526</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.no-messages-match" datatype="html">
         <source>No messages match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">553</context>
+          <context context-type="linenumber">557</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.no-messages-here" datatype="html">
         <source>No messages here.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">553,555</context>
+          <context context-type="linenumber">557,559</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.load-older" datatype="html">
         <source>Load older</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">614,615</context>
+          <context context-type="linenumber">622,623</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mail.open" datatype="html">
+        <source>Open</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">649,651</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mail.save-selected-zip" datatype="html">
+        <source>Save selected as .zip</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">652,653</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mail.save-selected-eml" datatype="html">
+        <source>Save as .eml</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">654,656</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mail.move-selected-to" datatype="html">
+        <source>Move selected to</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">658,659</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mail.move-selected-trash" datatype="html">
+        <source>Move selected to trash</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">663,664</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mail.delete-selected" datatype="html">
+        <source>Delete selected</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">664,666</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.new-folder-3" datatype="html">
         <source>New folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">642,643</context>
+          <context context-type="linenumber">690,691</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.name" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">644,645</context>
+          <context context-type="linenumber">692,693</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.inside" datatype="html">
         <source>Inside</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">654,655</context>
+          <context context-type="linenumber">702,703</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.top-level" datatype="html">
         <source>Top level</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">660,661</context>
+          <context context-type="linenumber">708,709</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.cancel" datatype="html">
         <source> Cancel </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">675,676</context>
+          <context context-type="linenumber">723,724</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.create" datatype="html">
         <source> Create </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">682,683</context>
+          <context context-type="linenumber">730,731</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.aiCoverageNote" datatype="html">
         <source>Only <x id="PH" equiv-text="pct"/>% of your mail is indexed — results may be incomplete.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">1167</context>
+          <context context-type="linenumber">1219</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.assistant" datatype="html">

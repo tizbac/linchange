@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"archive/zip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -63,6 +64,7 @@ func (s *Server) mountMail(r chi.Router) {
 		r.Post("/messages/trash", s.handleTrashMessages)
 		r.Post("/messages/archive", s.handleArchiveMessages)
 		r.Post("/messages/delete", s.handleDeleteMessages)
+		r.Post("/messages/export", s.handleExportMessages)
 
 		r.Get("/threads/{key}", s.handleGetThread)
 
@@ -995,6 +997,103 @@ func (s *Server) handleDeleteMessages(w http.ResponseWriter, r *http.Request) {
 		"used_bytes":    usage.UsedBytes,
 		"message_count": usage.MessageCount,
 	})
+}
+
+// handleExportMessages streams the selected messages as one zip of .eml
+// files. The raw bytes are served attachment-style, exactly as a single
+// message's raw export does, so the archive holds the same RFC 5322 bytes a
+// mail client would import.
+func (s *Server) handleExportMessages(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		IDs []int64 `json:"ids"`
+	}
+	if err := decodeMailBody(w, r, &in); err != nil {
+		s.writeError(w, http.StatusBadRequest, "malformed request")
+		return
+	}
+	if len(in.IDs) == 0 || len(in.IDs) > 500 {
+		s.writeError(w, http.StatusBadRequest, "export between 1 and 500 messages")
+		return
+	}
+	owner := mailOwner(r)
+	// The subjects name the archive's entries; a message that cannot be read
+	// is skipped rather than ending the whole export.
+	msgs, err := s.mail.MessagesByIDs(r.Context(), owner, in.IDs)
+	if err != nil {
+		s.writeMailError(w, r, err)
+		return
+	}
+	subjects := make(map[int64]string, len(msgs))
+	for _, m := range msgs {
+		subjects[m.ID] = m.Subject
+	}
+
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", contentDisposition("attachment", "messages.zip"))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	zw := zip.NewWriter(w)
+	used := make(map[string]int, len(in.IDs))
+	for _, id := range in.IDs {
+		raw, err := s.mail.Raw(r.Context(), owner, id)
+		if err != nil {
+			continue
+		}
+		name := mailExportEntryName(id, subjects[id], used)
+		entry, err := zw.Create(name)
+		if err != nil {
+			break
+		}
+		if _, err := entry.Write(raw); err != nil {
+			break
+		}
+	}
+	// The archive has already started, so an error can only end the stream;
+	// the client reports a truncated download. CloseError surfaces a failed
+	// flush to the logger.
+	if err := zw.Close(); err != nil && s.log != nil {
+		s.log.Warn("mail export failed", "path", r.URL.Path, "error", err)
+	}
+}
+
+// mailExportEntryName builds one archive entry's name: the message's subject
+// when it has one, with the characters a zip entry cannot carry replaced, and
+// the id as a fallback and as the disambiguator when subjects repeat.
+func mailExportEntryName(id int64, subject string, used map[string]int) string {
+	base := strings.TrimSpace(subject)
+	if base == "" {
+		base = fmt.Sprintf("message-%d", id)
+	}
+	var b strings.Builder
+	for _, r := range base {
+		switch {
+		case r == '/' || r == '\\':
+			b.WriteRune('-')
+		case r < 0x20 || r == 0x7f:
+			// Control characters never name an entry.
+		default:
+			b.WriteRune(r)
+		}
+	}
+	name := strings.TrimSpace(b.String())
+	if name == "" {
+		name = fmt.Sprintf("message-%d", id)
+	}
+	if len(name) > 120 {
+		name = name[:120]
+	}
+	name += ".eml"
+	if _, seen := used[name]; seen {
+		stem := strings.TrimSuffix(name, ".eml")
+		for i := 2; ; i++ {
+			candidate := fmt.Sprintf("%s-%d.eml", stem, i)
+			if _, seen := used[candidate]; !seen {
+				name = candidate
+				break
+			}
+		}
+	}
+	used[name] = 1
+	return name
 }
 
 func (s *Server) handleGetThread(w http.ResponseWriter, r *http.Request) {

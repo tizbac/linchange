@@ -5724,6 +5724,30 @@ carol@outside.example</source>
         </context-group>
       
       <target>Name</target></trans-unit>
+    <trans-unit id="mail.open" datatype="html">
+        <source>Open</source>
+        <target>Öffnen</target>
+      </trans-unit>
+      <trans-unit id="mail.save-selected-zip" datatype="html">
+        <source>Save selected as .zip</source>
+        <target>Auswahl als .zip speichern</target>
+      </trans-unit>
+      <trans-unit id="mail.save-selected-eml" datatype="html">
+        <source>Save as .eml</source>
+        <target>Als .eml speichern</target>
+      </trans-unit>
+      <trans-unit id="mail.move-selected-to" datatype="html">
+        <source>Move selected to</source>
+        <target>Auswahl verschieben nach</target>
+      </trans-unit>
+      <trans-unit id="mail.move-selected-trash" datatype="html">
+        <source>Move selected to trash</source>
+        <target>Auswahl in den Papierkorb verschieben</target>
+      </trans-unit>
+      <trans-unit id="mail.delete-selected" datatype="html">
+        <source>Delete selected</source>
+        <target>Auswahl löschen</target>
+      </trans-unit>
     <trans-unit id="mail.new-folder-3" datatype="html">
         <source>New folder</source>
         <context-group purpose="location">
