@@ -63,6 +63,16 @@ func createChat(t *testing.T, srv *httpapi.Server, headers map[string]string, pa
 	return num(body, "id")
 }
 
+// startLocalAIProvider binds a fake provider on the machine's non-loopback
+// address and adds that address to the deployment allowlist, returning the
+// base URL an organization config can point at.
+func startLocalAIProvider(t *testing.T, srv *httpapi.Server, admin map[string]string, handler http.HandlerFunc) string {
+	t.Helper()
+	port := startProviderOnLocalIP(t, handler)
+	allowProxyHost(t, srv, admin, localProviderIP)
+	return fmt.Sprintf("http://%s:%s", localProviderIP, port)
+}
+
 // The configuration is the organization's secret-adjacent setting: an
 // administrator writes it, members may read that it exists, nobody — not even
 // the administrator through the API — can read the key back.
@@ -212,6 +222,79 @@ func TestAIConfigAdministration(t *testing.T) {
 	}
 }
 
+// An organization administrator may not configure a blocked endpoint, and a
+// hostname that resolves to loopback is still refused at dial time even when
+// the deployment allowlist names the host. This is the SSRF boundary for the
+// server-side assistant.
+func TestAIConfigRefusesBlockedEndpointsAndGuardsDial(t *testing.T) {
+	srv, db := newAdminServer(t)
+	_, admin := seedAdmin(t, srv, db)
+	alice := mailUser(t, srv, db, "alice@example.com")
+
+	code, wg := do(t, srv, http.MethodPost, "/api/v1/admin/workgroups",
+		map[string]any{"name": "Guarded Org", "domain": "example.com"}, admin)
+	if code != http.StatusCreated {
+		t.Fatalf("creating the organization = %d %v, want 201", code, wg)
+	}
+	configPath := fmt.Sprintf("/api/v1/admin/workgroups/%d/ai-config", int64(num(wg, "id")))
+
+	for _, blocked := range []string{
+		"http://127.0.0.1:9000/v1",
+		"http://169.254.169.254/latest",
+		"http://[::1]:9000/v1",
+		"ftp://api.openai.com/v1",
+	} {
+		code, body := do(t, srv, http.MethodPut, configPath, map[string]any{
+			"provider": "openai", "baseUrl": blocked, "model": "fake",
+		}, admin)
+		if code != http.StatusBadRequest {
+			t.Errorf("configuring blocked endpoint %q = %d %v, want 400", blocked, code, body)
+		}
+	}
+
+	// localhost passes the shape check, and the administrator can even be
+	// named in the deployment allowlist. The dial guard still refuses the
+	// loopback address, and the local server never receives a request.
+	var hit bool
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hit = true
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, "data: [DONE]\n\n")
+	}))
+	t.Cleanup(provider.Close)
+	allowProxyHost(t, srv, admin, "localhost")
+	port := strings.TrimPrefix(provider.URL, "http://127.0.0.1:")
+	code, body := do(t, srv, http.MethodPut, configPath, map[string]any{
+		"provider": "openai",
+		"baseUrl":  "http://localhost:" + port + "/v1",
+		"model":    "fake",
+	}, admin)
+	if code != http.StatusOK {
+		t.Fatalf("configuring localhost = %d %v, want 200 before the dial guard", code, body)
+	}
+
+	chatID := createChat(t, srv, alice, map[string]any{})
+	rr := postRaw(t, srv, "/api/v1/ai/chat",
+		fmt.Sprintf(`{"chat_id":%d,"prompt":"hello"}`, chatID), alice)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("chat = %d %s, want 200 SSE stream", rr.Code, rr.Body.String())
+	}
+	var refusal string
+	for _, ev := range parseSSE(t, rr.Body.String()) {
+		if ev.Event == "error" {
+			var payload map[string]string
+			_ = json.Unmarshal([]byte(ev.Data), &payload)
+			refusal = payload["message"]
+		}
+	}
+	if refusal == "" || !strings.Contains(refusal, "not reachable") {
+		t.Errorf("chat error event = %q, want the dial guard's refusal; body=%s", refusal, rr.Body.String())
+	}
+	if hit {
+		t.Error("the loopback provider received a request")
+	}
+}
+
 // Without a configuration the chat endpoint says so with a 409, which is a
 // state the UI can offer to fix, not a server error. The status endpoint
 // answers the same question before the first message, without a secret.
@@ -267,7 +350,7 @@ func TestAIChatLegFlowRunsToolsInBrowser(t *testing.T) {
 		toolSeen   bool
 		sawHistory []string
 	)
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	providerURL := startLocalAIProvider(t, srv, admin, func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		rounds++
 		authSeen = r.Header.Get("Authorization")
@@ -285,23 +368,23 @@ func TestAIChatLegFlowRunsToolsInBrowser(t *testing.T) {
 				}
 			}
 		}
-		w.WriteHeader(http.StatusOK)
 		if toolSeen {
+			w.WriteHeader(http.StatusOK)
 			_, _ = io.WriteString(w,
 				"data: {\"choices\":[{\"delta\":{\"content\":\"Found your mail.\"}}]}\n\n"+
 					"data: [DONE]\n\n")
 			return
 		}
+		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w,
 			"data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"name\":\"search_mail\",\"arguments\":\"{\\\"query\\\":\\\"subject\\\"}\"}}]}}]}\n\n"+
 				"data: [DONE]\n\n")
-	}))
-	t.Cleanup(provider.Close)
+	})
 
 	configPath := fmt.Sprintf("/api/v1/admin/workgroups/%d/ai-config", wgID)
 	if code, _ := do(t, srv, http.MethodPut, configPath, map[string]any{
 		"provider": "openai",
-		"baseUrl":  provider.URL,
+		"baseUrl":  providerURL,
 		"model":    "fake-model",
 		"apiKey":   "sk-fake",
 	}, admin); code != http.StatusOK {
@@ -431,14 +514,13 @@ func TestAIChatRoundBoundSpansLegs(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("creating the organization = %d %v, want 201", code, wg)
 	}
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	providerURL := startLocalAIProvider(t, srv, admin, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}\n\ndata: [DONE]\n\n")
-	}))
-	t.Cleanup(provider.Close)
+	})
 	if code, _ := do(t, srv, http.MethodPut,
 		fmt.Sprintf("/api/v1/admin/workgroups/%d/ai-config", int64(num(wg, "id"))), map[string]any{
-			"provider": "openai", "baseUrl": provider.URL, "model": "fake", "apiKey": "sk",
+			"provider": "openai", "baseUrl": providerURL, "model": "fake", "apiKey": "sk",
 		}, admin); code != http.StatusOK {
 		t.Fatalf("configuring = %d", code)
 	}
@@ -473,14 +555,13 @@ func TestAIChatValidatesItsInput(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("creating the organization = %d %v, want 201", code, wg)
 	}
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	providerURL := startLocalAIProvider(t, srv, admin, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}\n\ndata: [DONE]\n\n")
-	}))
-	t.Cleanup(provider.Close)
+	})
 	if code, _ := do(t, srv, http.MethodPut,
 		fmt.Sprintf("/api/v1/admin/workgroups/%d/ai-config", int64(num(wg, "id"))), map[string]any{
-			"provider": "openai", "baseUrl": provider.URL, "model": "fake", "apiKey": "sk",
+			"provider": "openai", "baseUrl": providerURL, "model": "fake", "apiKey": "sk",
 		}, admin); code != http.StatusOK {
 		t.Fatalf("configuring = %d", code)
 	}
@@ -534,7 +615,7 @@ func TestAIChatContextMessage(t *testing.T) {
 
 	// The fake provider records the system prompt it was given.
 	var systemSeen string
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	providerURL := startLocalAIProvider(t, srv, admin, func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		var sent struct {
 			Messages []struct {
@@ -552,12 +633,11 @@ func TestAIChatContextMessage(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w,
 			"data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n")
-	}))
-	t.Cleanup(provider.Close)
+	})
 
 	if code, _ := do(t, srv, http.MethodPut,
 		fmt.Sprintf("/api/v1/admin/workgroups/%d/ai-config", wgID), map[string]any{
-			"provider": "openai", "baseUrl": provider.URL, "model": "fake", "apiKey": "sk",
+			"provider": "openai", "baseUrl": providerURL, "model": "fake", "apiKey": "sk",
 		}, admin); code != http.StatusOK {
 		t.Fatalf("configuring = %d", code)
 	}

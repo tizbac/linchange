@@ -274,6 +274,39 @@ func ProxyHeaders(provider, apiKey string) map[string]string {
 	return h
 }
 
+// ValidateProviderBaseURL validates an optional provider base URL. An empty
+// value means the provider's default endpoint and is valid. The address must
+// be an http(s) URL without credentials, query or fragment, and a literal
+// address must not be one the proxy never reaches. A hostname is judged at
+// dial time on the address it resolves to.
+func ValidateProviderBaseURL(base string) error {
+	base = strings.TrimSpace(base)
+	if base == "" {
+		return nil
+	}
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" {
+		return fmt.Errorf("%w: the endpoint address is not a URL", ErrInvalid)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return fmt.Errorf("%w: the endpoint must be http or https", ErrInvalid)
+	}
+	if u.User != nil {
+		return fmt.Errorf("%w: the endpoint address carries credentials", ErrInvalid)
+	}
+	if u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("%w: the endpoint address carries a query or a fragment", ErrInvalid)
+	}
+	host := u.Hostname()
+	if host == "" {
+		return fmt.Errorf("%w: the endpoint address is not a URL", ErrInvalid)
+	}
+	if ip := net.ParseIP(host); ip != nil && blockedProxyIP(ip) {
+		return fmt.Errorf("%w: %q names addresses the proxy never reaches", ErrInvalid, host)
+	}
+	return nil
+}
+
 // ProxyTarget validates a proxy request and returns the URL to POST its body
 // to. The validation is the request-shape bound: the provider must be one the
 // API knows, the endpoint an http(s) address without credentials or query,
@@ -291,18 +324,12 @@ func ProxyTarget(s ProxySettings, allow *ProxyAllowlist) (string, error) {
 	if base == "" {
 		return "", fmt.Errorf("%w: an endpoint address is required", ErrInvalid)
 	}
+	if err := ValidateProviderBaseURL(base); err != nil {
+		return "", err
+	}
 	u, err := url.Parse(base)
-	if err != nil || u.Host == "" {
+	if err != nil {
 		return "", fmt.Errorf("%w: the endpoint address is not a URL", ErrInvalid)
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return "", fmt.Errorf("%w: the endpoint must be http or https", ErrInvalid)
-	}
-	if u.User != nil {
-		return "", fmt.Errorf("%w: the endpoint address carries credentials", ErrInvalid)
-	}
-	if u.RawQuery != "" || u.Fragment != "" {
-		return "", fmt.Errorf("%w: the endpoint address carries a query or a fragment", ErrInvalid)
 	}
 
 	// The allowlist, at the door where it can say so cleanly. A name no entry
@@ -372,6 +399,23 @@ func WithProxyAllowlist(ctx context.Context, allow *ProxyAllowlist) context.Cont
 	return context.WithValue(ctx, proxyAllowlistKey{}, allow)
 }
 
+// httpClientKey carries the guarded client a provider request must use when
+// the caller has one. Provider clients fall back to http.DefaultClient for
+// direct package use and for the trusted deployment-wide endpoint.
+type httpClientKey struct{}
+
+// WithHTTPClient binds the HTTP client a provider request uses.
+func WithHTTPClient(ctx context.Context, client *http.Client) context.Context {
+	return context.WithValue(ctx, httpClientKey{}, client)
+}
+
+func httpClientFor(ctx context.Context) *http.Client {
+	if client, ok := ctx.Value(httpClientKey{}).(*http.Client); ok && client != nil {
+		return client
+	}
+	return http.DefaultClient
+}
+
 // dialerTimeout bounds one dial: an address that does not answer within it is
 // not a slow endpoint, it is an unreachable one.
 const dialerTimeout = 15 * time.Second
@@ -395,6 +439,7 @@ func guardedDialContext(ctx context.Context, network, addr string) (net.Conn, er
 	if err != nil {
 		return nil, fmt.Errorf("ai: the provider address could not be resolved: %w", err)
 	}
+	hostAllowed := allow.allowsHost(host)
 	var allowed []string
 	var refusal error
 	for _, a := range ips {
@@ -403,7 +448,7 @@ func guardedDialContext(ctx context.Context, network, addr string) (net.Conn, er
 			refusal = ErrProxyBlocked
 			continue
 		}
-		if !allow.allowsIP(ip) {
+		if !hostAllowed && !allow.allowsIP(ip) {
 			refusal = ErrProxyNotAllowed
 			continue
 		}

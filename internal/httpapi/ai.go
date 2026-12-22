@@ -245,6 +245,21 @@ func (s *Server) handleAIChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// An organization-configured endpoint is tenant-supplied: it gets the same
+	// guarded client and deployment allowlist as the personal proxy, so an
+	// organization administrator cannot point the server at loopback,
+	// link-local or other internal addresses. The deployment-wide endpoint
+	// from the configuration file is operator-controlled and stays trusted.
+	providerCtx := r.Context()
+	if cfg.WorkgroupID != 0 || cfg.Source == ai.SourceOrganization {
+		allow, aerr := s.aiProxyHosts.Allowlist(r.Context())
+		if aerr != nil {
+			s.writeError(w, http.StatusInternalServerError, "could not read the allowed provider hosts")
+			return
+		}
+		providerCtx = ai.WithHTTPClient(ai.WithProxyAllowlist(providerCtx, allow), s.aiProxyClient)
+	}
+
 	var in struct {
 		ChatID      int64  `json:"chat_id"`
 		Prompt      string `json:"prompt"`
@@ -392,7 +407,7 @@ func (s *Server) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	}
 	persist := newChatPersistence(s.aiChats, who.Address, in.ChatID, placeholder.ID)
 
-	calls, err := ai.RunLeg(r.Context(), provider, cfg, system, msgs, func(ev ai.Event) error {
+	calls, err := ai.RunLeg(providerCtx, provider, cfg, system, msgs, func(ev ai.Event) error {
 		payload := map[string]any{}
 		switch ev.Type {
 		case "delta", "thinking":

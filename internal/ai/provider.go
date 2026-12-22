@@ -262,7 +262,7 @@ func (c openAIClient) Stream(ctx context.Context, cfg OrgConfig, system string, 
 	accs := make(map[int]*toolAccumulator)
 	order := make([]int, 0, 4)
 
-	err := postStream(ctx, http.DefaultClient, openAIEndpoint(cfg.BaseURL), header, body, func(data []byte) error {
+	err := postStream(ctx, httpClientFor(ctx), openAIEndpoint(cfg.BaseURL), header, body, func(data []byte) error {
 		var chunk struct {
 			Choices []struct {
 				Delta struct {
@@ -451,7 +451,7 @@ func (c anthropicClient) Stream(ctx context.Context, cfg OrgConfig, system strin
 	}
 	blocks := make(map[int]*blockState)
 
-	err := postStream(ctx, http.DefaultClient, anthropicEndpoint(cfg.BaseURL), header, body, func(data []byte) error {
+	err := postStream(ctx, httpClientFor(ctx), anthropicEndpoint(cfg.BaseURL), header, body, func(data []byte) error {
 		var ev struct {
 			Type  string `json:"type"`
 			Index int    `json:"index"`

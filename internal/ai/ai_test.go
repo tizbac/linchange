@@ -162,6 +162,24 @@ func TestConfigPutKeepsTheStoredKeyWhenEmpty(t *testing.T) {
 	}
 }
 
+func TestConfigRejectsBlockedProviderAddress(t *testing.T) {
+	r, db := repo(t)
+	wgID := seedOrg(t, db, "Acme", "acme.test")
+	for _, base := range []string{
+		"http://127.0.0.1:9000/v1",
+		"http://169.254.169.254/latest",
+		"http://[::1]:9000/v1",
+		"ftp://api.openai.com/v1",
+	} {
+		err := r.Put(context.Background(), ai.OrgConfig{
+			WorkgroupID: wgID, Provider: ai.ProviderOpenAI, BaseURL: base, Model: "m",
+		})
+		if !errors.Is(err, ai.ErrInvalid) {
+			t.Errorf("Put with baseURL %q = %v, want ErrInvalid", base, err)
+		}
+	}
+}
+
 func TestConfigRejectsAnUnknownProvider(t *testing.T) {
 	r, db := repo(t)
 	err := r.Put(context.Background(), ai.OrgConfig{

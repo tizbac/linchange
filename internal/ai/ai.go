@@ -139,6 +139,9 @@ func (r *Repo) Put(ctx context.Context, cfg OrgConfig) error {
 	if cfg.Provider != ProviderOpenAI && cfg.Provider != ProviderAnthropic {
 		return fmt.Errorf("%w: unknown provider %q", ErrInvalid, cfg.Provider)
 	}
+	if err := ValidateProviderBaseURL(cfg.BaseURL); err != nil {
+		return err
+	}
 	key := cfg.APIKey
 	if key == "" {
 		existing, err := r.storedKey(ctx, cfg.WorkgroupID)

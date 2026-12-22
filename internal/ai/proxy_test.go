@@ -43,6 +43,27 @@ func TestCanonicalProxyHostEntry(t *testing.T) {
 	}
 }
 
+func TestValidateProviderBaseURL(t *testing.T) {
+	for _, in := range []string{
+		"", "https://api.openai.com/v1", "https://gateway.internal.example/v1",
+		"http://10.0.0.5:8080/v1",
+	} {
+		if err := ValidateProviderBaseURL(in); err != nil {
+			t.Errorf("ValidateProviderBaseURL(%q) = %v, want nil", in, err)
+		}
+	}
+	for _, in := range []string{
+		"api.openai.com/v1", "ftp://api.openai.com/v1",
+		"https://user:pw@api.openai.com/v1", "https://api.openai.com/v1?x=1",
+		"https://api.openai.com/v1#x", "http://127.0.0.1:9000/v1",
+		"http://169.254.169.254/v1", "http://[::1]:9000/v1", "http://0.0.0.0/v1",
+	} {
+		if err := ValidateProviderBaseURL(in); !errors.Is(err, ErrInvalid) {
+			t.Errorf("ValidateProviderBaseURL(%q) = %v, want ErrInvalid", in, err)
+		}
+	}
+}
+
 func TestBlockedProxyIP(t *testing.T) {
 	blocked := []string{"127.0.0.1", "127.5.5.5", "169.254.169.254", "0.0.0.0", "224.0.0.1", "::1", "fe80::1", "ff00::1"}
 	for _, s := range blocked {
