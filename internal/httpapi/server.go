@@ -27,6 +27,7 @@ import (
 
 	"github.com/linchange/linchange/config"
 	"github.com/linchange/linchange/internal/admin"
+	"github.com/linchange/linchange/internal/ai"
 	"github.com/linchange/linchange/internal/auth/captcha"
 	ldapauth "github.com/linchange/linchange/internal/auth/ldap"
 	"github.com/linchange/linchange/internal/auth/lockout"
@@ -88,6 +89,9 @@ type Server struct {
 	// is a separate object from the HTTP layer so that the same operations are
 	// reachable by delivery and by the tests, not only by a request.
 	mail *webmail.Service
+	// ai reads the organizations' assistant configurations: the provider, the
+	// endpoint and the sealed API key the chat endpoint streams through.
+	ai *ai.Repo
 	// mailAttachmentLinkBytes is the total attachment size above which the
 	// composer stores files in the drive and adds public links to the message.
 	mailAttachmentLinkBytes int64
@@ -630,6 +634,7 @@ If you did not ask for this, you can ignore this message.
 		sessions:                sessions,
 		policies:                pol,
 		mail:                    mailService,
+		ai:                      ai.NewRepo(opts.DB, cfg.Auth.EncryptionKey),
 		calendar:                calService,
 		caldav:                  caldavServer,
 		autodiscover:            autodiscoverService,
@@ -728,6 +733,10 @@ func (s *Server) Handler() http.Handler {
 		// mounted in the same authenticated group, and resolve the owner from
 		// the token rather than from the request.
 		s.mountMail(r)
+
+		// The AI assistant chat: one authenticated endpoint that streams the
+		// organization's configured provider's answer back to the browser.
+		s.mountAI(r)
 
 		// The calendar routes are for the signed-in user's calendars and any
 		// workgroup calendars they may see. The same authenticated group applies.

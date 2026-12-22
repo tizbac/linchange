@@ -243,6 +243,12 @@ func mountAdminRoutes(r chi.Router, s *Server) {
 			r.Get("/members", s.listWorkgroupMembers)
 			r.Post("/members", s.addWorkgroupMember)
 			r.Delete("/members/{address}", s.removeWorkgroupMember)
+			// The organization's AI assistant is configured here: the provider,
+			// the endpoint and the key its members chat through. The key is
+			// write-only — set and replaceable, never readable back.
+			r.Get("/ai-config", s.handleGetWorkgroupAIConfig)
+			r.Put("/ai-config", s.handlePutWorkgroupAIConfig)
+			r.Delete("/ai-config", s.handleDeleteWorkgroupAIConfig)
 			// Groups are the sets an administrator addresses: invite one to a
 			// meeting, share a calendar with it.
 			r.Get("/groups", s.listWorkgroupGroups)
