@@ -276,30 +276,84 @@ export class AiChatService {
     this.appendUser(prompt);
     await this.safeAppend(chatId, { role: 'user', content: prompt });
 
-    await runPersonalTurn(settings, system, history, prompt, this.tools, (ev) => {
-      if (ev.type === 'leg') {
-        // A new provider round: a new assistant turn in the panel, and a
-        // stored row it will be filled into.
-        this.appendAssistant();
-        void this.safeAppend(chatId, { role: 'assistant' });
-        return;
-      }
-      if (ev.type === 'tool_call' && ev.name) {
-        this.applyEvent(ev);
-        return;
-      }
-      if (ev.type === 'tool_result') {
-        this.foldResult(ev.id ?? '', ev.name ?? '', ev.result ?? '');
-        void this.safeAppend(chatId, {
-          role: 'tool',
-          content: ev.result ?? '',
-          tool_call_id: ev.id,
-          tool_name: ev.name,
-        });
-        return;
-      }
-      this.applyEvent(ev);
-    });
+    // The answer being streamed lives in one stored row: opened empty at the
+    // round that asks for it, filled in place as the round ends. The rows are
+    // the conversation — the next continuation reads them back.
+    let pendingId: number | null = null;
+    let pendingText = '';
+    let pendingThinking = '';
+    let pendingCalls: Array<{ id: string; name: string; arguments: string }> = [];
+    // The row being opened, so the final flush can wait for it: a run that
+    // ends while its last row is still being opened must not leave the answer
+    // without a row to live in.
+    let opening: Promise<void> = Promise.resolve();
+    const flushPending = async (): Promise<void> => {
+      if (pendingId === null) return;
+      const id = pendingId;
+      pendingId = null;
+      await this.safeUpdate(chatId, id, {
+        content: pendingText,
+        thinking: pendingThinking,
+        tool_calls: pendingCalls,
+      });
+      pendingText = '';
+      pendingThinking = '';
+      pendingCalls = [];
+    };
+
+    try {
+      await runPersonalTurn(settings, system, history, prompt, this.tools, async (ev) => {
+        switch (ev.type) {
+          case 'leg': {
+            // A new provider round: the round before it is complete and its
+            // row is filled; this one opens its own. The panel's turn opens
+            // first and without yielding: the next round's deltas are emitted
+            // while this handler runs, and one that lands after a yield would
+            // fold into the turn before it.
+            this.appendAssistant();
+            opening = (async () => {
+              await flushPending();
+              try {
+                const row = await this.aiApi.appendMessage(chatId, { role: 'assistant' });
+                pendingId = row?.id ?? null;
+              } catch {
+                pendingId = null;
+              }
+            })();
+            return;
+          }
+          case 'tool_call':
+            this.applyEvent(ev);
+            if (ev.name) {
+              pendingCalls.push({ id: ev.id ?? '', name: ev.name, arguments: ev.arguments ?? '' });
+            }
+            return;
+          case 'tool_result':
+            this.foldResult(ev.id ?? '', ev.name ?? '', ev.result ?? '');
+            await this.safeAppend(chatId, {
+              role: 'tool',
+              content: ev.result ?? '',
+              tool_call_id: ev.id,
+              tool_name: ev.name,
+            });
+            return;
+          case 'delta':
+            this.applyEvent(ev);
+            pendingText += ev.text ?? '';
+            return;
+          case 'thinking':
+            this.applyEvent(ev);
+            pendingThinking += ev.text ?? '';
+            return;
+        }
+      });
+    } finally {
+      // Whatever the run reached — the answer, or the half of it — is stored.
+      // The last row is opened before the flush runs, so the answer always
+      // has the row it was streamed into.
+      await opening;
+      await flushPending();
+    }
   }
 
   // safeAppend stores one turn and never throws into the loop: a conversation
@@ -321,8 +375,24 @@ export class AiChatService {
     }
   }
 
+  // safeUpdate fills in one stored turn, the incremental write the streaming
+  // answer uses, and never throws into the loop.
+  private async safeUpdate(
+    chatId: number,
+    messageId: number,
+    patch: { content?: string; thinking?: string; tool_calls?: Array<{ id: string; name: string; arguments: string }> },
+  ): Promise<void> {
+    try {
+      await this.aiApi.updateMessage(chatId, messageId, patch);
+    } catch {
+      // The panel keeps the answer; the stored row simply misses it.
+    }
+  }
+
   // personalHistory is the stored conversation in the shape the direct loop
-  // reads: the rows the chat holds, tool turns included.
+  // reads. The view folds the tool rows into the calls that asked for them;
+  // the loop needs them as they were stored: the assistant's calls, then the
+  // answers beside them, in order.
   private async personalHistory(chatId: number): Promise<DirectMessage[]> {
     try {
       const detail = await this.aiApi.getChat(chatId);
@@ -330,18 +400,26 @@ export class AiChatService {
       for (const m of detail.messages ?? []) {
         if (m.role === 'user') {
           out.push({ role: 'user', content: m.content ?? '' });
-        } else {
-          // The view folds tool rows into the calls; the loop needs them as
-          // they were stored, which the fold preserves in order.
-          out.push({
-            role: 'assistant',
-            content: m.content ?? '',
-            toolCalls: (m.tool_calls ?? []).map((c) => ({
-              id: c.id,
-              name: c.name,
-              arguments: c.arguments,
-            })),
-          });
+          continue;
+        }
+        out.push({
+          role: 'assistant',
+          content: m.content ?? '',
+          toolCalls: (m.tool_calls ?? []).map((c) => ({
+            id: c.id,
+            name: c.name,
+            arguments: c.arguments,
+          })),
+        });
+        for (const c of m.tool_calls ?? []) {
+          if (c.result) {
+            out.push({
+              role: 'tool',
+              content: c.result,
+              toolCallId: c.id,
+              toolName: c.name,
+            });
+          }
         }
       }
       return out;

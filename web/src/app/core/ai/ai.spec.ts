@@ -1,8 +1,13 @@
-import { describe, expect, it, vi, afterEach } from 'vitest';
-import { parseEventBlock } from './ai-api';
+import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { parseEventBlock, AiApi } from './ai-api';
+import { AiChatService } from './ai-chat.service';
 import { PersonalAiService } from './personal-ai.service';
+import { ClientTools } from './client-tools';
+import { MailApi } from '../mail/mail-api';
+import { AuthService } from '../auth/auth.service';
 import { AiAuthError, StreamEvent, runPersonalTurn } from './direct-provider';
-import type { AiSettings } from './ai.models';
+import type { AiChatDetail, AiMessageView, AiSettings } from './ai.models';
 
 describe('parseEventBlock', () => {
   it('reads the type and the payload', () => {
@@ -200,5 +205,208 @@ describe('runPersonalTurn', () => {
     await expect(
       runPersonalTurn(settings, 'system', [], 'hi', { run: async () => '' }, () => {}),
     ).rejects.toBeInstanceOf(AiAuthError);
+  });
+});
+
+// The personal mode's persistence: the loop runs here, in the browser, and the
+// turns it lives through are written into the user's stored chat as they
+// happen — the rows the next continuation reads back. Two things the stored
+// chat must carry, because a conversation that resumes without them is not the
+// conversation the user had: the streamed answer, written into the row opened
+// for it; and the tool results, beside the calls that asked for them.
+describe('AiChatService personal mode', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  interface Recorded {
+    appended: Array<{ chatId: number; msg: Record<string, unknown> }>;
+    updated: Array<{ chatId: number; id: number; patch: Record<string, unknown> }>;
+    stored: AiMessageView[];
+  }
+
+  function setup(stored: AiMessageView[]): { svc: AiChatService; rec: Recorded } {
+    const rec: Recorded = { appended: [], updated: [], stored };
+    let nextId = 100;
+    const api = {
+      createChat: async () => ({ id: 1, title: '' }),
+      getChat: async (): Promise<AiChatDetail> => ({
+        chat: { id: 1, title: '', created_at: '', updated_at: '' },
+        messages: rec.stored,
+      }),
+      appendMessage: async (chatId: number, msg: Record<string, unknown>) => {
+        rec.appended.push({ chatId, msg });
+        return { id: nextId++ };
+      },
+      updateMessage: async (
+        chatId: number,
+        id: number,
+        patch: Record<string, unknown>,
+      ) => {
+        rec.updated.push({ chatId, id, patch });
+      },
+      status: async () => ({ configured: false }),
+      listChats: async () => ({ chats: [] }),
+      chatStream: async () => {},
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AiApi, useValue: api },
+        PersonalAiService,
+        { provide: ClientTools, useValue: { run: async () => 'found 3 messages' } },
+        { provide: MailApi, useValue: {} },
+        { provide: AuthService, useValue: { user: () => 'alice@example.com', state: () => null } },
+      ],
+    });
+    return { svc: TestBed.inject(AiChatService), rec };
+  }
+
+  function personalSettings(): void {
+    new PersonalAiService().set({
+      provider: 'openai',
+      baseUrl: 'https://fake.test/v1',
+      model: 'm',
+      apiKey: 'sk-test',
+    });
+  }
+
+  it('writes the streamed answer into the row opened for it', async () => {
+    const { svc, rec } = setup([]);
+    personalSettings();
+    await svc.open();
+    expect(svc.mode()).toBe('personal');
+
+    const requests: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { body: string }) => {
+        requests.push(JSON.parse(init.body));
+        if (requests.length === 1) {
+          // One round that asks for a tool, and the round that answers it.
+          return {
+            ok: true,
+            status: 200,
+            body: sseBody([
+              'data: {"choices":[{"delta":{"content":"Let me look"}}]}\n\n',
+              'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"search_mail","arguments":"{\\"query\\":\\"invoice\\"}"}}]}}]}\n\n',
+              'data: [DONE]\n\n',
+            ]),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          body: sseBody([
+            'data: {"choices":[{"delta":{"content":"Done."}}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+        };
+      }),
+    );
+
+    await svc.send('find invoices');
+    expect(svc.error()).toBe('');
+
+    // The panel: the user's turn, the tool round with its answer folded in,
+    // and the answer.
+    expect(svc.turns().map((t) => t.text)).toEqual(['find invoices', 'Let me look', 'Done.']);
+    expect(svc.turns()[1].toolCalls[0]).toMatchObject({
+      id: 'c1',
+      name: 'search_mail',
+      result: 'found 3 messages',
+      running: false,
+    });
+
+    // The stored rows: the user's turn, the first round's placeholder (opened
+    // empty), the tool's answer, the second round's placeholder.
+    expect(rec.appended.map((a) => a.msg['role'])).toEqual([
+      'user',
+      'assistant',
+      'tool',
+      'assistant',
+    ]);
+    expect(rec.appended[2].msg).toMatchObject({
+      role: 'tool',
+      content: 'found 3 messages',
+      tool_call_id: 'c1',
+      tool_name: 'search_mail',
+    });
+
+    // The streamed answers are written into their rows, not only shown: the
+    // first round's row carries what it streamed and the call it made, the
+    // second's carries its answer. A resumed chat reads these back.
+    expect(rec.updated).toHaveLength(2);
+    expect(rec.updated[0].patch).toMatchObject({
+      content: 'Let me look',
+      tool_calls: [{ id: 'c1', name: 'search_mail', arguments: '{"query":"invoice"}' }],
+    });
+    expect(rec.updated[1].patch).toMatchObject({ content: 'Done.' });
+    expect(rec.updated[0].id).not.toBe(rec.updated[1].id);
+  });
+
+  it('sends the stored tool results back to the provider', async () => {
+    // A chat resumed from its rows: the previous round asked for a tool and
+    // its answer was stored. The continuation must carry both, or the model
+    // sees a call it never had answered.
+    const { svc } = setup([
+      { id: 1, role: 'user', content: 'find invoices', created_at: '' },
+      {
+        id: 2,
+        role: 'assistant',
+        content: '',
+        created_at: '',
+        tool_calls: [
+          {
+            id: 'c1',
+            name: 'search_mail',
+            arguments: '{"query":"invoice"}',
+            result: 'found 3 messages',
+          },
+        ],
+      },
+    ]);
+    personalSettings();
+    await svc.open();
+
+    const requests: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { body: string }) => {
+        requests.push(JSON.parse(init.body));
+        return {
+          ok: true,
+          status: 200,
+          body: sseBody([
+            'data: {"choices":[{"delta":{"content":"You are welcome."}}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+        };
+      }),
+    );
+
+    await svc.send('thanks');
+    expect(svc.error()).toBe('');
+
+    const messages = requests[0]['messages'] as Array<Record<string, unknown>>;
+    // The system prompt, the stored exchange — the user's question, the call,
+    // and the answer beside it — then the new question.
+    expect(messages.map((m) => m['role'])).toEqual([
+      'system',
+      'user',
+      'assistant',
+      'tool',
+      'user',
+    ]);
+    expect(messages[2]['tool_calls']).toMatchObject([
+      { id: 'c1', function: { name: 'search_mail', arguments: '{"query":"invoice"}' } },
+    ]);
+    expect(messages[3]).toMatchObject({
+      role: 'tool',
+      tool_call_id: 'c1',
+      content: 'found 3 messages',
+    });
+    expect(messages[4]).toMatchObject({ role: 'user', content: 'thanks' });
   });
 });

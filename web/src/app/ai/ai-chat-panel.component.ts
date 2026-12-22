@@ -35,11 +35,12 @@ import { AiChatService } from '../core/ai/ai-chat.service';
           @if (turn.role === 'user') {
             <div
               class="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-brand-700 px-3 py-2 text-sm text-white"
+              data-testid="ai-turn-user"
             >
               {{ turn.text }}
             </div>
           } @else {
-            <div class="max-w-[95%] space-y-2">
+            <div class="max-w-[95%] space-y-2" data-testid="ai-turn-assistant">
               @if (turn.thinking) {
                 <details
                   class="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-500"
