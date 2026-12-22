@@ -179,7 +179,8 @@ func TestAIConfigAdministration(t *testing.T) {
 		t.Errorf("hasKey after a keyless replace = %v, want the stored key kept", body["hasKey"])
 	}
 
-	// A configuration without any key at all is refused.
+	// An OpenAI-compatible endpoint may need no key at all: a self-hosted
+	// server on a private network is a configuration, stored keyless.
 	code, wg2 := do(t, srv, http.MethodPost, "/api/v1/admin/workgroups",
 		map[string]any{"name": "Bare Org", "domain": "example.com"}, admin)
 	if code != http.StatusCreated {
@@ -188,8 +189,18 @@ func TestAIConfigAdministration(t *testing.T) {
 	otherPath := fmt.Sprintf("/api/v1/admin/workgroups/%d/ai-config", int64(num(wg2, "id")))
 	if code, body := do(t, srv, http.MethodPut, otherPath, map[string]any{
 		"provider": "openai", "model": "gpt-test",
+	}, admin); code != http.StatusOK {
+		t.Errorf("writing keyless openai = %d %v, want 200", code, body)
+	} else if hasKey, _ := body["hasKey"].(bool); hasKey {
+		t.Errorf("hasKey on a keyless configuration = %v, want false", body)
+	}
+
+	// The Anthropic API always needs a key: a configuration with none is
+	// refused.
+	if code, body := do(t, srv, http.MethodPut, otherPath, map[string]any{
+		"provider": "anthropic", "model": "claude-test",
 	}, admin); code != http.StatusBadRequest {
-		t.Errorf("writing without any key = %d %v, want 400", code, body)
+		t.Errorf("writing anthropic without any key = %d %v, want 400", code, body)
 	}
 
 	// Deleting removes it, and deleting again is not an error.
@@ -384,6 +395,26 @@ func TestAIChatLegFlowRunsToolsInBrowser(t *testing.T) {
 	msgs, _ = body["messages"].([]any)
 	if len(msgs) != 3 {
 		t.Fatalf("messages = %d, want the tool turn folded into the call", len(msgs))
+	}
+
+	// The stored rows are the conversation: the second leg's answer is written
+	// into its own row, not only streamed.
+	var answers []string
+	rows, rerr := db.Queryx(`SELECT content FROM ai_chat_messages WHERE chat_id = $1 AND role = 'assistant' ORDER BY id`, chatID)
+	if rerr != nil {
+		t.Fatalf("reading the stored rows: %v", rerr)
+	}
+	for rows.Next() {
+		var c string
+		rows.Scan(&c)
+		answers = append(answers, c)
+	}
+	rows.Close()
+	if len(answers) != 2 {
+		t.Fatalf("assistant rows = %d, want one per leg", len(answers))
+	}
+	if answers[1] != "Found your mail." {
+		t.Errorf("second leg's row = %q, want the streamed answer stored in it", answers[1])
 	}
 }
 
