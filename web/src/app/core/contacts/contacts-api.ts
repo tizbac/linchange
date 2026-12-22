@@ -8,6 +8,7 @@ import {
   BookShareRequest,
   Contact,
   ContactInput,
+  ContactLookup,
   Suggestion,
   VCardImportResult,
   VCardPreview,
@@ -96,6 +97,22 @@ export class ContactsApi {
   search(query: string, limit = 20): Promise<{ suggestions: Suggestion[] }> {
     const params = new HttpParams().set('q', query).set('limit', String(limit));
     return this.get('/contacts/search', params);
+  }
+
+  // suggest is the composer's autocomplete: the readable books merged with
+  // the caller's mail-history cache, most-used-in-Sent first. A card the
+  // caller owns replaces the cached entry for the same address.
+  suggest(query: string, limit = 15): Promise<{ suggestions: Suggestion[] }> {
+    const params = new HttpParams().set('q', query).set('limit', String(limit));
+    return this.get('/contacts/suggest', params);
+  }
+
+  // lookup asks whether an exact address is already a card in a book the
+  // caller can read, and returns the card when it is. The composer's context
+  // menu uses it to choose between "add to contacts" and "show contact".
+  lookup(address: string): Promise<ContactLookup> {
+    const params = new HttpParams().set('address', address);
+    return this.get('/contacts/lookup', params);
   }
 
   listShares(bookID: number): Promise<{ shares: AddressBookShare[] }> {

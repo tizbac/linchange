@@ -65,6 +65,13 @@ export interface Suggestion {
   bookId: number;
 }
 
+// ContactLookup is the answer to "is this exact address already a card?":
+// known, and the card itself when the caller can read the book holding it.
+export interface ContactLookup {
+  known: boolean;
+  contact?: Contact;
+}
+
 export interface VCardPreview {
   displayName: string;
   emails: string[];

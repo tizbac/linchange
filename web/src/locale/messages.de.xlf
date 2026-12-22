@@ -7062,6 +7062,210 @@ carol@outside.example</source>
         <source>Close</source>
         <target>Schließen</target>
       </trans-unit>
+      <trans-unit id="contactsDialog.addTitle" datatype="html">
+        <source>Add to contacts</source>
+        <target>Zu Kontakten hinzufügen</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.loading" datatype="html">
+        <source>Loading…</source>
+        <target>Wird geladen…</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.noBook" datatype="html">
+        <source> You do not have an address book you can write to. </source>
+        <target>Du hast kein Adressbuch, in das du schreiben kannst.</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.book" datatype="html">
+        <source> Address book </source>
+        <target>Adressbuch</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.displayName" datatype="html">
+        <source> Display name </source>
+        <target>Anzeigename</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.firstName" datatype="html">
+        <source> First name </source>
+        <target>Vorname</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.lastName" datatype="html">
+        <source> Last name </source>
+        <target>Nachname</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.emails" datatype="html">
+        <source> Email addresses </source>
+        <target>E-Mail-Adressen</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.work" datatype="html">
+        <source>Work</source>
+        <target>Beruf</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.mobile" datatype="html">
+        <source>Mobile</source>
+        <target>Mobil</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.home" datatype="html">
+        <source>Home</source>
+        <target>Privat</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.other" datatype="html">
+        <source>Other</source>
+        <target>Sonstige</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.removeEmail" datatype="html">
+        <source> Remove </source>
+        <target>Entfernen</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.addEmail" datatype="html">
+        <source> + Add email </source>
+        <target>+ E-Mail hinzufügen</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.phones" datatype="html">
+        <source> Phone numbers </source>
+        <target>Telefonnummern</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.work2" datatype="html">
+        <source>Work</source>
+        <target>Beruf</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.mobile2" datatype="html">
+        <source>Mobile</source>
+        <target>Mobil</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.home2" datatype="html">
+        <source>Home</source>
+        <target>Privat</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.fax" datatype="html">
+        <source>Fax</source>
+        <target>Fax</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.other2" datatype="html">
+        <source>Other</source>
+        <target>Sonstige</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.removePhone" datatype="html">
+        <source> Remove </source>
+        <target>Entfernen</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.addPhone" datatype="html">
+        <source> + Add phone </source>
+        <target>+ Telefonnummer hinzufügen</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.organization" datatype="html">
+        <source> Organization </source>
+        <target>Organisation</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.department" datatype="html">
+        <source> Department </source>
+        <target>Abteilung</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.title" datatype="html">
+        <source> Job title </source>
+        <target>Position</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.website" datatype="html">
+        <source> Website </source>
+        <target>Webseite</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.address" datatype="html">
+        <source> Address </source>
+        <target>Adresse</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.street" datatype="html">
+        <source>Street</source>
+        <target>Straße</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.city" datatype="html">
+        <source>City</source>
+        <target>Ort</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.region" datatype="html">
+        <source>State / region</source>
+        <target>Bundesland / Region</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.postalCode" datatype="html">
+        <source>Postal code</source>
+        <target>Postleitzahl</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.country" datatype="html">
+        <source>Country</source>
+        <target>Land</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.birthday" datatype="html">
+        <source> Birthday </source>
+        <target>Geburtstag</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.notes" datatype="html">
+        <source>Notes</source>
+        <target>Notizen</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.save" datatype="html">
+        <source> Save </source>
+        <target>Speichern</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.cancel" datatype="html">
+        <source> Cancel </source>
+        <target>Abbrechen</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewName" datatype="html">
+        <source>Name</source>
+        <target>Name</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewPerson" datatype="html">
+        <source>Full name</source>
+        <target>Vollständiger Name</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewEmails" datatype="html">
+        <source>Email</source>
+        <target>E-Mail</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewPhones" datatype="html">
+        <source>Phone</source>
+        <target>Telefon</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewOrganization" datatype="html">
+        <source>Organization</source>
+        <target>Organisation</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewDepartment" datatype="html">
+        <source>Department</source>
+        <target>Abteilung</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewTitle" datatype="html">
+        <source>Job title</source>
+        <target>Position</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewAddress" datatype="html">
+        <source>Address</source>
+        <target>Adresse</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewWebsite" datatype="html">
+        <source>Website</source>
+        <target>Webseite</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewBirthday" datatype="html">
+        <source>Birthday</source>
+        <target>Geburtstag</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.viewNotes" datatype="html">
+        <source>Notes</source>
+        <target>Notizen</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.close" datatype="html">
+        <source> Close </source>
+        <target>Schließen</target>
+      </trans-unit>
+      <trans-unit id="contactsDialog.closeLabel" datatype="html">
+        <source>Close</source>
+        <target>Schließen</target>
+      </trans-unit>
+      <trans-unit id="contacts.showContact" datatype="html">
+        <source> Show contact </source>
+        <target>Kontakt anzeigen</target>
+      </trans-unit>
+      <trans-unit id="contacts.addToContacts" datatype="html">
+        <source> Add to contacts </source>
+        <target>Zu Kontakten hinzufügen</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

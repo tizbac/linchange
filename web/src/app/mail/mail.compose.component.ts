@@ -27,7 +27,8 @@ import { MeetingsApi } from '../core/meetings/meetings-api';
 import { Calendar as CalendarModel } from '../core/calendar/calendar.models';
 import { formatDateTime } from '../core/calendar/ui';
 import { ContactsApi } from '../core/contacts/contacts-api';
-import { Suggestion } from '../core/contacts/contacts.models';
+import { Contact, Suggestion } from '../core/contacts/contacts.models';
+import { ContactDialogComponent } from '../contacts/contact-dialog.component';
 
 // escapeHtml turns the characters that are markup into text, for wrapping a
 // plain-text body as HTML.
@@ -106,7 +107,7 @@ function inviteFileName(summary: string): string {
 @Component({
   selector: 'app-mail-compose',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, MailIcon, RichTextEditorComponent],
+  imports: [FormsModule, MailIcon, RichTextEditorComponent, ContactDialogComponent],
   template: `
     <main class="mx-auto max-w-4xl px-6 py-8">
       <div class="flex items-center justify-between gap-3">
@@ -160,7 +161,10 @@ function inviteFileName(summary: string): string {
               <div class="relative">
                 <div class="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 px-2 py-1.5 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
                   @for (a of to(); track a.address) {
-                    <span class="inline-flex max-w-full items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                    <span
+                      class="inline-flex max-w-full cursor-default items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+                      (contextmenu)="onRecipientChip($event, a)"
+                    >
                       <span class="truncate" [title]="addressLabel(a)">{{ a.name || a.address }}</span>
                       <button
                         type="button"
@@ -216,7 +220,10 @@ function inviteFileName(summary: string): string {
               <div class="relative">
                 <div class="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 px-2 py-1.5 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
                   @for (a of cc(); track a.address) {
-                    <span class="inline-flex max-w-full items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                    <span
+                      class="inline-flex max-w-full cursor-default items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+                      (contextmenu)="onRecipientChip($event, a)"
+                    >
                       <span class="truncate" [title]="addressLabel(a)">{{ a.name || a.address }}</span>
                       <button
                         type="button"
@@ -272,7 +279,10 @@ function inviteFileName(summary: string): string {
               <div class="relative">
                 <div class="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 px-2 py-1.5 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
                   @for (a of bcc(); track a.address) {
-                    <span class="inline-flex max-w-full items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                    <span
+                      class="inline-flex max-w-full cursor-default items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+                      (contextmenu)="onRecipientChip($event, a)"
+                    >
                       <span class="truncate" [title]="addressLabel(a)">{{ a.name || a.address }}</span>
                       <button
                         type="button"
@@ -715,6 +725,61 @@ function inviteFileName(summary: string): string {
           <span i18n="@@mail.draftSaved">Message saved to Drafts.</span>
         </div>
       }
+
+      @if (chipMenu(); as menu) {
+        <!-- Right-click on a recipient chip: the backdrop dismisses the menu
+             wherever the next click or right-click lands, and the menu itself
+             offers the one thing this address needs — to be shown, when it is
+             already a card, or saved, when it is not. -->
+        <div
+          class="fixed inset-0 z-40"
+          data-testid="chip-menu-backdrop"
+          (click)="closeChipMenu()"
+          (contextmenu)="$event.preventDefault(); closeChipMenu()"
+        ></div>
+        <div
+          class="fixed z-50 min-w-48 rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
+          role="menu"
+          [style.left.px]="menu.x"
+          [style.top.px]="menu.y"
+        >
+          @if (menu.known) {
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="chip-show-contact"
+              class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50"
+              i18n="@@contacts.showContact"
+              (click)="showChipContact()"
+            >
+              Show contact
+            </button>
+          }
+          @if (!menu.known) {
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="chip-add-contact"
+              class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50"
+              i18n="@@contacts.addToContacts"
+              (click)="addChipToContacts()"
+            >
+              Add to contacts
+            </button>
+          }
+        </div>
+      }
+
+      @if (contactDialog(); as dialog) {
+        <app-contact-dialog
+          [mode]="dialog.mode"
+          [address]="dialog.address"
+          [name]="dialog.name"
+          [contact]="dialog.contact"
+          (saved)="onContactSaved()"
+          (closed)="contactDialog.set(null)"
+        />
+      }
     </main>
   `,
 })
@@ -845,6 +910,10 @@ export class MailComposeComponent implements OnInit, OnDestroy {
     if (this.toastTimer) {
       clearTimeout(this.toastTimer);
       this.toastTimer = null;
+    }
+    if (this.suggestTimer) {
+      clearTimeout(this.suggestTimer);
+      this.suggestTimer = undefined;
     }
     // Navigating out of the composer is leaving the message: save what changed
     // without waiting for the next thirty-second tick. The request lives on
@@ -1170,20 +1239,43 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   protected readonly recipientField = signal<'to' | 'cc' | 'bcc' | null>(null);
   protected readonly recipientQuery = signal('');
 
-  protected readonly recipientSuggestions = computed(() => {
-    const field = this.recipientField();
-    const q = this.recipientQuery().trim().toLowerCase();
-    if (!field || !q) return [];
-    const chosen = new Set(this.recipientsFor(field).map((a) => a.address.toLowerCase()));
-    return this.people()
-      .filter(
-        (c) =>
-          !chosen.has(c.address.toLowerCase()) &&
-          (c.address.toLowerCase().includes(q) ||
-            (c.displayName ?? '').toLowerCase().includes(q)),
-      )
-      .slice(0, 8);
-  });
+  // The suggestion list is the server's: the readable address books merged
+  // with the caller's mail history, already ranked most-used-in-Sent first.
+  // The client only drops addresses already chosen as chips; it does not
+  // re-filter or re-sort, because the ranking is the whole point.
+  protected readonly recipientSuggestions = signal<Suggestion[]>([]);
+  private suggestTimer: ReturnType<typeof setTimeout> | undefined;
+  private suggestSeq = 0;
+
+  private loadSuggestions(field: 'to' | 'cc' | 'bcc', query: string): void {
+    const q = query.trim();
+    if (!q) {
+      this.recipientSuggestions.set([]);
+      return;
+    }
+    const seq = ++this.suggestSeq;
+    this.contactsApi
+      .suggest(q, 8)
+      .then((res) => {
+        // A slower answer for an earlier keystroke must not overwrite the
+        // newer one that arrived after it.
+        if (seq !== this.suggestSeq) return;
+        const chosen = new Set(this.recipientsFor(field).map((a) => a.address.toLowerCase()));
+        this.recipientSuggestions.set(
+          (res.suggestions ?? []).filter((s) => !chosen.has(s.address.toLowerCase())),
+        );
+      })
+      .catch(() => {
+        // Autocomplete is a convenience: a failed lookup shows nothing rather
+        // than an error banner over the message being written.
+        if (seq === this.suggestSeq) this.recipientSuggestions.set([]);
+      });
+  }
+
+  private scheduleSuggestions(field: 'to' | 'cc' | 'bcc', query: string): void {
+    if (this.suggestTimer) clearTimeout(this.suggestTimer);
+    this.suggestTimer = setTimeout(() => this.loadSuggestions(field, query), 200);
+  }
 
   protected recipientsFor(field: 'to' | 'cc' | 'bcc'): Address[] {
     return field === 'to' ? this.to() : field === 'cc' ? this.cc() : this.bcc();
@@ -1202,14 +1294,15 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   protected onRecipientFocus(field: 'to' | 'cc' | 'bcc'): void {
     this.recipientField.set(field);
     this.recipientQuery.set(this.inputFor(field));
-    void this.ensureContacts();
+    this.scheduleSuggestions(field, this.inputFor(field));
   }
 
   protected onRecipientInput(field: 'to' | 'cc' | 'bcc', event: Event): void {
     this.recipientField.set(field);
-    this.recipientQuery.set((event.target as HTMLInputElement).value);
+    const value = (event.target as HTMLInputElement).value;
+    this.recipientQuery.set(value);
     this.touchDraft();
-    void this.ensureContacts();
+    this.scheduleSuggestions(field, value);
   }
 
   // onRecipientKeydown commits on the keys mail clients use for "that address
@@ -1241,7 +1334,10 @@ export class MailComposeComponent implements OnInit, OnDestroy {
         this.removeRecipient(field, list[list.length - 1].address);
       }
     }
-    if (event.key === 'Escape') this.recipientField.set(null);
+    if (event.key === 'Escape') {
+      this.recipientField.set(null);
+      this.recipientSuggestions.set([]);
+    }
   }
 
   protected addSuggestion(field: 'to' | 'cc' | 'bcc', suggestion: Suggestion): void {
@@ -1275,6 +1371,7 @@ export class MailComposeComponent implements OnInit, OnDestroy {
     else this.bcc.set(next);
     this.setInput(field, '');
     this.recipientQuery.set('');
+    this.recipientSuggestions.set([]);
     this.touchDraft();
   }
 
@@ -1285,6 +1382,80 @@ export class MailComposeComponent implements OnInit, OnDestroy {
     else if (field === 'cc') this.cc.set(next);
     else this.bcc.set(next);
     this.touchDraft();
+  }
+
+  // --- the chip context menu ----------------------------------------------------
+
+  // chipMenu is the right-click menu on a recipient chip: where to draw it,
+  // which address it belongs to, and — once the lookup has answered — whether
+  // the address is already a card in a book the user can read.
+  protected readonly chipMenu = signal<{
+    x: number;
+    y: number;
+    address: string;
+    name: string;
+    known: boolean;
+    contact?: Contact;
+  } | null>(null);
+
+  // contactDialog is the modal the menu opens: a new card for an address that
+  // is not a contact yet, the card itself when it already is one.
+  protected readonly contactDialog = signal<{
+    mode: 'add' | 'view';
+    address: string;
+    name: string;
+    contact?: Contact;
+  } | null>(null);
+
+  protected async onRecipientChip(event: MouseEvent, chip: Address): Promise<void> {
+    event.preventDefault();
+    // Keep the menu on screen even for a chip right-clicked at the edge.
+    const x = Math.min(event.clientX, window.innerWidth - 200);
+    const y = Math.min(event.clientY, window.innerHeight - 100);
+    this.chipMenu.set({ x, y, address: chip.address, name: chip.name ?? '', known: false });
+    try {
+      const res = await this.contactsApi.lookup(chip.address);
+      const menu = this.chipMenu();
+      // The menu may have been dismissed, or moved to another chip, while the
+      // lookup was in flight.
+      if (menu && menu.address === chip.address) {
+        this.chipMenu.set({ ...menu, known: res.known, contact: res.contact });
+      }
+    } catch {
+      // A failed lookup leaves the menu offering "add to contacts"; the server
+      // refuses a second card for the same address, so nothing is lost.
+    }
+  }
+
+  protected closeChipMenu(): void {
+    this.chipMenu.set(null);
+  }
+
+  protected showChipContact(): void {
+    const menu = this.chipMenu();
+    this.closeChipMenu();
+    if (menu?.contact) {
+      this.contactDialog.set({
+        mode: 'view',
+        address: menu.address,
+        name: menu.name,
+        contact: menu.contact,
+      });
+    }
+  }
+
+  protected addChipToContacts(): void {
+    const menu = this.chipMenu();
+    this.closeChipMenu();
+    if (menu) {
+      this.contactDialog.set({ mode: 'add', address: menu.address, name: menu.name });
+    }
+  }
+
+  // onContactSaved forgets the cached contact list, so the panel and the next
+  // lookup see the card that was just created instead of the stale one.
+  protected onContactSaved(): void {
+    this.people.set([]);
   }
 
   private commitAllRecipients(): boolean {
