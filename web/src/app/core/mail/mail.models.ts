@@ -78,6 +78,9 @@ export interface MessageDetail extends Omit<MessageSummary, 'from'> {
 export interface Cursor {
   date: string;
   id: number;
+  // value is the sort value of the last row, for the text sorts; the date
+  // sort pages on date and id alone.
+  value?: string;
 }
 
 export interface Page {

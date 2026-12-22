@@ -62,19 +62,44 @@ export class MailApi {
 
   listMessages(
     folderId: number,
-    opts: { limit?: number; unread?: boolean; flagged?: boolean; cursor?: Cursor; owner?: string } = {},
+    opts: {
+      limit?: number;
+      unread?: boolean;
+      flagged?: boolean;
+      sort?: string;
+      dir?: string;
+      cursor?: Cursor;
+      owner?: string;
+    } = {},
   ): Promise<Page> {
     const q = new URLSearchParams();
     if (opts.limit) q.set('limit', String(opts.limit));
     if (opts.unread) q.set('unread', 'true');
     if (opts.flagged) q.set('flagged', 'true');
+    if (opts.sort) q.set('sort', opts.sort);
+    if (opts.dir) q.set('dir', opts.dir);
     if (opts.cursor) {
       q.set('before', opts.cursor.date);
       q.set('before_id', String(opts.cursor.id));
+      // The text sorts page on the sort value beside the id; the date sort
+      // leaves it out and pages on the date alone.
+      if (opts.cursor.value !== undefined) q.set('before_value', opts.cursor.value);
     }
     if (opts.owner) q.set('owner', opts.owner);
     const s = q.toString();
     return this.fetch(`/folders/${folderId}/messages${s ? `?${s}` : ''}`);
+  }
+
+  // getFolderSort returns the sort the folder was last viewed in; empty keys
+  // mean it was never sorted and the list falls back to newest first.
+  getFolderSort(folderId: number): Promise<{ key: string; dir: string }> {
+    return this.fetch(`/folders/${folderId}/sort`);
+  }
+
+  // setFolderSort remembers the sort the user picked for a folder, so the
+  // next open restores the view they left it in.
+  setFolderSort(folderId: number, key: string, dir: string): Promise<{ key: string; dir: string }> {
+    return this.put(`/folders/${folderId}/sort`, { key, dir });
   }
 
   listThreads(folderId: number, limit = 50, owner?: string): Promise<{ threads: Thread[] }> {

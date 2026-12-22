@@ -7,10 +7,16 @@ const HOST = '127.0.0.1';
 const SMTP_PORT = Number(process.env.E2E_SMTP_PORT ?? 1025);
 
 // injectMail delivers a plain message to a local recipient over the inbound
-// SMTP port.
-export function injectMail(to: string, subject: string): Promise<void> {
+// SMTP port. The sender defaults to the suite's standard one; a spec that
+// needs distinguishable senders — the mail sort suite does — passes its own,
+// as a bare address or a "Name <address>" pair.
+export function injectMail(
+  to: string,
+  subject: string,
+  from = 'e2e-sender@example.com',
+): Promise<void> {
   const message = [
-    'From: e2e-sender@example.com',
+    `From: ${from}`,
     `To: ${to}`,
     `Subject: ${subject}`,
     `Date: ${new Date().toUTCString()}`,
@@ -20,10 +26,14 @@ export function injectMail(to: string, subject: string): Promise<void> {
     '',
   ].join('\r\n');
 
+  // The envelope sender follows the header sender, so an injected test message
+  // is not attributed to the suite's default address in the envelope too.
+  const envelope = from.match(/<([^>]+)>/)?.[1] ?? from.trim();
+
   // The dialogue is a sequence of writes, each prompted by the previous reply.
   const steps = [
     () => 'EHLO e2e\r\n',
-    () => 'MAIL FROM:<e2e-sender@example.com>\r\n',
+    () => `MAIL FROM:<${envelope}>\r\n`,
     () => `RCPT TO:<${to}>\r\n`,
     () => 'DATA\r\n',
     () => `${message}.\r\n`,

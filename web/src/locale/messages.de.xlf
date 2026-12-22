@@ -7266,6 +7266,34 @@ carol@outside.example</source>
         <source> Add to contacts </source>
         <target>Zu Kontakten hinzufügen</target>
       </trans-unit>
+      <trans-unit id="mail.sortAria" datatype="html">
+        <source>Sort messages</source>
+        <target>Nachrichten sortieren</target>
+      </trans-unit>
+      <trans-unit id="mail.sortNewest" datatype="html">
+        <source>Newest first</source>
+        <target>Neueste zuerst</target>
+      </trans-unit>
+      <trans-unit id="mail.sortOldest" datatype="html">
+        <source>Oldest first</source>
+        <target>Älteste zuerst</target>
+      </trans-unit>
+      <trans-unit id="mail.sortSenderAsc" datatype="html">
+        <source>Sender A-Z</source>
+        <target>Absender A-Z</target>
+      </trans-unit>
+      <trans-unit id="mail.sortSenderDesc" datatype="html">
+        <source>Sender Z-A</source>
+        <target>Absender Z-A</target>
+      </trans-unit>
+      <trans-unit id="mail.sortSubjectAsc" datatype="html">
+        <source>Subject A-Z</source>
+        <target>Betreff A-Z</target>
+      </trans-unit>
+      <trans-unit id="mail.sortSubjectDesc" datatype="html">
+        <source>Subject Z-A</source>
+        <target>Betreff Z-A</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

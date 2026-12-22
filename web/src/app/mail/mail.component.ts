@@ -36,6 +36,10 @@ interface ListData {
   cursor?: Cursor;
 }
 
+// MailSortKey is the column the message list can be ordered by; the server
+// refuses anything else.
+type MailSortKey = 'date' | 'from' | 'subject';
+
 // rankFolder orders a folder list for display: INBOX first, then the special
 // folders in the order people look for them, then everything else by name. It
 // is one function because a shared mailbox's folders are shown exactly like the
@@ -293,6 +297,27 @@ function flattenFolders(folders: Folder[]): Folder[] {
           <h2 class="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
             {{ listTitle() }}
           </h2>
+          @if (selectedFolderId() && !searchQuery() && viewMode() === 'messages') {
+            <!-- The sort is the folder's, not the browser's: changing it is
+                 remembered and the list is re-fetched in the new order. Search
+                 answers in one page and conversations have their own order, so
+                 the control stays out of their way. -->
+            <select
+              class="mail-select max-w-36"
+              [value]="sortKey() + ':' + sortDir()"
+              aria-label="Sort messages"
+              i18n-aria-label="@@mail.sortAria"
+              data-testid="mail-sort"
+              (change)="onSortChange($event)"
+            >
+              <option value="date:desc" i18n="@@mail.sortNewest">Newest first</option>
+              <option value="date:asc" i18n="@@mail.sortOldest">Oldest first</option>
+              <option value="from:asc" i18n="@@mail.sortSenderAsc">Sender A-Z</option>
+              <option value="from:desc" i18n="@@mail.sortSenderDesc">Sender Z-A</option>
+              <option value="subject:asc" i18n="@@mail.sortSubjectAsc">Subject A-Z</option>
+              <option value="subject:desc" i18n="@@mail.sortSubjectDesc">Subject Z-A</option>
+            </select>
+          }
           <button class="mail-btn" title="Refresh" (click)="refreshAll()">
             <app-mail-icon name="refresh" />
           </button>
@@ -702,6 +727,12 @@ export class MailComponent implements OnInit, OnDestroy {
   readonly unreadOnly = signal(false);
   readonly flaggedOnly = signal(false);
   readonly viewMode = signal<'messages' | 'threads'>('messages');
+  // The column the message list is ordered by and its direction. The server
+  // does the ordering — the list is paged, so a client-side sort would only
+  // ever reorder the page that happens to be loaded — and the choice is
+  // remembered per folder so reopening it restores the view.
+  readonly sortKey = signal<MailSortKey>('date');
+  readonly sortDir = signal<'asc' | 'desc'>('desc');
   readonly listData = signal<ListData>({ messages: [], total: 0, hasMore: false });
   readonly threads = signal<Thread[]>([]);
   readonly listLoading = signal(false);
@@ -944,6 +975,49 @@ export class MailComponent implements OnInit, OnDestroy {
     this.viewMode.set('messages');
     this.selectedIds.set([]);
     this.selection.set({ kind: 'none' });
+    void this.loadSortAndList(f.id);
+  }
+
+  // loadSortAndList restores the folder's remembered sort before listing it,
+  // so the first page arrives already ordered the way the user left the
+  // folder. A folder switched away from while the preference is in flight is
+  // not listed at all: the switch that followed owns the pane now.
+  private async loadSortAndList(folderID: number): Promise<void> {
+    await this.loadSortPref(folderID);
+    if (this.selectedFolderId() !== folderID) return;
+    await this.loadList(true);
+  }
+
+  // loadSortPref reads the sort the folder was last viewed in. A folder that
+  // was never sorted — or one whose preference cannot be read — is listed
+  // newest first; the preference is a convenience, never a requirement.
+  private async loadSortPref(folderID: number): Promise<void> {
+    this.sortKey.set('date');
+    this.sortDir.set('desc');
+    try {
+      const res = await this.api.getFolderSort(folderID);
+      if (res.key === 'date' || res.key === 'from' || res.key === 'subject') {
+        this.sortKey.set(res.key);
+        this.sortDir.set(res.dir === 'asc' ? 'asc' : 'desc');
+      }
+    } catch {
+      // The list still loads with the default sort.
+    }
+  }
+
+  // onSortChange re-orders the folder and remembers the choice. The save is
+  // fire-and-forget with a visible error: a preference that cannot be stored
+  // must not take the re-ordering down with it.
+  protected onSortChange(event: Event): void {
+    const [key, dir] = (event.target as HTMLSelectElement).value.split(':');
+    this.sortKey.set(key as MailSortKey);
+    this.sortDir.set(dir === 'asc' ? 'asc' : 'desc');
+    const folderID = this.selectedFolderId();
+    if (folderID) {
+      void this.api
+        .setFolderSort(folderID, key, this.sortDir())
+        .catch((err: unknown) => this.error.set(errorMessage(err)));
+    }
     void this.loadList(true);
   }
 
@@ -1187,6 +1261,8 @@ export class MailComponent implements OnInit, OnDestroy {
     const opts = {
       unread: this.unreadOnly() || undefined,
       flagged: this.flaggedOnly() || undefined,
+      sort: this.sortKey(),
+      dir: this.sortDir(),
       owner: this.currentOwner(),
     };
 
