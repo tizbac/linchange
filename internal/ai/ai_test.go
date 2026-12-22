@@ -102,16 +102,31 @@ func TestConfigRoundTripSealsTheKey(t *testing.T) {
 }
 
 // An admin who changes the model must not have to re-type the secret: an empty
-// key in Put keeps the one already stored, and a configuration with no key yet
-// and no key in the request is refused.
+// key in Put keeps the one already stored. An OpenAI-compatible endpoint may
+// need no key at all and is stored keyless; the Anthropic API always needs
+// one, and a configuration with none is refused.
 func TestConfigPutKeepsTheStoredKeyWhenEmpty(t *testing.T) {
 	r, db := repo(t)
 	ctx := context.Background()
 	wgID := seedOrg(t, db, "Acme", "acme.test")
 
-	err := r.Put(ctx, ai.OrgConfig{WorkgroupID: wgID, Provider: ai.ProviderOpenAI, Model: "m1"})
+	// A keyless OpenAI-compatible endpoint is a configuration, not a refusal.
+	if err := r.Put(ctx, ai.OrgConfig{WorkgroupID: wgID, Provider: ai.ProviderOpenAI, Model: "m0"}); err != nil {
+		t.Fatalf("Put keyless openai = %v, want it stored", err)
+	}
+	got, err := r.Get(ctx, wgID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.APIKey != "" {
+		t.Errorf("keyless configuration carries key %q, want none", got.APIKey)
+	}
+
+	// The Anthropic API always needs a key: a configuration with none is
+	// refused, whatever the provider it replaces.
+	err = r.Put(ctx, ai.OrgConfig{WorkgroupID: wgID, Provider: ai.ProviderAnthropic, Model: "m1"})
 	if !errors.Is(err, ai.ErrInvalid) {
-		t.Fatalf("Put without any key = %v, want ErrInvalid", err)
+		t.Fatalf("Put anthropic without any key = %v, want ErrInvalid", err)
 	}
 
 	if err := r.Put(ctx, ai.OrgConfig{
@@ -124,7 +139,7 @@ func TestConfigPutKeepsTheStoredKeyWhenEmpty(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Put with an empty key: %v", err)
 	}
-	got, err := r.Get(ctx, wgID)
+	got, err = r.Get(ctx, wgID)
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}

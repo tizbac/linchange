@@ -251,7 +251,13 @@ func (c openAIClient) Stream(ctx context.Context, cfg OrgConfig, system string, 
 	if len(tools) > 0 {
 		body["tools"] = openAITools(tools)
 	}
-	header := map[string]string{"Authorization": "Bearer " + cfg.APIKey}
+	// The key rides only when there is one: a self-hosted OpenAI-compatible
+	// server on a private network answers without one, and an empty bearer
+	// token is a credential some of them refuse.
+	header := map[string]string{}
+	if cfg.APIKey != "" {
+		header["Authorization"] = "Bearer " + cfg.APIKey
+	}
 
 	accs := make(map[int]*toolAccumulator)
 	order := make([]int, 0, 4)

@@ -109,6 +109,22 @@ func TestOpenAIStreamNormalizes(t *testing.T) {
 	}
 }
 
+// A self-hosted OpenAI-compatible server on a private network answers without
+// a key: the request carries no Authorization header at all, rather than an
+// empty bearer token some of them refuse.
+func TestOpenAIStreamWithoutAKeySendsNoBearer(t *testing.T) {
+	srv, rec := sseServer(t, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n")
+	cfg := ai.OrgConfig{Provider: ai.ProviderOpenAI, BaseURL: srv.URL, Model: "gpt-test"}
+	provider, err := ai.ProviderFor(cfg)
+	if err != nil {
+		t.Fatalf("ProviderFor: %v", err)
+	}
+	collect(t, provider, cfg)
+	if got := rec.req.Header.Get("Authorization"); got != "" {
+		t.Errorf("Authorization = %q, want no header for a keyless endpoint", got)
+	}
+}
+
 // The Anthropic dialect names its events differently and splits a tool call
 // into block start, JSON fragments and block stop; the same normalization has
 // to come out, and the request has to carry the Anthropic headers.

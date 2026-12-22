@@ -131,8 +131,10 @@ func (r *Repo) Get(ctx context.Context, workgroupID int64) (OrgConfig, error) {
 
 // Put inserts or replaces the organization's configuration. An empty APIKey
 // keeps the key already stored, so an admin can change the model without
-// re-typing the secret; a configuration that has no key yet and is written
-// without one is refused.
+// re-typing the secret. An OpenAI-compatible endpoint may need no key at all
+// — a self-hosted server on a private network — and is stored keyless; the
+// Anthropic API always needs one, and a configuration that has none and is
+// written without one is refused.
 func (r *Repo) Put(ctx context.Context, cfg OrgConfig) error {
 	if cfg.Provider != ProviderOpenAI && cfg.Provider != ProviderAnthropic {
 		return fmt.Errorf("%w: unknown provider %q", ErrInvalid, cfg.Provider)
@@ -141,12 +143,23 @@ func (r *Repo) Put(ctx context.Context, cfg OrgConfig) error {
 	if key == "" {
 		existing, err := r.storedKey(ctx, cfg.WorkgroupID)
 		if err != nil {
-			if errors.Is(err, store.ErrNotFound) {
+			if !errors.Is(err, store.ErrNotFound) {
+				return err
+			}
+			// No configuration yet: an OpenAI-compatible endpoint may need
+			// no key at all, and is stored keyless.
+			if cfg.Provider != ProviderOpenAI {
 				return fmt.Errorf("%w: an API key is required", ErrInvalid)
 			}
-			return err
+			key = ""
+		} else {
+			key = existing
 		}
-		key = existing
+	}
+	if key == "" && cfg.Provider == ProviderAnthropic {
+		// The Anthropic API always needs a key — including when the
+		// configuration being replaced was a keyless OpenAI-compatible one.
+		return fmt.Errorf("%w: an API key is required", ErrInvalid)
 	}
 	sealed, err := seal(r.key, key)
 	if err != nil {
