@@ -9,9 +9,9 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { MailApi } from '../core/mail/mail-api';
-import { ComposeTarget } from '../core/mail/compose-target';
+import { ComposePrefill, ComposeTarget } from '../core/mail/compose-target';
 import { AuthService } from '../core/auth/auth.service';
 import { AiApi } from '../core/ai/ai-api';
 import { AiCoverage } from '../core/ai/ai.models';
@@ -26,6 +26,7 @@ import {
   hasFlag,
 } from '../core/mail/ui';
 import { MailReaderComponent, MailSelection } from './mail.reader.component';
+import { MailComposeComponent } from './mail.compose.component';
 
 // The three-pane mail view: mailboxes on the left, a list (messages or
 // conversations, with search and batch actions) in the middle and the reading
@@ -105,7 +106,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
 @Component({
   selector: 'app-mail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, MailIcon, MailReaderComponent],
+  imports: [FormsModule, RouterLink, MailIcon, MailReaderComponent, MailComposeComponent],
   template: `
     <div class="flex h-[calc(100vh-53px)] min-h-0 bg-slate-50">
       <aside class="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
@@ -595,13 +596,34 @@ function flattenFolders(folders: Folder[]): Folder[] {
         </div>
       }
 
-      <app-mail-reader
-        [selection]="selection()"
-        [folders]="moveTargets()"
-        [mailboxOwner]="owner()"
-        (changed)="refreshAll()"
-        (closed)="onReaderClosed()"
-      />
+      @if (composeOpen()) {
+        <!-- The composer takes the right pane; the folders and the list stay.
+             @defer keeps the composer's rich-text engine and its dependencies
+             out of the mail view's bundle until the user actually composes, and
+             the @for key recreates a clean composer when one is already open. -->
+        @defer (on immediate) {
+          @for (c of [composeNonce()]; track c) {
+            <app-mail-compose [paneMode]="true" (closed)="composeOpen.set(false)" />
+          }
+        } @placeholder {
+          <div class="flex min-h-0 min-w-0 flex-1 items-center justify-center text-sm text-slate-400">
+            <span i18n="@@mail.compose-loading">Loading composer…</span>
+          </div>
+        } @error {
+          <div class="flex min-h-0 min-w-0 flex-1 items-center justify-center text-sm text-rose-500">
+            <span i18n="@@mail.compose-load-error">The composer could not be loaded.</span>
+          </div>
+        }
+      } @else {
+        <app-mail-reader
+          [selection]="selection()"
+          [folders]="moveTargets()"
+          [mailboxOwner]="owner()"
+          (changed)="refreshAll()"
+          (closed)="onReaderClosed()"
+          (compose)="openComposer($event)"
+        />
+      }
 
       @if (folderFormOpen()) {
         <div
@@ -728,7 +750,6 @@ function flattenFolders(folders: Folder[]): Folder[] {
 export class MailComponent implements OnInit, OnDestroy {
   private readonly api = inject(MailApi);
   private readonly aiApi = inject(AiApi);
-  private readonly router = inject(Router);
   private readonly composeTarget = inject(ComposeTarget);
   private readonly auth = inject(AuthService);
 
@@ -741,6 +762,11 @@ export class MailComponent implements OnInit, OnDestroy {
   readonly folderParent = signal(0);
   folderName = '';
   readonly selection = signal<MailSelection>({ kind: 'none' });
+  // composeOpen shows the composer in the right pane (instead of the reader);
+  // composeNonce is a monotonically rising key so composing again recreates a
+  // fresh composer rather than reusing the open one.
+  readonly composeOpen = signal(false);
+  readonly composeNonce = signal(0);
   readonly searchQuery = signal<string | null>(null);
   readonly unreadOnly = signal(false);
   readonly flaggedOnly = signal(false);
@@ -1244,8 +1270,17 @@ export class MailComponent implements OnInit, OnDestroy {
   protected compose(): void {
     // Composing from an open shared mailbox starts the From field on that
     // address, so a new message written in the team mailbox is a team message.
-    this.composeTarget.set({ mailbox: this.owner() });
-    void this.router.navigate(['/mail/compose']);
+    this.openComposer({ mailbox: this.owner() });
+  }
+
+  // openComposer shows the composer pane prefilled with `pre`. The prefill is
+  // handed to the composer through the ComposeTarget service, which the freshly
+  // (re)created composer reads once on init; the nonce makes sure a composer
+  // that is already open is replaced by a clean one.
+  private openComposer(pre: ComposePrefill): void {
+    this.composeTarget.set(pre);
+    this.composeNonce.update((n) => n + 1);
+    this.composeOpen.set(true);
   }
   // --- list loading ------------------------------------------------------------
 
@@ -1596,7 +1631,7 @@ export class MailComponent implements OnInit, OnDestroy {
     try {
       const d = await this.api.get(m.id, this.currentOwner());
       const isDraft = (d.flags ?? []).includes('\\Draft');
-      this.composeTarget.set({
+      this.openComposer({
         to: d.to ?? [],
         cc: d.cc ?? [],
         subject: d.subject,
@@ -1606,7 +1641,6 @@ export class MailComponent implements OnInit, OnDestroy {
         message_id: d.id,
         mailbox: d.from?.[0]?.address || this.currentOwner(),
       });
-      void this.router.navigate(['/mail/compose']);
     } catch (err) {
       this.error.set(errorMessage(err));
     }

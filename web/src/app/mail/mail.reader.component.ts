@@ -9,10 +9,9 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { MailApi } from '../core/mail/mail-api';
-import { ComposeTarget } from '../core/mail/compose-target';
+import { ComposePrefill } from '../core/mail/compose-target';
 import { Address, Attachment, Folder, MessageDetail } from '../core/mail/mail.models';
 import { DriveFile, DriveView, FilesApi, FileConflictError } from '../core/files/files-api';
 import { FileConflictDialogComponent } from '../core/files/file-conflict-dialog.component';
@@ -385,8 +384,6 @@ export class MailReaderComponent implements OnDestroy {
   private readonly api = inject(MailApi);
   private readonly files = inject(FilesApi);
   private readonly sanitizer = inject(DomSanitizer);
-  private readonly router = inject(Router);
-  private readonly composeTarget = inject(ComposeTarget);
   private readonly auth = inject(AuthService);
 
   readonly selection = input.required<MailSelection>();
@@ -396,6 +393,10 @@ export class MailReaderComponent implements OnDestroy {
   readonly mailboxOwner = input<string | undefined>(undefined);
   readonly changed = output<void>();
   readonly closed = output<void>();
+  // compose asks the mail view to open the composer pane prefilled with a
+  // reply, forward or "edit as new" — instead of the reader navigating away to
+  // a separate compose page.
+  readonly compose = output<ComposePrefill>();
 
   protected readonly mode = signal<'none' | 'message' | 'thread'>('none');
   protected readonly detail = signal<MessageDetail | null>(null);
@@ -836,7 +837,7 @@ export class MailReaderComponent implements OnDestroy {
       d.html_body ?? '',
       d.text_body ?? '',
     );
-    this.composeTarget.set({
+    this.compose.emit({
       to,
       subject,
       in_reply_to: msgId,
@@ -847,7 +848,6 @@ export class MailReaderComponent implements OnDestroy {
       quoted_text: quote.quoted_text,
       mailbox: this.mailboxOwner(),
     });
-    void this.router.navigate(['/mail/compose']);
   }
 
   private collectRecipients(d: MessageDetail, me: string): Address[] {
@@ -874,7 +874,7 @@ export class MailReaderComponent implements OnDestroy {
       d.html_body ?? '',
       d.text_body ?? '',
     );
-    this.composeTarget.set({
+    this.compose.emit({
       to: [],
       subject: /^fwd:/i.test(d.subject) ? d.subject : `Fwd: ${d.subject}`,
       reply_label: 'forwarding',
@@ -885,7 +885,6 @@ export class MailReaderComponent implements OnDestroy {
       quoted_html: quote.quoted_html,
       quoted_text: quote.quoted_text,
     });
-    void this.router.navigate(['/mail/compose']);
   }
 
   // editAsNew opens the message's own content — recipients, subject and body —
@@ -896,7 +895,7 @@ export class MailReaderComponent implements OnDestroy {
     const d = this.detail();
     if (!d) return;
     const isDraft = (d.flags ?? []).includes('\\Draft');
-    this.composeTarget.set({
+    this.compose.emit({
       to: d.to ?? [],
       cc: d.cc ?? [],
       subject: d.subject,
@@ -906,7 +905,6 @@ export class MailReaderComponent implements OnDestroy {
       message_id: d.id,
       mailbox: d.from?.[0]?.address || this.mailboxOwner(),
     });
-    void this.router.navigate(['/mail/compose']);
   }
 
   // --- message actions ---------------------------------------------------------

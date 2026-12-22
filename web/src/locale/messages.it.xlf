@@ -4817,6 +4817,14 @@ carol@esterno.example</target></trans-unit>
         <source>Delete selected</source>
         <target>Elimina la selezione</target>
       </trans-unit>
+    <trans-unit id="mail.compose-loading" datatype="html">
+        <source>Loading composer…</source>
+        <target>Caricamento del compositore…</target>
+      </trans-unit>
+      <trans-unit id="mail.compose-load-error" datatype="html">
+        <source>The composer could not be loaded.</source>
+        <target>Impossibile caricare il compositore.</target>
+      </trans-unit>
     <trans-unit id="mail.new-folder-3" datatype="html">
         <source>New folder</source>
         <context-group purpose="location">

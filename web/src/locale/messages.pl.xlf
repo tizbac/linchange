@@ -5768,6 +5768,14 @@ carol@outside.example</source>
         <source>Delete selected</source>
         <target>Usuń zaznaczone</target>
       </trans-unit>
+    <trans-unit id="mail.compose-loading" datatype="html">
+        <source>Loading composer…</source>
+        <target>Wczytywanie edytora wiadomości…</target>
+      </trans-unit>
+      <trans-unit id="mail.compose-load-error" datatype="html">
+        <source>The composer could not be loaded.</source>
+        <target>Nie udało się wczytać edytora wiadomości.</target>
+      </trans-unit>
     <trans-unit id="mail.new-folder-3" datatype="html">
         <source>New folder</source>
         <context-group purpose="location">

@@ -1,9 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  EventEmitter,
   HostListener,
+  Input,
   OnDestroy,
   OnInit,
+  Output,
   computed,
   inject,
   signal,
@@ -168,8 +171,22 @@ function uniqueAttachmentName(taken: string[], name: string): string {
   selector: 'app-mail-compose',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, MailIcon, RichTextEditorComponent, ContactDialogComponent, AiAssistantComponent],
+  // A pane composer fills the mail view's right pane; a page composer is a
+  // plain block and centres its own column.
+  host: {
+    class: 'min-h-0 min-w-0',
+    '[class.flex]': 'paneMode',
+    '[class.flex-1]': 'paneMode',
+    '[class.flex-col]': 'paneMode',
+  },
   template: `
-    <main class="mx-auto max-w-4xl px-6 py-8">
+    <main
+      [class]="
+        paneMode
+          ? 'min-h-0 flex-1 overflow-y-auto px-4 py-4'
+          : 'mx-auto max-w-4xl px-6 py-8'
+      "
+    >
       @if (detached()) {
         <!-- The message lives in the new window now; this one only says so, and
              covers the form so nothing here can edit or send a second copy. -->
@@ -1056,6 +1073,12 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   // original stops autosaving so the two windows never fight over the draft,
   // and its form is covered by a notice instead of staying editable.
   readonly detached = signal(false);
+  // paneMode marks a composer hosted inside the mail view's right pane rather
+  // than as a full page. A pane composer closes itself by emitting `closed`
+  // (the mail view hides the pane) instead of navigating away, and fills its
+  // pane instead of centring on the page.
+  @Input() paneMode = false;
+  @Output() closed = new EventEmitter<void>();
 
   // The AI assistant panel and the message it is tied to. The tie is the mail
   // this composer was opened from — the reply or forward source — captured
@@ -1123,6 +1146,10 @@ export class MailComposeComponent implements OnInit, OnDestroy {
       // text it answers already in the body rather than an empty editor.
       if (pre.quoted_html) this.bodyHtml.set(pre.quoted_html);
       if (pre.quoted_text) this.body = pre.quoted_text;
+      // Content with no rich-text part — a plain-text draft, or a reply to a
+      // plain-text original — opens in plain-text mode, so what there is to
+      // show is visible instead of an empty rich-text editor.
+      if (!pre.quoted_html && pre.quoted_text) this.format.set('text');
       if (pre.mailbox) {
         this.mailbox = pre.mailbox;
         this.from = pre.mailbox;
@@ -2209,7 +2236,7 @@ export class MailComposeComponent implements OnInit, OnDestroy {
         // second copy of the same message.
         void this.api.delete([this.draftID], this.mailboxForSend(req)).catch(() => undefined);
       }
-      await this.router.navigate(['/mail']);
+      this.leaveComposer();
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -2249,7 +2276,7 @@ export class MailComposeComponent implements OnInit, OnDestroy {
       this.draftID = saved.message_id;
       this.savedRevision = this.draftRevision;
       this.finished = true;
-      await this.router.navigate(['/mail']);
+      this.leaveComposer();
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -2299,8 +2326,11 @@ export class MailComposeComponent implements OnInit, OnDestroy {
       if (data?.type !== 'detach-ready' || data.nonce !== nonce) return;
       // The new window is up: hand it everything, then stand down.
       channel.postMessage({ type: 'detach-state', nonce, state: this.detachState() });
-      this.detached.set(true);
       this.finished = true;
+      // A pane composer hands the message over and then gets out of the way;
+      // a page composer stays up behind a notice saying the message moved.
+      if (this.paneMode) this.closed.emit();
+      else this.detached.set(true);
       this.closeDetachChannel();
     };
     // If the new window never connects — closed before it loaded, or the
@@ -2417,6 +2447,16 @@ export class MailComposeComponent implements OnInit, OnDestroy {
     // bare composer with the shell hidden and no way back.
     if (this.receivedDetach) {
       window.close();
+      return;
+    }
+    this.leaveComposer();
+  }
+
+  // leaveComposer finishes the message: a pane composer tells the mail view to
+  // hide it, and a page composer navigates back to the mail list.
+  private leaveComposer(): void {
+    if (this.paneMode) {
+      this.closed.emit();
       return;
     }
     void this.router.navigate(['/mail']);

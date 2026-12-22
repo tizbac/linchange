@@ -123,11 +123,13 @@ test.describe('webmail', () => {
     await expect(page.getByRole('heading', { name: subject })).toBeVisible();
 
     await page.getByRole('button', { name: 'Reply', exact: true }).click();
-    await page.waitForURL(/\/mail\/compose$/);
+    // The composer opens as a right-hand pane, so the mail view stays put and
+    // there is no navigation to wait for. The pane's chunk loads lazily; the
+    // subject assertion retries until the prefilled composer is showing.
     await expect(page.locator('#mc-subject')).toHaveValue(new RegExp(`^Re: `));
     await fillPlainTextBody(page, `Reply body (${RUN}).`);
     await page.getByRole('button', { name: 'Send' }).click();
-    await page.waitForURL(/\/mail$/);
+    // Sending closes the pane and leaves the mail view in place.
 
     await openSent(page);
     await expect(page.getByText(`Re: ${subject}`).first()).toBeVisible();
@@ -139,7 +141,7 @@ test.describe('webmail', () => {
     await sendCompose(page, EXTERNAL, subject, `Something to find (${RUN}).`);
     await openSent(page);
     await page.getByPlaceholder('Search mail').fill(subject);
-    await page.getByTitle('Search').click();
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
 
     await expect(page.getByText(`Results for “${subject}”`)).toBeVisible();
     await expect(page.getByText(subject).first()).toBeVisible();
@@ -299,8 +301,12 @@ test.describe('webmail drafts and signatures', () => {
     await folderButton(page, 'Drafts').click();
     await expect(page.getByText(subject).first()).toBeVisible();
     await page.getByText(subject).first().click();
-    await expect(page.getByRole('heading', { name: subject })).toBeVisible();
-    await expect(page.locator('app-mail-reader pre')).toContainText(body);
+    // Clicking a draft opens it for editing in the composer pane, not the
+    // read-only reader, so the mail view stays and the message is editable.
+    await expect(page.locator('#mc-subject')).toHaveValue(subject);
+    // It was saved as plain text, so it reopens in plain-text mode with the
+    // body intact.
+    await expect(page.locator('textarea[name="body"]')).toHaveValue(body);
   });
 
   test('edit during a pending save survives, failed saves keep edits and clear resets', async ({
