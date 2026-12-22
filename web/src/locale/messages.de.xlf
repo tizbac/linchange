@@ -6172,6 +6172,46 @@ carol@outside.example</source>
         </context-group>
       
       <target>Senden</target></trans-unit>
+    <trans-unit id="mailCompose.attach-mail" datatype="html">
+        <source> Attach email </source>
+        <target> E-Mail anhängen </target>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-title" datatype="html">
+        <source>Attach email</source>
+        <target>E-Mail anhängen</target>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-hint" datatype="html">
+        <source>Pick messages to attach as .eml files; they are copied, not moved.</source>
+        <target>Wähle Nachrichten aus, die als .eml-Dateien angehängt werden sollen; sie werden kopiert, nicht verschoben.</target>
+      </trans-unit>
+      <trans-unit id="mailCompose.close-4" datatype="html">
+        <source>Close</source>
+        <target>Schließen</target>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-search" datatype="html">
+        <source>Search</source>
+        <target>Suchen</target>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-loading" datatype="html">
+        <source>Loading messages…</source>
+        <target>Nachrichten werden geladen…</target>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-empty" datatype="html">
+        <source>No messages here.</source>
+        <target>Keine Nachrichten hier.</target>
+      </trans-unit>
+      <trans-unit id="mailCompose.cancel-2" datatype="html">
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-attaching" datatype="html">
+        <source>Attaching…</source>
+        <target>Wird angehängt…</target>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-attach" datatype="html">
+        <source>Attach</source>
+        <target>Anhängen</target>
+      </trans-unit>
     <trans-unit id="mailCompose.sending" datatype="html">
         <source>Sending…</source>
         <context-group purpose="location">

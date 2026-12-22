@@ -4300,392 +4300,462 @@
         <source> Assistant </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">130,132</context>
+          <context context-type="linenumber">157,159</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.close" datatype="html">
         <source> Close </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">136,138</context>
+          <context context-type="linenumber">163,165</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.from" datatype="html">
         <source>From</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">144,146</context>
+          <context context-type="linenumber">171,173</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.that-is-not-an-address" datatype="html">
         <source> That is not an address yet. Press Tab, comma or Enter to keep typing. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">229,231</context>
+          <context context-type="linenumber">256,258</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.that-is-not-an-address-2" datatype="html">
         <source> That is not an address yet. Press Tab, comma or Enter to keep typing. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">288,290</context>
+          <context context-type="linenumber">315,317</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.bcc" datatype="html">
         <source>Bcc</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">295,296</context>
+          <context context-type="linenumber">322,323</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.that-is-not-an-address-3" datatype="html">
         <source> That is not an address yet. Press Tab, comma or Enter to keep typing. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">347,349</context>
+          <context context-type="linenumber">374,376</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.contacts" datatype="html">
         <source>Contacts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">358,359</context>
+          <context context-type="linenumber">385,386</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.hide-contacts" datatype="html">
         <source>Hide contacts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">365</context>
+          <context context-type="linenumber">392</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.address-book" datatype="html">
         <source>Address book</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">365,367</context>
+          <context context-type="linenumber">392,394</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.filter-by-name-or-address" datatype="html">
         <source>Filter by name or address</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">373,375</context>
+          <context context-type="linenumber">400,402</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.loading-contacts" datatype="html">
         <source>Loading contacts…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">378,379</context>
+          <context context-type="linenumber">405,406</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.nobody-matches-that" datatype="html">
         <source>Nobody matches that.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">380,382</context>
+          <context context-type="linenumber">407,409</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.subject" datatype="html">
         <source>Subject</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">406,408</context>
+          <context context-type="linenumber">433,435</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.message" datatype="html">
         <source>Message</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">417,418</context>
+          <context context-type="linenumber">444,445</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.hide-the-plain-text-version" datatype="html">
         <source>Hide the plain text version</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">425</context>
+          <context context-type="linenumber">452</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.preview-the-plain-text-version" datatype="html">
         <source>Preview the plain text version</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">425,428</context>
+          <context context-type="linenumber">452,455</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.rich-text" datatype="html">
         <source> Rich text </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">438,439</context>
+          <context context-type="linenumber">465,466</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.plain-text" datatype="html">
         <source> Plain text </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">449,450</context>
+          <context context-type="linenumber">476,477</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.loading-signature" datatype="html">
         <source>Loading signature…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">462,463</context>
+          <context context-type="linenumber">489,490</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.plain-text-version-as-they" datatype="html">
         <source>Plain text version, as they will see it</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">474,475</context>
+          <context context-type="linenumber">501,502</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.choose-from-files" datatype="html">
         <source> Choose from Files </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">500,502</context>
+          <context context-type="linenumber">527,529</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail" datatype="html">
+        <source> Attach email </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">534,535</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.insert-invite" datatype="html">
         <source> Insert invite </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">511,513</context>
+          <context context-type="linenumber">545,547</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.insert-invitation" datatype="html">
         <source>Insert invitation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">521,522</context>
+          <context context-type="linenumber">555,556</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.close-2" datatype="html">
         <source>Close</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">522,523</context>
+          <context context-type="linenumber">556,557</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.search-appointments" datatype="html">
         <source>Search appointments</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">527,528</context>
+          <context context-type="linenumber">561,562</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.create-from-scratch" datatype="html">
         <source>Create from scratch</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">530,532</context>
+          <context context-type="linenumber">564,566</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.search-upcoming-appointments-by-title" datatype="html">
         <source>Search upcoming appointments by title or date…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">538,539</context>
+          <context context-type="linenumber">572,573</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.loading-your-upcoming-events" datatype="html">
         <source>Loading your upcoming events…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">542,543</context>
+          <context context-type="linenumber">576,577</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.no-upcoming-appointment-matches-that" datatype="html">
         <source>No upcoming appointment matches that search.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">545</context>
+          <context context-type="linenumber">579</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.nothing-is-coming-up-in" datatype="html">
         <source>Nothing is coming up in the next two months. Create one with the other tab, or in your calendar.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">545,547</context>
+          <context context-type="linenumber">579,581</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.attach-an-event-as-an" datatype="html">
         <source> Attach an event as an invitation. Recipients whose mail client understands it will be able to accept. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">549,551</context>
+          <context context-type="linenumber">583,585</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.ev-attendees-length-invited" datatype="html">
         <source><x id="INTERPOLATION" equiv-text="{{ ev.attendees.length }}"/> invited</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">562,563</context>
+          <context context-type="linenumber">596,597</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.the-event-is-created-in" datatype="html">
         <source> The event is created in your default calendar and attached here as an invitation, so recipients can accept it. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">570,572</context>
+          <context context-type="linenumber">604,606</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.title" datatype="html">
         <source>Title</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">575,576</context>
+          <context context-type="linenumber">609,610</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.date" datatype="html">
         <source>Date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">581,582</context>
+          <context context-type="linenumber">615,616</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.starts" datatype="html">
         <source>Starts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">586,587</context>
+          <context context-type="linenumber">620,621</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.ends" datatype="html">
         <source>Ends</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">591,592</context>
+          <context context-type="linenumber">625,626</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.inviteAsMeeting" datatype="html">
         <source>Create as a meeting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">611,613</context>
+          <context context-type="linenumber">645,647</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.inviteAsMeetingHint" datatype="html">
         <source> Adds a joinable room with its own link. This mail carries the invitation — the server does not mail a separate one. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">614,615</context>
+          <context context-type="linenumber">648,649</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.creating" datatype="html">
         <source>Creating…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">623,624</context>
+          <context context-type="linenumber">657,658</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.createEventAndInsert" datatype="html">
         <source>Create event and insert invitation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">625,627</context>
+          <context context-type="linenumber">659,661</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.choose-a-file-from-files" datatype="html">
         <source>Choose a file from Files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">666,667</context>
+          <context context-type="linenumber">700,701</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.close-3" datatype="html">
         <source>Close</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">669,670</context>
+          <context context-type="linenumber">703,704</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.loading-files" datatype="html">
         <source>Loading files…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">676,677</context>
+          <context context-type="linenumber">710,711</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.this-folder-is-empty" datatype="html">
         <source>This folder is empty.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">679,681</context>
+          <context context-type="linenumber">713,715</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-title" datatype="html">
+        <source>Attach email</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">743,744</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-hint" datatype="html">
+        <source>Pick messages to attach as .eml files; they are copied, not moved.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">744,746</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailCompose.close-4" datatype="html">
+        <source>Close</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">746,747</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-search" datatype="html">
+        <source>Search</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">768,770</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-loading" datatype="html">
+        <source>Loading messages…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">771,772</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-empty" datatype="html">
+        <source>No messages here.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">773,775</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailCompose.cancel-2" datatype="html">
+        <source>Cancel</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">800,801</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-attaching" datatype="html">
+        <source>Attaching…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">807</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailCompose.attach-mail-attach" datatype="html">
+        <source>Attach</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">807,809</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.sending" datatype="html">
         <source>Sending…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">716</context>
+          <context context-type="linenumber">825</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.send" datatype="html">
         <source>Send</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">716,717</context>
+          <context context-type="linenumber">825,826</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.saving" datatype="html">
         <source>Saving…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">724</context>
+          <context context-type="linenumber">833</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.save-draft" datatype="html">
         <source>Save draft</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">724,726</context>
+          <context context-type="linenumber">833,835</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.discard" datatype="html">
         <source> Discard </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">727,728</context>
+          <context context-type="linenumber">836,837</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.edit-signature" datatype="html">
         <source> Edit signature </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">735,737</context>
+          <context context-type="linenumber">844,846</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.draftSaved" datatype="html">
         <source>Message saved to Drafts.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">743,745</context>
+          <context context-type="linenumber">852,854</context>
         </context-group>
       </trans-unit>
       <trans-unit id="contacts.showContact" datatype="html">
         <source> Show contact </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">773,774</context>
+          <context context-type="linenumber">882,883</context>
         </context-group>
       </trans-unit>
       <trans-unit id="contacts.addToContacts" datatype="html">
         <source> Add to contacts </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">785,787</context>
+          <context context-type="linenumber">894,896</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.inviteMeetingNoRecipients" datatype="html">
         <source>Add at least one recipient in To to create a meeting.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">1700</context>
+          <context context-type="linenumber">1917</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.select-a-message-to-read" datatype="html">

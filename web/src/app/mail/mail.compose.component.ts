@@ -14,9 +14,9 @@ import { AuthService } from '../core/auth/auth.service';
 import { MailApi } from '../core/mail/mail-api';
 import { DriveFile, DriveView, FilesApi } from '../core/files/files-api';
 import { ComposeTarget } from '../core/mail/compose-target';
-import { Address, ComposeRequest, SharedMailbox } from '../core/mail/mail.models';
+import { Address, ComposeRequest, Folder, MessageSummary, SharedMailbox } from '../core/mail/mail.models';
 import { errorMessage } from '../core/http-error';
-import { MailIcon, addressLabel, formatBytes, parseAddresses } from '../core/mail/ui';
+import { MailIcon, addressLabel, formatBytes, formatDate, parseAddresses } from '../core/mail/ui';
 import {
   RichTextEditorComponent,
   htmlHasContent,
@@ -99,6 +99,33 @@ function inviteFileName(summary: string): string {
     .trim()
     .slice(0, 60);
   return `${base || 'invitation'}.ics`;
+}
+
+// mailAttachFileName names an attached message after its subject, with the
+// characters no file name may carry replaced, and falls back to the message id
+// when the subject is empty or entirely punctuation.
+function mailAttachFileName(subject: string | undefined, id: number): string {
+  const base = (subject ?? '')
+    .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  return `${base || `message-${id}`}.eml`;
+}
+
+// uniqueAttachmentName keeps attachment names distinct, because the composer's
+// attachment list tracks them by name: two messages with the same subject get
+// a numeric suffix rather than a duplicate-key error.
+function uniqueAttachmentName(taken: string[], name: string): string {
+  if (!taken.includes(name)) return name;
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : '';
+  for (let i = 2; i <= 1000; i++) {
+    const candidate = `${base} (${i})${ext}`;
+    if (!taken.includes(candidate)) return candidate;
+  }
+  return `${base} (${Date.now()})${ext}`;
 }
 
 // The composer: From (the user plus their send-as aliases), To/Cc/Bcc with a
@@ -499,6 +526,13 @@ function inviteFileName(summary: string): string {
               >
                 Choose from Files
               </button>
+              <button i18n="@@mailCompose.attach-mail"
+                type="button"
+                class="text-sm font-medium text-blue-600 hover:underline"
+                (click)="openMailAttachPicker()"
+              >
+                Attach email
+              </button>
               <!-- An invitation is a file whose content the composer cannot
                    write itself: the server builds it from the stored event so
                    that the organizer, the sequence and the UID match what every
@@ -701,6 +735,81 @@ function inviteFileName(summary: string): string {
                 </div>
               </div>
             }
+            @if (mailAttachOpen()) {
+              <div class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" (click)="closeMailAttachPicker()">
+                <div class="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <h2 i18n="@@mailCompose.attach-mail-title" class="text-base font-semibold text-slate-900">Attach email</h2>
+                      <p class="mt-0.5 text-xs text-slate-500" i18n="@@mailCompose.attach-mail-hint">Pick messages to attach as .eml files; they are copied, not moved.</p>
+                    </div>
+                    <button i18n="@@mailCompose.close-4" type="button" (click)="closeMailAttachPicker()" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+                  </div>
+                  <div class="mt-3 flex flex-wrap items-center gap-2">
+                    <select
+                      class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                      aria-label="Folder to attach from"
+                      [ngModel]="mailAttachFolderId()"
+                      (ngModelChange)="onMailAttachFolder($event)"
+                    >
+                      @for (f of mailAttachFolders(); track f.id) {
+                        <option [ngValue]="f.id">{{ f.name }}</option>
+                      }
+                    </select>
+                    <input
+                      type="search"
+                      class="min-w-40 flex-1 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                      placeholder="Search messages…"
+                      aria-label="Search messages to attach"
+                      [ngModel]="mailAttachQuery()"
+                      (ngModelChange)="onMailAttachQuery($event)"
+                      (keydown.enter)="loadMailAttachMessages()"
+                    />
+                    <button type="button" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50" (click)="loadMailAttachMessages()" i18n="@@mailCompose.attach-mail-search">Search</button>
+                  </div>
+                  @if (mailAttachLoading()) {
+                    <p i18n="@@mailCompose.attach-mail-loading" class="py-6 text-center text-sm text-slate-500">Loading messages…</p>
+                  } @else if (mailAttachMessages().length === 0) {
+                    <p i18n="@@mailCompose.attach-mail-empty" class="py-6 text-center text-sm text-slate-400">No messages here.</p>
+                  } @else {
+                    <ul class="mt-2 divide-y divide-slate-100">
+                      @for (m of mailAttachMessages(); track m.id) {
+                        <li>
+                          <label class="flex cursor-pointer items-start gap-2 py-2 hover:bg-slate-50">
+                            <input
+                              type="checkbox"
+                              class="mt-1"
+                              [checked]="mailAttachSelected().has(m.id)"
+                              (change)="toggleMailAttachSelect(m.id)"
+                            />
+                            <span class="min-w-0 flex-1">
+                              <span class="block truncate text-sm text-slate-900">{{ m.subject || '(no subject)' }}</span>
+                              <span class="block truncate text-xs text-slate-500">{{ m.from_name || m.from }} · {{ formatDate(m.date) }}</span>
+                              @if (m.snippet) {
+                                <span class="block truncate text-xs text-slate-400">{{ m.snippet }}</span>
+                              }
+                            </span>
+                            <span class="shrink-0 text-xs text-slate-400">{{ formatBytes(m.size) }}</span>
+                          </label>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  <div class="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                    <span class="mr-auto text-xs text-slate-500">{{ mailAttachSelected().size }} selected</span>
+                    <button type="button" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50" (click)="closeMailAttachPicker()" i18n="@@mailCompose.cancel-2">Cancel</button>
+                    <button
+                      type="button"
+                      class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                      [disabled]="mailAttachSelected().size === 0 || mailAttachBusy()"
+                      (click)="attachSelectedMails()"
+                    >
+                      @if (mailAttachBusy()) { <span i18n="@@mailCompose.attach-mail-attaching">Attaching…</span> } @else { <span i18n="@@mailCompose.attach-mail-attach">Attach</span> }
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
           </div>
 
           @if (error()) {
@@ -864,6 +973,16 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   readonly pickerOpen = signal(false);
   readonly pickerLoading = signal(false);
   readonly pickerView = signal<DriveView | null>(null);
+  // The "Attach email" picker: browse a mailbox folder or search, tick the
+  // messages to attach, and each becomes an .eml attachment like any other.
+  readonly mailAttachOpen = signal(false);
+  readonly mailAttachLoading = signal(false);
+  readonly mailAttachBusy = signal(false);
+  readonly mailAttachFolders = signal<Folder[]>([]);
+  readonly mailAttachFolderId = signal(0);
+  readonly mailAttachQuery = signal('');
+  readonly mailAttachMessages = signal<MessageSummary[]>([]);
+  readonly mailAttachSelected = signal<Set<number>>(new Set());
   private stagedLinks: Array<{ name: string; url: string }> = [];
   readonly busy = signal(false);
   readonly saving = signal(false);
@@ -905,6 +1024,7 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   readonly draftToast = signal(false);
 
   protected readonly formatBytes = formatBytes;
+  protected readonly formatDate = formatDate;
   protected readonly addressLabel = addressLabel;
   // myAddress is the signed-in address, shown on the sender confirmation so the
   // user can see which identity they are switching back to.
@@ -1071,6 +1191,103 @@ export class MailComposeComponent implements OnInit, OnDestroy {
     if (file.mime.startsWith('image/')) return '🖼️';
     if (file.mime.includes('pdf')) return '📕';
     return '📄';
+  }
+
+  // --- attach email -------------------------------------------------------------
+
+  // openMailAttachPicker opens the picker on INBOX (or the first folder when
+  // there is no INBOX) and loads its messages.
+  protected openMailAttachPicker(): void {
+    this.mailAttachOpen.set(true);
+    this.error.set('');
+    this.api
+      .listFolders()
+      .then(({ folders }) => {
+        this.mailAttachFolders.set(folders);
+        const inbox = folders.find((f) => f.special_use === '\\inbox') ?? folders[0];
+        if (inbox && !this.mailAttachFolderId()) {
+          this.mailAttachFolderId.set(inbox.id);
+        }
+        if (this.mailAttachFolderId()) this.loadMailAttachMessages();
+      })
+      .catch((err) => this.error.set(errorMessage(err)));
+  }
+
+  protected closeMailAttachPicker(): void {
+    this.mailAttachOpen.set(false);
+  }
+
+  protected onMailAttachFolder(id: number): void {
+    this.mailAttachFolderId.set(id);
+    this.loadMailAttachMessages();
+  }
+
+  protected onMailAttachQuery(q: string): void {
+    this.mailAttachQuery.set(q);
+  }
+
+  // loadMailAttachMessages fills the list: a search when the box has text,
+  // the folder's newest messages otherwise. The selection survives a reload so
+  // ticking across two folders keeps every ticked message.
+  protected loadMailAttachMessages(): void {
+    this.mailAttachLoading.set(true);
+    const q = this.mailAttachQuery().trim();
+    const req = q
+      ? this.api.search(q, this.mailAttachFolderId() || 0, 50)
+      : this.api.listMessages(this.mailAttachFolderId(), { limit: 50, sort: 'date', dir: 'desc' });
+    req
+      .then((res) => this.mailAttachMessages.set(res.messages))
+      .catch((err) => this.error.set(errorMessage(err)))
+      .finally(() => this.mailAttachLoading.set(false));
+  }
+
+  protected toggleMailAttachSelect(id: number): void {
+    const cur = new Set(this.mailAttachSelected());
+    if (cur.has(id)) cur.delete(id);
+    else cur.add(id);
+    this.mailAttachSelected.set(cur);
+  }
+
+  // attachSelectedMails fetches each ticked message's raw bytes and adds them
+  // as .eml attachments. A message over the per-file limit is reported and
+  // skipped rather than failing the whole attach.
+  protected async attachSelectedMails(): Promise<void> {
+    const ids = [...this.mailAttachSelected()];
+    if (!ids.length) return;
+    this.mailAttachBusy.set(true);
+    this.error.set('');
+    let attached = 0;
+    try {
+      for (const id of ids) {
+        const blob = await this.api.raw(id);
+        if (blob.size > MailComposeComponent.maxFileBytes) {
+          this.error.set(`Message ${id} is ${formatBytes(blob.size)}, over the per-file limit; it was not attached.`);
+          continue;
+        }
+        const content = await blobToDataUrl(blob);
+        const subject = this.mailAttachMessages().find((m) => m.id === id)?.subject?.trim();
+        this.attachments.update((cur) => [
+          ...cur,
+          {
+            name: uniqueAttachmentName(cur.map((a) => a.name), mailAttachFileName(subject, id)),
+            size: blob.size,
+            mime: 'message/rfc822',
+            content,
+          },
+        ]);
+        attached++;
+      }
+      if (attached) {
+        this.stagedLinks = [];
+        this.touchDraft();
+        this.closeMailAttachPicker();
+        this.mailAttachSelected.set(new Set());
+      }
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.mailAttachBusy.set(false);
+    }
   }
 
   protected async chooseDriveFile(file: DriveFile): Promise<void> {
