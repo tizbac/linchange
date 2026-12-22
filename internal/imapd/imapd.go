@@ -809,6 +809,13 @@ func (s *session) Append(mailbox string, r imap.LiteralReader, options *imap.App
 		return nil, fmt.Errorf("imap: adjust quota: %w", err)
 	}
 
+	// The composer's autocomplete learns from appended mail. A cache that
+	// cannot be updated is a warning: the message is stored either way, and
+	// failing the append would make the client try again and duplicate it.
+	if err := store.NewAddressCache().Record(ctx, s.backend.db, result.ID); err != nil {
+		s.backend.logger.Warn("imap: address cache", "error", err)
+	}
+
 	return &imap.AppendData{
 		UID:         imap.UID(result.UID),
 		UIDValidity: mb.UIDValidity,

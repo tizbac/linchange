@@ -402,6 +402,23 @@ func TestSentCopyCountsAgainstQuota(t *testing.T) {
 		t.Errorf("quota after sending = %d bytes in %d messages, want the Sent copy counted", used, count)
 	}
 
+	// The Sent copy also teaches the composer's autocomplete: the recipient
+	// is in alice's cache, counted as usage in Sent.
+	var sentCount, cachedTotal int64
+	if err := db.GetContext(context.Background(), &sentCount, `
+		SELECT sent_count FROM address_cache
+		WHERE owner = 'alice@example.com' AND address = 'bob@example.com'`); err != nil {
+		t.Fatalf("reading the cache: %v", err)
+	}
+	if err := db.GetContext(context.Background(), &cachedTotal, `
+		SELECT total_count FROM address_cache
+		WHERE owner = 'alice@example.com' AND address = 'bob@example.com'`); err != nil {
+		t.Fatalf("reading the cache: %v", err)
+	}
+	if sentCount != 1 || cachedTotal != 1 {
+		t.Errorf("cache for bob@example.com = %d sent / %d total, want 1 / 1", sentCount, cachedTotal)
+	}
+
 	// Deleting the Sent copy gives the bytes back, exactly once.
 	code, body = do(t, srv, http.MethodPost, "/api/v1/mail/messages/delete", map[string]any{
 		"ids": []int64{int64(sentID)},

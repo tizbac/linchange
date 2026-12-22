@@ -604,6 +604,12 @@ func (s *Service) file(ctx context.Context, owner, folder string, raw []byte, fl
 	if err != nil {
 		return 0, err
 	}
+	// The composer's autocomplete learns from the copies this service files,
+	// Sent and drafts included: what the user wrote into a recipient field is
+	// exactly who the next message should suggest.
+	if err := store.NewAddressCache().Record(ctx, s.db, id); err != nil {
+		s.log.Warn("address cache: recording filed message", "owner", owner, "error", err)
+	}
 	return id, nil
 }
 

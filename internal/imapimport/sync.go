@@ -13,6 +13,7 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 
 	"github.com/linchange/linchange/internal/mail"
+	"github.com/linchange/linchange/internal/store"
 )
 
 const fetchBatchSize = 50
@@ -259,7 +260,8 @@ func (s *Service) syncFolder(ctx context.Context, client *imapclient.Client, job
 			}
 
 			flags := importFlags(msg.Flags)
-			if _, err := s.messages.Insert(ctx, s.db, mailboxID, sha, size, msg.InternalDate, flags, meta); err != nil {
+			stored, err := s.messages.Insert(ctx, s.db, mailboxID, sha, size, msg.InternalDate, flags, meta)
+			if err != nil {
 				s.log.Warn("imapimport: message skipped",
 					"job", job.ID, "folder", folder, "uid", uid, "err", err)
 				p.warn("message %d in %q could not be imported: %v", uid, folder, err)
@@ -271,6 +273,10 @@ func (s *Service) syncFolder(ctx context.Context, client *imapclient.Client, job
 			}
 			if err := s.recordItem(ctx, job.ID, folder, uid, uidValidity, mailboxID, sha); err != nil {
 				return err
+			}
+			// The target owner's autocomplete learns from the imported mail.
+			if err := store.NewAddressCache().Record(ctx, s.db, stored.ID); err != nil {
+				s.log.Warn("imapimport: address cache", "job", job.ID, "error", err)
 			}
 			imported[uid] = true
 			p.imported++

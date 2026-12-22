@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,6 +145,9 @@ type Importer struct {
 	Calendars *store.Calendars
 	Quotas    *store.Quotas
 	Users     *store.Users
+	// Log receives warnings for the best-effort steps, like the autocomplete
+	// cache, that must not fail an import that has already stored its mail.
+	Log *slog.Logger
 }
 
 // New builds an importer.
@@ -158,6 +162,7 @@ func New(db *sqlx.DB, blobs *blobstore.Store) *Importer {
 		Calendars: store.NewCalendars(),
 		Quotas:    store.NewQuotas(),
 		Users:     store.NewUsers(),
+		Log:       slog.Default(),
 	}
 }
 
@@ -510,11 +515,15 @@ func (im *Importer) writeBatch(ctx context.Context, plan Plan, sourceID int64, i
 		return stats, nil
 	}
 
+	var cached []int64
 	err := store.InTx(ctx, im.DB, func(tx *sqlx.Tx) error {
 		for _, w := range items {
-			done, err := im.writeItem(ctx, tx, sourceID, plan, w, quotaLimit)
+			done, messageID, err := im.writeItem(ctx, tx, sourceID, plan, w, quotaLimit)
 			if err != nil {
 				return err
+			}
+			if messageID != 0 {
+				cached = append(cached, messageID)
 			}
 			if done {
 				stats.add(w)
@@ -539,6 +548,14 @@ func (im *Importer) writeBatch(ctx context.Context, plan Plan, sourceID int64, i
 	})
 	if err != nil {
 		return Stats{}, err
+	}
+	// The composer's autocomplete learns from imported mail. The cache is
+	// updated after the batch commits and a failure is only a warning: the
+	// mail is stored, and a stale ranking is not worth rolling it back for.
+	for _, messageID := range cached {
+		if err := store.NewAddressCache().Record(ctx, im.DB, messageID); err != nil {
+			im.Log.Warn("pstimport: address cache", "error", err)
+		}
 	}
 	return stats, nil
 }
@@ -568,55 +585,57 @@ func (s *Stats) add(w WorkItem) {
 }
 
 // writeItem writes one item and records it in the dedupe ledger. It reports
-// false when the item was already imported.
-func (im *Importer) writeItem(ctx context.Context, tx *sqlx.Tx, sourceID int64, plan Plan, w WorkItem, quotaLimit int64) (bool, error) {
+// false when the item was already imported, and returns the id of the message
+// row it stored, zero for anything that is not a message, so the batch can
+// teach the autocomplete cache afterwards.
+func (im *Importer) writeItem(ctx context.Context, tx *sqlx.Tx, sourceID int64, plan Plan, w WorkItem, quotaLimit int64) (bool, int64, error) {
 	var seen bool
 	if err := tx.GetContext(ctx, &seen, `
 		SELECT EXISTS (SELECT 1 FROM pst_import_items WHERE source_id = $1 AND item_key = $2)`,
 		sourceID, w.Key); err != nil {
-		return false, fmt.Errorf("pstimport: checking %s: %w", w.Key, err)
+		return false, 0, fmt.Errorf("pstimport: checking %s: %w", w.Key, err)
 	}
 	if seen {
-		return false, nil
+		return false, 0, nil
 	}
 
 	switch w.Kind {
 	case "message":
 		if len(w.MIME) == 0 {
-			return false, nil
+			return false, 0, nil
 		}
 		mailboxID, err := im.Mailbox.EnsureNamed(ctx, im.DB, plan.Owner, w.Target)
 		if err != nil {
-			return false, fmt.Errorf("pstimport: preparing folder %q: %w", w.Target, err)
+			return false, 0, fmt.Errorf("pstimport: preparing folder %q: %w", w.Target, err)
 		}
 		digest, size, err := im.Blobs.Put(w.MIME)
 		if err != nil {
-			return false, fmt.Errorf("pstimport: storing message blob: %w", err)
+			return false, 0, fmt.Errorf("pstimport: storing message blob: %w", err)
 		}
 		var exists bool
 		if err := tx.GetContext(ctx, &exists, `
 			SELECT EXISTS (SELECT 1 FROM messages WHERE mailbox_id = $1 AND blob_sha256 = $2)`,
 			mailboxID, digest[:]); err != nil {
-			return false, fmt.Errorf("pstimport: checking for an existing message: %w", err)
+			return false, 0, fmt.Errorf("pstimport: checking for an existing message: %w", err)
 		}
 		if exists {
 			if _, err := im.record(ctx, tx, sourceID, w, "duplicate"); err != nil {
-				return false, err
+				return false, 0, err
 			}
-			return false, nil
+			return false, 0, nil
 		}
 
 		exceeded, err := im.Quotas.Exceeded(ctx, tx, plan.Owner, quotaLimit, size)
 		if err != nil {
-			return false, fmt.Errorf("pstimport: checking the quota: %w", err)
+			return false, 0, fmt.Errorf("pstimport: checking the quota: %w", err)
 		}
 		if exceeded {
-			return false, fmt.Errorf("pstimport: quota exceeded for %s", plan.Owner)
+			return false, 0, fmt.Errorf("pstimport: quota exceeded for %s", plan.Owner)
 		}
 
 		meta, err := mail.Describe(w.MIME)
 		if err != nil {
-			return false, nil
+			return false, 0, nil
 		}
 		date := w.Date
 		if date.IsZero() {
@@ -626,13 +645,15 @@ func (im *Importer) writeItem(ctx context.Context, tx *sqlx.Tx, sourceID int64, 
 		if w.Seen {
 			flags = append(flags, `\Seen`)
 		}
-		if _, err := im.Messages.InsertTx(ctx, tx, mailboxID, digest[:], size, date, flags, meta); err != nil {
-			return false, fmt.Errorf("pstimport: inserting message: %w", err)
+		stored, err := im.Messages.InsertTx(ctx, tx, mailboxID, digest[:], size, date, flags, meta)
+		if err != nil {
+			return false, 0, fmt.Errorf("pstimport: inserting message: %w", err)
 		}
 		if _, err := im.Quotas.Adjust(ctx, tx, plan.Owner, size, 1); err != nil {
-			return false, err
+			return false, 0, err
 		}
-		return im.record(ctx, tx, sourceID, w, w.Target)
+		done, err := im.record(ctx, tx, sourceID, w, w.Target)
+		return done, stored.ID, err
 
 	case "event":
 		event := w.Event
@@ -653,17 +674,18 @@ func (im *Importer) writeItem(ctx context.Context, tx *sqlx.Tx, sourceID int64, 
 			CreatedBy:  &createdBy,
 		})
 		if err != nil {
-			return false, fmt.Errorf("pstimport: inserting event %q: %w", event.Summary, err)
+			return false, 0, fmt.Errorf("pstimport: inserting event %q: %w", event.Summary, err)
 		}
-		return im.record(ctx, tx, sourceID, w, "calendar")
+		done, err := im.record(ctx, tx, sourceID, w, "calendar")
+		return done, 0, err
 
 	case "contact":
 		card := w.Card
 		if _, err := im.Books.GetContactByUID(ctx, tx, plan.AddressBookID, card.UID); err == nil {
 			if _, err := im.record(ctx, tx, sourceID, w, "addressbook"); err != nil {
-				return false, err
+				return false, 0, err
 			}
-			return false, nil
+			return false, 0, nil
 		}
 		vcard := w.VCard
 		if vcard == "" {
@@ -690,13 +712,15 @@ func (im *Importer) writeItem(ctx context.Context, tx *sqlx.Tx, sourceID int64, 
 		})
 		if err != nil {
 			if store.IsConflict(err) {
-				return im.record(ctx, tx, sourceID, w, "addressbook")
+				done, err := im.record(ctx, tx, sourceID, w, "addressbook")
+				return done, 0, err
 			}
-			return false, fmt.Errorf("pstimport: inserting contact %q: %w", card.DisplayName, err)
+			return false, 0, fmt.Errorf("pstimport: inserting contact %q: %w", card.DisplayName, err)
 		}
-		return im.record(ctx, tx, sourceID, w, "addressbook")
+		done, err := im.record(ctx, tx, sourceID, w, "addressbook")
+		return done, 0, err
 	}
-	return false, nil
+	return false, 0, nil
 }
 
 func (im *Importer) record(ctx context.Context, tx *sqlx.Tx, sourceID int64, w WorkItem, target string) (bool, error) {

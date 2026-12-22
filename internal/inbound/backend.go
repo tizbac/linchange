@@ -565,8 +565,9 @@ func (s *session) deliver(ctx context.Context, digest blobstore.Digest, size int
 				}
 			}
 		}
-		if _, err := s.backend.messages.Insert(ctx, s.backend.db, mbID, digest[:], size,
-			internalDate, mergeFlags(ownerFlags, outcome.Flags), meta); err != nil {
+		stored, err := s.backend.messages.Insert(ctx, s.backend.db, mbID, digest[:], size,
+			internalDate, mergeFlags(ownerFlags, outcome.Flags), meta)
+		if err != nil {
 			// The sender gets a temporary failure and will retry, but the
 			// operator needs to know why: without this the only symptom is a
 			// mailbox that never fills up.
@@ -584,6 +585,13 @@ func (s *session) deliver(ctx context.Context, digest blobstore.Digest, size int
 				EnhancedCode: smtp.EnhancedCode{4, 3, 0},
 				Message:      "unable to update quota",
 			}
+		}
+		// The composer's autocomplete learns from every message the account
+		// receives. A cache that cannot be updated is a warning, not a
+		// delivery failure: the mail is in the mailbox either way.
+		if err := store.NewAddressCache().Record(ctx, s.backend.db, stored.ID); err != nil {
+			s.backend.log.Warn("address cache: recording received message",
+				"owner", owner, "error", err)
 		}
 		// An automatic reply goes out after the message is stored, and only
 		// once the store has claimed the correspondent for this period.

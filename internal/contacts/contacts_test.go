@@ -564,3 +564,121 @@ func TestUpdateCardPreservingKeepsPropertiesItDoesNotModel(t *testing.T) {
 		}
 	}
 }
+
+// seedCache adds raw rows to the caller's autocomplete cache, the state the
+// migration backfill and the mail paths leave behind.
+func seedCache(t *testing.T, db *sqlx.DB, owner string, rows ...[5]any) {
+	t.Helper()
+	for _, row := range rows {
+		if _, err := db.ExecContext(context.Background(), `
+			INSERT INTO address_cache (owner, address, display_name, sent_count, total_count, last_used_at)
+			VALUES ($1, $2, $3, $4, $5, now())`, owner, row[0], row[1], row[2], row[3]); err != nil {
+			t.Fatalf("seeding cache: %v", err)
+		}
+	}
+}
+
+// The composer's suggestions merge the address books with the mail-history
+// cache: a card wins for an address both hold, and the usage figures — from
+// the cache — order the whole list, most-used-in-Sent first.
+func TestSuggestMergesMailHistoryWithContacts(t *testing.T) {
+	db := testdb.Migrated(t)
+	ctx := context.Background()
+	seedUser(t, db, "alice@example.com", false)
+	svc := contacts.New(db, nil)
+
+	book, err := svc.EnsurePersonal(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatalf("EnsurePersonal: %v", err)
+	}
+	if _, err := svc.CreateCard(ctx, "alice@example.com", book.ID, contacts.Input{
+		DisplayName: "Carolyn Contact",
+		Emails:      []contacts.Email{{Type: "work", Value: "carol@alpha.test"}},
+	}); err != nil {
+		t.Fatalf("CreateCard: %v", err)
+	}
+	seedCache(t, db, "alice@example.com",
+		[5]any{"carol@alpha.test", "Alpha Carol", 5, 5},
+		[5]any{"dave@alpha.test", "Alpha Dave", 1, 3},
+	)
+
+	got, err := svc.Suggest(ctx, "alice@example.com", "alpha", 15)
+	if err != nil {
+		t.Fatalf("Suggest: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("suggestions = %+v, want carol and dave exactly once each", got)
+	}
+	if got[0].Address != "carol@alpha.test" {
+		t.Errorf("first = %s, want carol first: she is the one most used in Sent", got[0].Address)
+	}
+	if got[0].DisplayName != "Carolyn Contact" {
+		t.Errorf("carol's name = %q, want the card's: a contact takes precedence", got[0].DisplayName)
+	}
+	if got[0].BookID != book.ID {
+		t.Errorf("carol's book = %d, want the personal book %d", got[0].BookID, book.ID)
+	}
+	if got[1].Address != "dave@alpha.test" || got[1].Source != "mail" {
+		t.Errorf("second = %+v, want dave from the mail cache", got[1])
+	}
+}
+
+// The cache is one account's correspondence: it may only ever surface in
+// that account's own suggestions.
+func TestSuggestIsScopedToTheCaller(t *testing.T) {
+	db := testdb.Migrated(t)
+	ctx := context.Background()
+	seedUser(t, db, "alice@example.com", false)
+	seedUser(t, db, "bob@example.com", false)
+	seedCache(t, db, "alice@example.com",
+		[5]any{"carol@alpha.test", "Carol Mail", 5, 5},
+	)
+
+	got, err := contacts.New(db, nil).Suggest(ctx, "bob@example.com", "alpha", 15)
+	if err != nil {
+		t.Fatalf("Suggest: %v", err)
+	}
+	if len(got) != 0 {
+		t.Errorf("bob's suggestions = %+v, want nothing: the cache is alice's", got)
+	}
+}
+
+// The context menu asks before offering "add to contacts": an address that
+// is already a card in a readable book is found, with the card the personal
+// book holds first, and an address nobody has is simply unknown.
+func TestKnownByAddress(t *testing.T) {
+	db := testdb.Migrated(t)
+	ctx := context.Background()
+	seedUser(t, db, "alice@example.com", false)
+	svc := contacts.New(db, nil)
+
+	book, err := svc.EnsurePersonal(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatalf("EnsurePersonal: %v", err)
+	}
+	if _, err := svc.CreateCard(ctx, "alice@example.com", book.ID, contacts.Input{
+		DisplayName: "Carolyn Contact",
+		Emails:      []contacts.Email{{Type: "work", Value: "carol@alpha.test"}},
+	}); err != nil {
+		t.Fatalf("CreateCard: %v", err)
+	}
+
+	entry, known, err := svc.KnownByAddress(ctx, "alice@example.com", " CAROL@Alpha.Test ")
+	if err != nil {
+		t.Fatalf("KnownByAddress: %v", err)
+	}
+	if !known {
+		t.Fatal("carol@alpha.test is a card in alice's personal book, want known")
+	}
+	if entry.DisplayName != "Carolyn Contact" || entry.BookID != book.ID {
+		t.Errorf("entry = %+v, want the personal book's card", entry)
+	}
+
+	_, known, err = svc.KnownByAddress(ctx, "alice@example.com", "nobody@alpha.test")
+	if err != nil {
+		t.Fatalf("KnownByAddress for a stranger: %v", err)
+	}
+	if known {
+		t.Error("a stranger is known, want unknown")
+	}
+}

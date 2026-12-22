@@ -103,4 +103,120 @@ func TestAddressBookVCardExport(t *testing.T) {
 	}
 }
 
+// The composer's suggest endpoint answers with the books merged with the
+// caller's own mail-history cache, and never with another account's cache:
+// the cache is one account's correspondence, scoped by its owner column.
+func TestContactSuggestEndpoint(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	alice := mailUser(t, srv, db, "alice@example.com")
+	bob := mailUser(t, srv, db, "bob@example.com")
 
+	seedCacheRow := func(owner, address, name string) {
+		t.Helper()
+		if _, err := db.Exec(`
+			INSERT INTO address_cache (owner, address, display_name, sent_count, total_count, last_used_at)
+			VALUES ($1, $2, $3, 4, 4, now())`, owner, address, name); err != nil {
+			t.Fatalf("seeding cache: %v", err)
+		}
+	}
+	seedCacheRow("alice@example.com", "carol@outside.example", "Carol Supplier")
+	seedCacheRow("bob@example.com", "dave@onlybob.example", "Dave Onlybob")
+
+	code, body := do(t, srv, http.MethodGet, "/api/v1/contacts/suggest?q=carol", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("suggest = %d %v, want 200", code, body)
+	}
+	suggestions, _ := body["suggestions"].([]any)
+	if len(suggestions) != 1 {
+		t.Fatalf("alice's suggestions = %+v, want exactly carol", suggestions)
+	}
+	first := suggestions[0].(map[string]any)
+	if first["address"] != "carol@outside.example" {
+		t.Errorf("address = %v, want carol", first["address"])
+	}
+	if source, _ := first["source"].(string); source != "mail" {
+		t.Errorf("source = %v, want the mail cache", source)
+	}
+
+	// Alice never sees the cache row that belongs to bob, and bob never sees
+	// alice's.
+	if code, body = do(t, srv, http.MethodGet, "/api/v1/contacts/suggest?q=dave", nil, alice); code != http.StatusOK {
+		t.Fatalf("suggest = %d %v, want 200", code, body)
+	}
+	if suggestions, _ := body["suggestions"].([]any); len(suggestions) != 0 {
+		t.Errorf("alice's suggestions for dave = %+v, want nothing: that is bob's cache", suggestions)
+	}
+	if code, body = do(t, srv, http.MethodGet, "/api/v1/contacts/suggest?q=dave", nil, bob); code != http.StatusOK {
+		t.Fatalf("suggest = %d %v, want 200", code, body)
+	}
+	if suggestions, _ := body["suggestions"].([]any); len(suggestions) != 1 {
+		t.Errorf("bob's suggestions for dave = %+v, want his own cache row", suggestions)
+	}
+
+	// And nobody anonymous.
+	if code, _ := do(t, srv, http.MethodGet, "/api/v1/contacts/suggest?q=carol", nil, nil); code != http.StatusUnauthorized {
+		t.Errorf("anonymous suggest = %d, want 401", code)
+	}
+}
+
+// The lookup endpoint is what the composer's context menu asks before
+// offering "add to contacts": the card an address already has, if the caller
+// can read it, and an honest "unknown" when it has none.
+func TestContactLookupEndpoint(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	alice := mailUser(t, srv, db, "alice@example.com")
+
+	code, body := do(t, srv, http.MethodGet, "/api/v1/address-books/", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("listing books = %d %v, want 200", code, body)
+	}
+	books, _ := body["books"].([]any)
+	if len(books) == 0 {
+		t.Fatal("alice has no personal book")
+	}
+	bookID := int64(num(books[0].(map[string]any), "id"))
+
+	code, body = do(t, srv, http.MethodPost,
+		"/api/v1/address-books/"+itoa(bookID)+"/contacts", map[string]any{
+			"displayName": "Carol Supplier",
+			"emails":      []map[string]string{{"value": "carol@outside.example"}},
+		}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("creating card = %d %v, want 201", code, body)
+	}
+
+	code, body = do(t, srv, http.MethodGet,
+		"/api/v1/contacts/lookup?address=CAROL@outside.example", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("lookup = %d %v, want 200", code, body)
+	}
+	if known, _ := body["known"].(bool); !known {
+		t.Errorf("known = %v, want true for a card in alice's personal book", body["known"])
+	}
+	contact, _ := body["contact"].(map[string]any)
+	if contact == nil {
+		t.Fatalf("lookup returned no contact: %v", body)
+	}
+	if name, _ := contact["displayName"].(string); name != "Carol Supplier" {
+		t.Errorf("displayName = %v, want the card's", contact["displayName"])
+	}
+
+	code, body = do(t, srv, http.MethodGet,
+		"/api/v1/contacts/lookup?address=stranger@outside.example", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("lookup = %d %v, want 200", code, body)
+	}
+	if known, _ := body["known"].(bool); known {
+		t.Error("a stranger is known, want false")
+	}
+	if _, ok := body["contact"]; ok {
+		t.Errorf("lookup carries a contact for a stranger: %v", body)
+	}
+
+	if code, _ := do(t, srv, http.MethodGet,
+		"/api/v1/contacts/lookup?address=carol@outside.example", nil, nil); code != http.StatusUnauthorized {
+		t.Errorf("anonymous lookup = %d, want 401", code)
+	}
+}

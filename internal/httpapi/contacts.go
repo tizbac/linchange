@@ -54,6 +54,14 @@ func (s *Server) mountContacts(r chi.Router) {
 		// The composer and the meeting form both call this: one search over
 		// every book the caller can read, with the source named.
 		r.Get("/search", s.handleContactSearch)
+		// The composer's autocomplete: the books merged with the caller's
+		// mail-history cache, most-used-in-Sent first. The cache is the
+		// caller's own, keyed by owner, so it can only ever surface addresses
+		// the caller has already exchanged mail with.
+		r.Get("/suggest", s.handleContactSuggest)
+		// An exact-address lookup: whether an address the user typed is
+		// already a card in a book the caller can read, and which one.
+		r.Get("/lookup", s.handleContactLookup)
 	})
 }
 
@@ -303,6 +311,31 @@ func (s *Server) handleContactSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{"suggestions": suggestions})
+}
+
+func (s *Server) handleContactSuggest(w http.ResponseWriter, r *http.Request) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	suggestions, err := s.contacts.Suggest(r.Context(), Principal(r.Context()).Address,
+		r.URL.Query().Get("q"), limit)
+	if err != nil {
+		s.writeContactError(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]any{"suggestions": suggestions})
+}
+
+func (s *Server) handleContactLookup(w http.ResponseWriter, r *http.Request) {
+	entry, known, err := s.contacts.KnownByAddress(r.Context(), Principal(r.Context()).Address,
+		r.URL.Query().Get("address"))
+	if err != nil {
+		s.writeContactError(w, err)
+		return
+	}
+	body := map[string]any{"known": known}
+	if known {
+		body["contact"] = entry
+	}
+	s.writeJSON(w, http.StatusOK, body)
 }
 
 // --- sharing -------------------------------------------------------------

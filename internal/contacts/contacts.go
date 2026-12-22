@@ -123,7 +123,11 @@ type Recipient struct {
 type Service struct {
 	db    *sqlx.DB
 	books *store.AddressBooks
-	log   *slog.Logger
+	// addresses is the composer's autocomplete cache: the addresses the caller
+	// has seen across its own mail. The books answer "who do I know"; the
+	// cache answers "who do I write to", and Suggest merges the two.
+	addresses *store.AddressCache
+	log       *slog.Logger
 }
 
 // New builds the service.
@@ -131,7 +135,7 @@ func New(db *sqlx.DB, log *slog.Logger) *Service {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Service{db: db, books: store.NewAddressBooks(), log: log}
+	return &Service{db: db, books: store.NewAddressBooks(), addresses: store.NewAddressCache(), log: log}
 }
 
 // EnsurePersonal returns the caller's personal book, creating it if needed.
@@ -1096,6 +1100,148 @@ func (s *Service) Search(ctx context.Context, owner, query string, limit int) ([
 	return out, nil
 }
 
+// Suggest is the composer's autocomplete: the address books merged with the
+// caller's mail-history cache.
+//
+// A card wins over the cache for the same address — the name and the book are
+// what the user wrote, and the cache only ever carries what a header carried.
+// The ordering is the one the composer asks for: the addresses used most in
+// Sent first, then total usage, then the most recent, then alphabetically —
+// cards included, so a correspondent the user writes to daily outranks a
+// directory entry nobody has written to.
+//
+// Both halves are scoped to the caller: the books through the same access
+// rules Search applies, and the cache by its owner column, so neither half can
+// surface an address the caller has no business seeing.
+func (s *Service) Suggest(ctx context.Context, owner, query string, limit int) ([]Suggestion, error) {
+	if strings.TrimSpace(query) == "" {
+		return nil, nil
+	}
+	if limit <= 0 || limit > 50 {
+		limit = 15
+	}
+	owner = strings.ToLower(strings.TrimSpace(owner))
+
+	cardHits, err := s.Search(ctx, owner, query, limit*2)
+	if err != nil {
+		return nil, err
+	}
+	cacheHits, err := s.addresses.Suggest(ctx, s.db, owner, query, limit*2)
+	if err != nil {
+		return nil, err
+	}
+
+	type ranked struct {
+		sug   Suggestion
+		sent  int
+		total int
+		last  time.Time
+	}
+	byAddress := make(map[string]*ranked, len(cardHits)+len(cacheHits))
+	for _, hit := range cacheHits {
+		address := strings.ToLower(hit.Address)
+		byAddress[address] = &ranked{
+			sug:   Suggestion{Address: address, DisplayName: hit.DisplayName, Source: "mail"},
+			sent:  hit.SentCount,
+			total: hit.TotalCount,
+			last:  hit.LastUsedAt,
+		}
+	}
+	for _, hit := range cardHits {
+		entry, ok := byAddress[hit.Address]
+		if !ok {
+			entry = &ranked{sug: hit}
+			byAddress[hit.Address] = entry
+		}
+		// The card replaces the cached suggestion for the address: its name
+		// and its book are the ones the user chose.
+		entry.sug = hit
+	}
+
+	// The cards may be addresses the cache never saw ranked for — and the
+	// cache's figures are what order the whole list by — so read the counters
+	// for every address in the merge in one go. A missing row is zero usage.
+	if len(byAddress) > 0 {
+		addresses := make([]string, 0, len(byAddress))
+		for address := range byAddress {
+			addresses = append(addresses, address)
+		}
+		counters, err := s.addresses.Counters(ctx, s.db, owner, addresses)
+		if err != nil {
+			// The merge still works without the figures; it just ranks the
+			// cards alphabetically. A warning, never a failed suggestion.
+			s.log.Warn("contacts: could not read usage counters for suggestions", "owner", owner, "error", err)
+		} else {
+			for address, entry := range byAddress {
+				if counter, ok := counters[address]; ok {
+					entry.sent, entry.total, entry.last = counter.SentCount, counter.TotalCount, counter.LastUsedAt
+				}
+			}
+		}
+	}
+
+	out := make([]ranked, 0, len(byAddress))
+	for _, entry := range byAddress {
+		out = append(out, *entry)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].sent != out[j].sent {
+			return out[i].sent > out[j].sent
+		}
+		if out[i].total != out[j].total {
+			return out[i].total > out[j].total
+		}
+		if !out[i].last.Equal(out[j].last) {
+			return out[i].last.After(out[j].last)
+		}
+		left := strings.ToLower(out[i].sug.DisplayName + "\x00" + out[i].sug.Address)
+		right := strings.ToLower(out[j].sug.DisplayName + "\x00" + out[j].sug.Address)
+		return left < right
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	suggestions := make([]Suggestion, len(out))
+	for i, entry := range out {
+		suggestions[i] = entry.sug
+	}
+	return suggestions, nil
+}
+
+// KnownByAddress finds the card an address already has, among the books the
+// owner can read, the personal book first. It is what the composer's context
+// menu asks before offering "add to contacts": an address that is already a
+// card is shown, not added again.
+//
+// The second result is false when no readable book holds the address, which
+// is not an error — the caller decides what "unknown" means.
+func (s *Service) KnownByAddress(ctx context.Context, owner, address string) (Entry, bool, error) {
+	address = strings.ToLower(strings.TrimSpace(address))
+	if address == "" {
+		return Entry{}, false, nil
+	}
+	books, err := s.Books(ctx, owner)
+	if err != nil {
+		return Entry{}, false, err
+	}
+	sort.SliceStable(books, func(i, j int) bool {
+		return scopePriority(books[i].Scope) < scopePriority(books[j].Scope)
+	})
+	for _, book := range books {
+		row, err := s.books.FindContactByEmail(ctx, s.db, book.ID, address)
+		if err == nil {
+			return toEntry(row), true, nil
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			// One book that cannot be read must not hide the others; the
+			// loop continues and only a real failure on every book surfaces.
+			s.log.Warn("contacts: could not look an address up in a book",
+				"book", book.ID, "address", address, "error", err)
+		}
+	}
+	return Entry{}, false, nil
+}
+
 // AddRecipients adds the addresses a message was sent to to the sender's
 // personal book. It never replaces an existing card: the user's own card, with
 // whatever they wrote on it, is not improved by a name that arrived in a To
@@ -1439,7 +1585,18 @@ func rowFromCard(bookID int64, card vcard.Card) (store.AddressContact, error) {
 	if len(emails) > 0 {
 		primary = strings.TrimSpace(emails[0])
 	}
-	search := strings.ToLower(strings.Join(append(append([]string{display, organization, title}, emails...), phones...), "\n"))
+	// The structured name goes into the projection as well: a card imported
+	// from a vCard can carry its name only as N components, with no formatted
+	// name at all, and the composer has to find it by first or last name just
+	// as it finds a card the web form wrote.
+	searchParts := []string{display, organization, title}
+	if n := card.Name(); n != nil {
+		searchParts = append(searchParts, n.GivenName, n.FamilyName, n.AdditionalName,
+			n.HonorificPrefix, n.HonorificSuffix)
+	}
+	searchParts = append(searchParts, emails...)
+	searchParts = append(searchParts, phones...)
+	search := strings.ToLower(strings.Join(searchParts, "\n"))
 
 	return store.AddressContact{
 		BookID:       bookID,
