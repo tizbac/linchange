@@ -342,7 +342,17 @@ func anthropicEndpoint(base string) string {
 	if strings.TrimSpace(base) == "" {
 		base = defaultAnthropicBase
 	}
-	return joinURL(base, "/v1/messages")
+	base = strings.TrimRight(base, "/")
+	if strings.HasSuffix(base, "/messages") {
+		return base
+	}
+	// A base that already names the version gets the path appended to it;
+	// one that does not gets the full /v1/messages, so a gateway behind
+	// https://host/v1 is not sent to /v1/v1/messages.
+	if strings.HasSuffix(base, "/v1") {
+		return base + "/messages"
+	}
+	return base + "/v1/messages"
 }
 
 // anthropicMessages converts the canonical conversation into the Anthropic
