@@ -47,6 +47,7 @@ import (
 	"github.com/linchange/linchange/internal/delivery"
 	"github.com/linchange/linchange/internal/dnscheck"
 	"github.com/linchange/linchange/internal/eas"
+	"github.com/linchange/linchange/internal/embeddings"
 	"github.com/linchange/linchange/internal/ews"
 	"github.com/linchange/linchange/internal/files"
 	"github.com/linchange/linchange/internal/healthcheck"
@@ -92,6 +93,13 @@ type Server struct {
 	// ai reads the organizations' assistant configurations: the provider, the
 	// endpoint and the sealed API key the chat endpoint streams through.
 	ai *ai.Repo
+	// aiChats stores the conversations: the chats and their messages, per
+	// signed-in address, written incrementally as answers stream.
+	aiChats *ai.Chats
+	// embeddings is the index behind AI search: message and file vectors in
+	// PostgreSQL with pgvector, built by a background queue that never runs on
+	// a request's goroutine. It is off unless the deployment says otherwise.
+	embeddings *embeddings.Service
 	// mailAttachmentLinkBytes is the total attachment size above which the
 	// composer stores files in the drive and adds public links to the message.
 	mailAttachmentLinkBytes int64
@@ -623,6 +631,40 @@ If you did not ask for this, you can ignore this message.
 		healthChecker = &healthcheck.Checker{RelayOutboundIP: cfg.Health.RelayOutboundIP}
 	}
 
+	// The AI repository carries the deployment's server-wide assistant
+	// endpoint, from the configuration file: the layer below the
+	// organizations, for accounts whose organization configured nothing.
+	aiRepo := ai.NewRepo(opts.DB, cfg.Auth.EncryptionKey)
+	aiRepo.SetServerWide(ai.OrgConfig{
+		Provider: strings.ToLower(strings.TrimSpace(cfg.AI.Assistant.Provider)),
+		BaseURL:  cfg.AI.Assistant.BaseURL,
+		Model:    cfg.AI.Assistant.Model,
+		APIKey:   cfg.AI.Assistant.APIKey,
+		Enabled:  true,
+	})
+
+	// The embeddings index behind AI search. Its model resolves per owner:
+	// the organization's override when it set one, the deployment's default
+	// otherwise. The queue itself is started by StartEmbeddings, with the
+	// server's context — it is background work, and it stays off the request
+	// path entirely.
+	embCfg := embeddings.Config{
+		Mode:          cfg.AI.Embeddings,
+		URL:           cfg.AI.EmbeddingURL,
+		APIKey:        cfg.AI.EmbeddingAPIKey,
+		Model:         cfg.AI.EmbeddingModel,
+		Dimensions:    cfg.AI.EmbeddingDimensions,
+		ContextTokens: cfg.AI.EmbeddingContextTokens,
+		ModelForOwner: func(ctx context.Context, owner string) string {
+			cfg, err := aiRepo.ResolveForAddress(ctx, owner)
+			if err != nil {
+				return ""
+			}
+			return cfg.EmbeddingModel
+		},
+	}
+	embeddingsService := embeddings.New(opts.DB, embCfg, mailService, driveService, log)
+
 	return &Server{
 		db:                      opts.DB,
 		log:                     log,
@@ -634,7 +676,9 @@ If you did not ask for this, you can ignore this message.
 		sessions:                sessions,
 		policies:                pol,
 		mail:                    mailService,
-		ai:                      ai.NewRepo(opts.DB, cfg.Auth.EncryptionKey),
+		ai:                      aiRepo,
+		aiChats:                 ai.NewChats(opts.DB),
+		embeddings:              embeddingsService,
 		calendar:                calService,
 		caldav:                  caldavServer,
 		autodiscover:            autodiscoverService,
@@ -1315,6 +1359,15 @@ func secondsUntil(t time.Time) int64 {
 // StartDriveMaintenance permanently removes trash that has sat past its
 // retention window. The first pass runs immediately so a server that was
 // offline for a while catches up on its first request cycle, then once a day.
+// StartEmbeddings brings the AI search index up, with the server's context.
+// It is a no-op when the deployment left the index off, and it never fails the
+// server: an index that cannot start reports why and stays out of the way.
+func (s *Server) StartEmbeddings(ctx context.Context) {
+	if s.embeddings != nil {
+		s.embeddings.Start(ctx)
+	}
+}
+
 func (s *Server) StartDriveMaintenance(ctx context.Context) {
 	if s.drive == nil {
 		return

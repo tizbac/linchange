@@ -1350,6 +1350,44 @@ type SearchResult struct {
 // Search finds names across the caller's own drive and the trees shared with
 // them. It is one recursive query over the roots those grants name, so a deep
 // folder is found without walking every folder in Go.
+// FilesByIDs returns the owner's live files for the given ids, in the order
+// given: the AI search ranks by meaning, and the listing the browser shows has
+// to keep that order. Ids the owner cannot see — or files that have been
+// deleted or trashed since — are simply absent.
+func (s *Service) FilesByIDs(ctx context.Context, owner string, ids []int64) ([]store.DriveFile, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.db.QueryxContext(ctx, `
+		SELECT f.id, f.folder_id, f.name, f.mime, f.size, f.blob_sha256, f.created_by,
+		       f.created_at, f.updated_at, f.trashed_at
+		FROM drive_files f
+		JOIN drive_folders df ON df.id = f.folder_id
+		WHERE df.owner = $1 AND f.trashed_at IS NULL AND f.id = ANY($2)`, owner, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byID := make(map[int64]store.DriveFile, len(ids))
+	for rows.Next() {
+		var row store.DriveFile
+		if err := rows.StructScan(&row); err != nil {
+			return nil, err
+		}
+		byID[row.ID] = row
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]store.DriveFile, 0, len(ids))
+	for _, id := range ids {
+		if f, ok := byID[id]; ok {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
 func (s *Service) Search(ctx context.Context, owner, query string, limit int) (SearchResult, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {

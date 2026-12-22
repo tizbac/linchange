@@ -10,7 +10,7 @@ import (
 )
 
 // scriptedProvider plays one canned round per call and records the conversation
-// each round was given, so a test can assert what the loop fed back.
+// each round was given, so a test can assert what the leg was fed.
 type scriptedProvider struct {
 	rounds []func(emit func(ai.Event) error) error
 	given  [][]ai.Msg
@@ -28,31 +28,16 @@ func (p *scriptedProvider) Stream(ctx context.Context, cfg ai.OrgConfig, system 
 	return round(emit)
 }
 
-// recordingExecutor answers every call with a canned result and records what
-// it was asked.
-type recordingExecutor struct {
-	calls []ai.ToolCall
-	err   error
-}
-
-func (e *recordingExecutor) Execute(ctx context.Context, owner string, call ai.ToolCall) (string, error) {
-	e.calls = append(e.calls, call)
-	if e.err != nil {
-		return "", e.err
-	}
-	return "result for " + call.Name, nil
-}
-
 func textEvent(text string) ai.Event { return ai.Event{Type: "delta", Text: text} }
 
 func toolEvent(id, name, args string) ai.Event {
 	return ai.Event{Type: "tool_call", Call: ai.ToolCall{ID: id, Name: name, Arguments: args}}
 }
 
-// The loop streams the model's answer, executes the tool calls it asks for,
-// feeds the results back and streams again: the user sees the tool call and
-// its result as events, and the second round is given the whole exchange.
-func TestAgentRunsToolRounds(t *testing.T) {
+// A leg streams the model's output and hands back the tool calls it asked for:
+// the server runs no tools — the calls go to the browser, which answers them
+// against the user's own session and sends the results back as the next leg.
+func TestRunLegStreamsAndCollectsCalls(t *testing.T) {
 	provider := &scriptedProvider{
 		rounds: []func(func(ai.Event) error) error{
 			func(emit func(ai.Event) error) error {
@@ -61,122 +46,130 @@ func TestAgentRunsToolRounds(t *testing.T) {
 				}
 				return emit(toolEvent("call_1", "search_mail", `{"query":"invoice"}`))
 			},
+		},
+	}
+
+	var events []ai.Event
+	msgs := []ai.Msg{
+		{Role: "user", Content: "find the invoices"},
+		{Role: "assistant", Content: "earlier answer", ToolCalls: []ai.ToolCall{
+			{ID: "call_0", Name: "read_mail", Arguments: `{"id":9}`},
+		}},
+		{Role: "tool", Content: "the message", ToolCallID: "call_0", ToolName: "read_mail"},
+	}
+	calls, err := ai.RunLeg(context.Background(), provider, ai.OrgConfig{}, "system", msgs,
+		func(ev ai.Event) error {
+			events = append(events, ev)
+			return nil
+		})
+	if err != nil {
+		t.Fatalf("RunLeg: %v", err)
+	}
+
+	var kinds []string
+	for _, ev := range events {
+		kinds = append(kinds, ev.Type)
+	}
+	if strings.Join(kinds, ",") != "delta,tool_call" {
+		t.Errorf("events = %v, want delta, tool_call", kinds)
+	}
+	if len(calls) != 1 || calls[0].ID != "call_1" || calls[0].Name != "search_mail" {
+		t.Errorf("calls = %+v, want the search_mail invocation with its id", calls)
+	}
+
+	// The leg was given the whole stored conversation — tool turns included —
+	// and the tool schema, so the browser knows what it may call.
+	if len(provider.given) != 1 || len(provider.given[0]) != 3 {
+		t.Fatalf("given = %+v, want the three stored messages", provider.given)
+	}
+	if provider.given[0][2].Role != "tool" || provider.given[0][2].ToolCallID != "call_0" {
+		t.Errorf("tool turn = %+v, want it carried through", provider.given[0][2])
+	}
+	if len(provider.given[0][1].ToolCalls) != 1 {
+		t.Errorf("assistant turn = %+v, want its calls carried through", provider.given[0][1])
+	}
+}
+
+// The answer without tools is just the stream: no calls come back, and the leg
+// ends when the model does.
+func TestRunLegPlainAnswer(t *testing.T) {
+	provider := &scriptedProvider{
+		rounds: []func(func(ai.Event) error) error{
 			func(emit func(ai.Event) error) error {
 				return emit(textEvent("Found three invoices."))
 			},
 		},
 	}
-	executor := &recordingExecutor{}
-
-	var events []ai.Event
-	err := ai.Run(context.Background(), provider, ai.OrgConfig{}, "alice@example.com",
-		"system", []ai.Msg{{Role: "user", Content: "earlier question"}, {Role: "assistant", Content: "earlier answer"}},
-		"find the invoices", executor, func(ev ai.Event) error {
-			events = append(events, ev)
-			return nil
-		})
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-
-	// The event stream: text, the tool call, its result, the final text.
-	var kinds []string
-	for _, ev := range events {
-		kinds = append(kinds, ev.Type)
-	}
-	if strings.Join(kinds, ",") != "delta,tool_call,tool_result,delta" {
-		t.Errorf("events = %v, want delta, tool_call, tool_result, delta", kinds)
-	}
-	if events[2].Text != "search_mail" || events[2].Result != "result for search_mail" {
-		t.Errorf("tool_result = %+v, want the executor's result", events[2])
-	}
-	if len(executor.calls) != 1 || executor.calls[0].Name != "search_mail" {
-		t.Errorf("executor calls = %+v, want one search_mail", executor.calls)
-	}
-
-	// The second round saw the history, the prompt, the assistant's tool call
-	// and the tool result — the whole exchange, in order.
-	if len(provider.given) != 2 {
-		t.Fatalf("rounds = %d, want 2", len(provider.given))
-	}
-	second := provider.given[1]
-	if len(second) != 5 {
-		t.Fatalf("second round messages = %d, want 5", len(second))
-	}
-	if second[0].Content != "earlier question" || second[1].Content != "earlier answer" {
-		t.Errorf("history misplaced: %+v", second[:2])
-	}
-	if second[2].Content != "find the invoices" {
-		t.Errorf("prompt misplaced: %+v", second[2])
-	}
-	if len(second[3].ToolCalls) != 1 || second[3].ToolCalls[0].ID != "call_1" {
-		t.Errorf("assistant turn = %+v, want the tool call echoed back", second[3])
-	}
-	toolMsg := second[4]
-	if toolMsg.Role != "tool" || toolMsg.ToolCallID != "call_1" || toolMsg.Content != "result for search_mail" {
-		t.Errorf("tool message = %+v, want the result fed back under the call's id", toolMsg)
-	}
-
-	// Both rounds were offered the mailbox tools.
-	for i, tools := range provider.tools {
-		if len(tools) != 3 {
-			t.Errorf("round %d offered %d tools, want 3", i, len(tools))
-		}
-	}
-}
-
-// A tool that fails is answered to the model as an error string: the answer
-// continues, and the model can retry or explain, rather than the whole run
-// dying on one bad call.
-func TestAgentAnswersAFailedTool(t *testing.T) {
-	provider := &scriptedProvider{
-		rounds: []func(func(ai.Event) error) error{
-			func(emit func(ai.Event) error) error {
-				return emit(toolEvent("call_1", "read_mail", `{"id":99}`))
-			},
-			func(emit func(ai.Event) error) error {
-				return emit(textEvent("That message is gone."))
-			},
-		},
-	}
-	executor := &recordingExecutor{err: errors.New("no such thing")}
-
-	var results []string
-	err := ai.Run(context.Background(), provider, ai.OrgConfig{}, "alice@example.com", "system",
-		nil, "read message 99", executor, func(ev ai.Event) error {
-			if ev.Type == "tool_result" {
-				results = append(results, ev.Result)
+	var answer strings.Builder
+	calls, err := ai.RunLeg(context.Background(), provider, ai.OrgConfig{}, "system",
+		[]ai.Msg{{Role: "user", Content: "how many?"}},
+		func(ev ai.Event) error {
+			if ev.Type == "delta" {
+				answer.WriteString(ev.Text)
 			}
 			return nil
 		})
 	if err != nil {
-		t.Fatalf("Run: %v", err)
+		t.Fatalf("RunLeg: %v", err)
 	}
-	if len(results) != 1 || !strings.Contains(results[0], "no such thing") {
-		t.Errorf("tool results = %v, want the failure reported to the model", results)
+	if answer.String() != "Found three invoices." {
+		t.Errorf("answer = %q", answer.String())
 	}
-	if len(provider.given) != 2 || provider.given[1][2].Role != "tool" ||
-		!strings.Contains(provider.given[1][2].Content, "error:") {
-		t.Errorf("second round = %+v, want the error fed back", provider.given)
+	if len(calls) != 0 {
+		t.Errorf("calls = %+v, want none", calls)
 	}
 }
 
-// The bound on tool rounds is what keeps a confused model from looping on the
-// user's bill: after it, the run ends with an error rather than a round nine.
-func TestAgentStopsAtTheRoundBound(t *testing.T) {
-	provider := &scriptedProvider{}
-	for i := 0; i < ai.MaxToolRounds+2; i++ {
-		provider.rounds = append(provider.rounds, func(emit func(ai.Event) error) error {
-			return emit(toolEvent("call", "list_mail", `{"folder":"INBOX"}`))
-		})
+// The provider's failure ends the leg: the handler stores what was reached and
+// reports the error, rather than the loop retrying on the server.
+func TestRunLegCarriesTheFailure(t *testing.T) {
+	provider := &scriptedProvider{
+		rounds: []func(func(ai.Event) error) error{
+			func(emit func(ai.Event) error) error {
+				return errors.New("the provider is down")
+			},
+		},
 	}
-	executor := &recordingExecutor{}
-	err := ai.Run(context.Background(), provider, ai.OrgConfig{}, "alice@example.com", "system",
-		nil, "loop forever", executor, func(ai.Event) error { return nil })
-	if err == nil || !strings.Contains(err.Error(), "tool rounds") {
-		t.Fatalf("Run = %v, want the round-bound error", err)
+	_, err := ai.RunLeg(context.Background(), provider, ai.OrgConfig{}, "system", nil,
+		func(ai.Event) error { return nil })
+	if err == nil || !strings.Contains(err.Error(), "down") {
+		t.Fatalf("RunLeg = %v, want the provider's failure", err)
 	}
-	if len(provider.given) != ai.MaxToolRounds {
-		t.Errorf("rounds streamed = %d, want the bound %d", len(provider.given), ai.MaxToolRounds)
+}
+
+// The tools the model is offered are the ones the browser runs: mail, calendar
+// and address book, and nothing the server executes on its own.
+func TestToolDefsAreTheClientTools(t *testing.T) {
+	defs := ai.ToolDefs()
+	if len(defs) != 12 {
+		t.Fatalf("tools = %d, want 12", len(defs))
 	}
+	want := map[string]bool{
+		"search_mail": true, "read_mail": true, "list_mail": true,
+		"list_events": true, "read_event": true, "create_event": true, "update_event": true,
+		"list_contacts": true, "search_contacts": true, "read_contact": true,
+		"create_contact": true, "update_contact": true,
+	}
+	for _, def := range defs {
+		if !want[def.Name] {
+			t.Errorf("unexpected tool %q", def.Name)
+		}
+		if len(def.Parameters) == 0 {
+			t.Errorf("tool %q carries no schema", def.Name)
+		}
+	}
+	for name := range want {
+		if !hasTool(defs, name) {
+			t.Errorf("tool %q is missing", name)
+		}
+	}
+}
+
+func hasTool(defs []ai.ToolDef, name string) bool {
+	for _, def := range defs {
+		if def.Name == name {
+			return true
+		}
+	}
+	return false
 }

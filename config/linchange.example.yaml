@@ -426,6 +426,47 @@ health:
   # checkip.dyndns.org reports.
   relay_outbound_ip: ""
 
+# The mail assistant and the AI search index.
+#
+# The assistant has two layers: each organization's administrators write their
+# own endpoint in the administration pages, and the server-wide endpoint below
+# governs every account whose organization configured nothing. A user holding
+# their own key in their browser is above both — that key never reaches the
+# server — but on the server the organization wins over the deployment.
+ai:
+  # The server-wide assistant endpoint, in the shape an organization's
+  # administrators write: an empty provider disables the layer.
+  assistant:
+    provider: ""        # openai or anthropic
+    base_url: ""        # e.g. https://api.openai.com/v1
+    model: ""
+    api_key: ""
+
+  # Where the embeddings for AI search come from:
+  #   off            — the index is not built and AI search is unavailable.
+  #   builtin        — the linchange-ai service on this host: llama.cpp
+  #                    running the embeddinggemma model under its own systemd
+  #                    unit, so a crash restarts without this server noticing
+  #                    and the index resumes where it left off.
+  #   http(s)://…    — an OpenAI-compatible embeddings endpoint: a remote
+  #                    llama.cpp server or a gateway of your choice.
+  embeddings: off
+  # Overrides the address the builtin service listens on (builtin mode only).
+  embedding_url: ""
+  # Authenticates against the endpoint in url mode; builtin needs no key.
+  embedding_api_key: ""
+  # The deployment's default embedding model; each organization may override
+  # it with its own.
+  embedding_model: embeddinggemma-2
+  # The vector width the index stores. It must match the model:
+  # embeddinggemma-2 produces 768. Changing it means rebuilding the index,
+  # which the administration page reports until it happens.
+  embedding_dimensions: 768
+  # The model's context window in tokens: longer text is split into partially
+  # overlapping chunks whose vectors are averaged. embeddinggemma-2 embeds
+  # 8192 tokens, estimated at three characters each, on the safe side.
+  embedding_context_tokens: 8192
+
 logging:
   level: info
   format: json

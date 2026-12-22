@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/mail"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -55,6 +56,7 @@ func (c *Config) Validate() error {
 	v.validateWebRTC()
 	v.validateHealth()
 	v.validateFiles()
+	v.validateAI()
 	v.validateLog()
 
 	if len(v.problems) > 0 {
@@ -689,6 +691,47 @@ func (v *validator) validateFiles() {
 	if c.Mail.AttachmentLinkThresholdBytes < 0 {
 		v.addf("mail.attachment_link_threshold_bytes must not be negative")
 	}
+}
+
+func (v *validator) validateAI() {
+	c := v.server()
+	switch p := c.AI.Assistant.Provider; p {
+	case "":
+	case "openai", "anthropic":
+		if strings.TrimSpace(c.AI.Assistant.Model) == "" {
+			v.addf("ai.assistant.model is required when ai.assistant.provider is set")
+		}
+	default:
+		v.addf("ai.assistant.provider %q must be openai, anthropic, or empty", p)
+	}
+
+	switch e := strings.TrimSpace(c.AI.Embeddings); {
+	case e == "" || e == "off" || e == "builtin":
+	case strings.HasPrefix(e, "http://"), strings.HasPrefix(e, "https://"):
+		if !validEndpointURL(e) {
+			v.addf("ai.embeddings %q is not a valid URL", e)
+		}
+	default:
+		v.addf("ai.embeddings %q must be off, builtin, or an http(s) URL", e)
+	}
+	if c.AI.EmbeddingDimensions < 0 {
+		v.addf("ai.embedding_dimensions must not be negative, got %d", c.AI.EmbeddingDimensions)
+	}
+	if c.AI.EmbeddingContextTokens < 0 {
+		v.addf("ai.embedding_context_tokens must not be negative, got %d", c.AI.EmbeddingContextTokens)
+	}
+	if strings.TrimSpace(c.AI.EmbeddingURL) != "" && !validEndpointURL(c.AI.EmbeddingURL) {
+		v.addf("ai.embedding_url %q is not a valid URL", c.AI.EmbeddingURL)
+	}
+}
+
+// validEndpointURL reports whether s parses as an http or https endpoint.
+func validEndpointURL(s string) bool {
+	u, err := url.Parse(s)
+	if err != nil {
+		return false
+	}
+	return u.Scheme == "http" || u.Scheme == "https"
 }
 
 func (v *validator) validateLog() {

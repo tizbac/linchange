@@ -324,6 +324,10 @@ func mountAdminRoutes(r chi.Router, s *Server) {
 	// see the adminHealth handler for what happens when no round has
 	// completed yet.
 	r.Get("/health", s.adminHealth)
+
+	// The AI search index: whether it is on and can run, what it runs with,
+	// and where the queue stands. It carries no key and no mail.
+	r.Get("/ai/embeddings", s.handleAdminEmbeddingsStatus)
 }
 
 // --- domains ---
@@ -1879,22 +1883,22 @@ type userView struct {
 
 func viewUser(u admin.UserView) userView {
 	return userView{
-		Address:            u.Address,
-		AddressLocal:       u.AddressLocal,
-		Source:             string(u.Source),
-		DisplayName:        u.DisplayName,
-		Enabled:            u.Enabled,
-		MailboxEnabled:     u.MailboxEnabled,
-		IsDomainAdmin:      u.IsDomainAdmin,
-		QuotaBytes:         u.QuotaBytes,
-		DailySendLimit:     u.DailySendLimit,
-		Timezone:           u.Timezone,
-		Language:           u.Language,
-		RecoveryEmail:      u.RecoveryEmail,
-		MustChangePassword: u.MustChangePassword,
-		CreatedAt:          u.CreatedAt.UTC().Format(time.RFC3339),
-		QuotaUsedBytes:     u.QuotaUsedBytes,
-		QuotaMessageCount:  u.QuotaMessageCount,
+		Address:                 u.Address,
+		AddressLocal:            u.AddressLocal,
+		Source:                  string(u.Source),
+		DisplayName:             u.DisplayName,
+		Enabled:                 u.Enabled,
+		MailboxEnabled:          u.MailboxEnabled,
+		IsDomainAdmin:           u.IsDomainAdmin,
+		QuotaBytes:              u.QuotaBytes,
+		DailySendLimit:          u.DailySendLimit,
+		Timezone:                u.Timezone,
+		Language:                u.Language,
+		RecoveryEmail:           u.RecoveryEmail,
+		MustChangePassword:      u.MustChangePassword,
+		CreatedAt:               u.CreatedAt.UTC().Format(time.RFC3339),
+		QuotaUsedBytes:          u.QuotaUsedBytes,
+		QuotaMessageCount:       u.QuotaMessageCount,
 		DailySendUsed:           u.DailySendUsed,
 		EffectiveDailySendLimit: u.EffectiveDailySendLimit,
 		SendLimitExceeded:       u.SendLimitExceeded,

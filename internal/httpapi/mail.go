@@ -699,17 +699,49 @@ func (s *Server) handleSearchMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folderID := int64(queryInt(r, "folder_id", 0, 0, 1<<62))
+	limit := queryInt(r, "limit", 50, 1, 200)
 
 	owner, ok := s.readOwner(w, r)
 	if !ok {
 		return
 	}
-	messages, err := s.mail.Search(r.Context(), owner, q, folderID, queryInt(r, "limit", 50, 1, 200))
+
+	// AI search retrieves by meaning: the query is embedded and the closest
+	// messages come back, nearest first. The toggle answers with the word
+	// search — flagged, so the interface can say so — whenever the index is
+	// not there or the query cannot be embedded: a search the user asked for
+	// must not dead-end because the index is off, down, or still catching up.
+	aiWanted := r.URL.Query().Get("ai") == "1" && s.embeddings != nil && s.embeddings.Available()
+	if aiWanted {
+		ids, aerr := s.embeddings.SearchMessages(r.Context(), owner, q, folderID, limit)
+		if aerr == nil {
+			msgs, merr := s.mail.MessagesByIDs(r.Context(), owner, ids)
+			if merr != nil {
+				s.writeMailError(w, r, merr)
+				return
+			}
+			s.writeJSON(w, http.StatusOK, map[string]any{
+				"messages": msgs,
+				"ai":       true,
+				"coverage": s.embeddings.Coverage(r.Context(), owner, "message"),
+			})
+			return
+		}
+		// The semantic search could not run; the word search below answers.
+		aiWanted = false
+	}
+
+	messages, err := s.mail.Search(r.Context(), owner, q, folderID, limit)
 	if err != nil {
 		s.writeMailError(w, r, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]any{"messages": messages})
+	resp := map[string]any{"messages": messages, "ai": false}
+	if r.URL.Query().Get("ai") == "1" {
+		// The toggle was on and the index was not there to answer it.
+		resp["ai_requested"] = true
+	}
+	s.writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {

@@ -98,8 +98,8 @@ func TestOpenAIStreamNormalizes(t *testing.T) {
 		t.Errorf("request = %v, want a streaming request for the configured model", sent)
 	}
 	tools, _ := sent["tools"].([]any)
-	if len(tools) != 3 {
-		t.Errorf("tools = %v, want the three mailbox tools", sent["tools"])
+	if len(tools) != len(ai.ToolDefs()) {
+		t.Errorf("tools = %d, want the %d client tools", len(tools), len(ai.ToolDefs()))
 	}
 	if rec.req.URL.Path != "/chat/completions" {
 		t.Errorf("path = %s, want /chat/completions", rec.req.URL.Path)

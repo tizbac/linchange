@@ -528,6 +528,9 @@ func (a *App) Serve(ctx context.Context) error {
 	// window clears the expired items without waiting a day.
 	if a.HTTPServer != nil {
 		a.HTTPServer.StartDriveMaintenance(ctx)
+		// The AI search index resumes here too: whatever was still pending
+		// when the server stopped is picked up from the queue, newest first.
+		a.HTTPServer.StartEmbeddings(ctx)
 	}
 
 	if a.deliveryPool != nil {

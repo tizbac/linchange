@@ -25,7 +25,74 @@ type Config struct {
 	Health   Health    `yaml:"health"`
 	Web      Web       `yaml:"web"`
 	Files    Files     `yaml:"files"`
+	AI       AI        `yaml:"ai"`
 	Log      Log       `yaml:"logging"`
+}
+
+// AI configures the mail assistant and the embeddings index.
+//
+// The assistant has two layers: an organization's own configuration, written
+// by its administrators, and the server-wide endpoint below, which governs
+// every account whose organization has configured nothing. A user who holds
+// their own key in their browser is above both — that key never reaches the
+// server — but on the server the organization wins over the deployment.
+//
+// The embeddings index is the server's semantic search: message headers and
+// bodies, and drive files, are embedded and stored as vectors, and the AI
+// search toggle retrieves by meaning instead of by words. It is off by
+// default and needs PostgreSQL with the pgvector extension.
+type AI struct {
+	// Assistant is the server-wide endpoint. It is used when the account's
+	// organization has no configuration of its own, or its configuration is
+	// disabled. An empty Provider disables the server-wide layer.
+	Assistant AssistantEndpoint `yaml:"assistant"`
+
+	// Embeddings selects where the embeddings come from, and is one of:
+	//
+	//   off      — the index is not built and AI search is unavailable.
+	//   builtin  — the linchange-ai service on this host: a llama.cpp server
+	//              running the embeddinggemma model, started by its own
+	//              systemd unit, so a crash restarts it without this server
+	//              noticing and the index resumes where it left off.
+	//   http(s)://… — an OpenAI-compatible embeddings endpoint, a remote
+	//              llama.cpp server or a gateway of your choice.
+	Embeddings string `yaml:"embeddings"`
+
+	// EmbeddingURL overrides the address the builtin service listens on. It
+	// is only read in builtin mode, and defaults to the linchange-ai unit's
+	// own port.
+	EmbeddingURL string `yaml:"embedding_url"`
+
+	// EmbeddingAPIKey authenticates against the endpoint in url mode. The
+	// builtin service needs no key.
+	EmbeddingAPIKey string `yaml:"embedding_api_key"`
+
+	// EmbeddingModel is the model name sent to the endpoint. It is the
+	// organization's to override per organization; this is the deployment's
+	// default.
+	EmbeddingModel string `yaml:"embedding_model"`
+
+	// EmbeddingDimensions is the vector width the index stores. It must match
+	// the model: embeddinggemma-2 produces 768. Changing it means rebuilding
+	// the index, which the administration page reports until it happens.
+	EmbeddingDimensions int `yaml:"embedding_dimensions"`
+
+	// EmbeddingContextTokens is the model's context window, in tokens: the
+	// text longer than one window is split into partially overlapping chunks
+	// and their vectors averaged. embeddinggemma-2 embeds 8192; the estimate
+	// is three characters a token, on the safe side, so a window is never
+	// overflowed.
+	EmbeddingContextTokens int `yaml:"embedding_context_tokens"`
+}
+
+// AssistantEndpoint is one OpenAI-compatible or Anthropic endpoint: the
+// provider, the base URL, the model and the key. The same shape an
+// organization's administrators write, at the deployment's scale.
+type AssistantEndpoint struct {
+	Provider string `yaml:"provider"`
+	BaseURL  string `yaml:"base_url"`
+	Model    string `yaml:"model"`
+	APIKey   string `yaml:"api_key"`
 }
 
 // Health configures the outbound health poller behind the administration

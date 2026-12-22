@@ -53,7 +53,15 @@ func postRaw(t *testing.T, srv *httpapi.Server, path, payload string, headers ma
 	return rr
 }
 
-const oneUserMessage = `{"messages":[{"role":"user","content":"find the invoice"}]}`
+// createChat starts a conversation through the API and returns its id.
+func createChat(t *testing.T, srv *httpapi.Server, headers map[string]string, payload map[string]any) int64 {
+	t.Helper()
+	code, body := do(t, srv, http.MethodPost, "/api/v1/ai/chats", payload, headers)
+	if code != http.StatusCreated {
+		t.Fatalf("creating the chat = %d %v, want 201", code, body)
+	}
+	return num(body, "id")
+}
 
 // The configuration is the organization's secret-adjacent setting: an
 // administrator writes it, members may read that it exists, nobody — not even
@@ -92,12 +100,14 @@ func TestAIConfigAdministration(t *testing.T) {
 	}
 
 	// The administrator writes it — with a key, which comes back as a fact
-	// ("hasKey") and never as a value.
+	// ("hasKey") and never as a value. The embedding model rides along: the
+	// organization may embed its members' mail with its own model.
 	code, body = do(t, srv, http.MethodPut, path, map[string]any{
-		"provider": "openai",
-		"baseUrl":  "https://proxy.example.test/v1",
-		"model":    "gpt-test",
-		"apiKey":   "sk-secret-1",
+		"provider":       "openai",
+		"baseUrl":        "https://proxy.example.test/v1",
+		"model":          "gpt-test",
+		"apiKey":         "sk-secret-1",
+		"embeddingModel": "our-embedding-model",
 	}, admin)
 	if code != http.StatusOK {
 		t.Fatalf("writing the configuration = %d %v, want 200", code, body)
@@ -107,6 +117,9 @@ func TestAIConfigAdministration(t *testing.T) {
 	}
 	if hasKey, _ := body["hasKey"].(bool); !hasKey {
 		t.Errorf("hasKey = %v, want true", body["hasKey"])
+	}
+	if body["embeddingModel"] != "our-embedding-model" {
+		t.Errorf("embeddingModel = %v, want the one written", body["embeddingModel"])
 	}
 
 	code, body = do(t, srv, http.MethodGet, path, nil, admin)
@@ -130,7 +143,8 @@ func TestAIConfigAdministration(t *testing.T) {
 	}
 
 	// The status the composer asks before the first message: configured, with
-	// the provider and the model, and no key.
+	// the provider and the model, the layer that answered, and the AI-search
+	// state — and no key.
 	code, body = do(t, srv, http.MethodGet, "/api/v1/ai/status", nil, alice)
 	if code != http.StatusOK {
 		t.Fatalf("status = %d %v, want 200", code, body)
@@ -140,6 +154,15 @@ func TestAIConfigAdministration(t *testing.T) {
 	}
 	if body["provider"] != "openai" || body["model"] != "gpt-test" {
 		t.Errorf("status = %v, want the configured provider and model", body)
+	}
+	if body["source"] != "organization" {
+		t.Errorf("status source = %v, want the organization layer", body["source"])
+	}
+	search, _ := body["search"].(map[string]any)
+	if search == nil {
+		t.Errorf("status = %v, want an AI-search section", body)
+	} else if enabled, _ := search["enabled"].(bool); enabled {
+		t.Errorf("search = %v, want disabled on a server without embeddings", search)
 	}
 	if _, leaked := body["apiKey"]; leaked {
 		t.Errorf("the status carries apiKey: %v", body)
@@ -193,12 +216,12 @@ func TestAIChatRequiresAConfiguration(t *testing.T) {
 		t.Errorf("status = %v, want configured false", body)
 	}
 
-	rr := postRaw(t, srv, "/api/v1/ai/chat", oneUserMessage, alice)
+	rr := postRaw(t, srv, "/api/v1/ai/chat", `{"chat_id":1,"prompt":"hi"}`, alice)
 	if rr.Code != http.StatusConflict {
 		t.Errorf("chat without a configuration = %d %s, want 409", rr.Code, rr.Body.String())
 	}
 	if code, _ := do(t, srv, http.MethodPost, "/api/v1/ai/chat",
-		map[string]any{"messages": []any{}}, nil); code != http.StatusUnauthorized {
+		map[string]any{"chat_id": 1, "prompt": "hi"}, nil); code != http.StatusUnauthorized {
 		t.Errorf("anonymous chat = %d, want 401", code)
 	}
 	if code, _ := do(t, srv, http.MethodGet, "/api/v1/ai/status", nil, nil); code != http.StatusUnauthorized {
@@ -206,11 +229,12 @@ func TestAIChatRequiresAConfiguration(t *testing.T) {
 	}
 }
 
-// The whole path, against a fake provider: the configuration is resolved for
-// the caller's organization, the model asks for a tool, the tool runs against
-// the caller's own mailbox, the result is fed back, and the answer streams
-// back as events — text, the tool call, its result, and the end.
-func TestAIChatStreamsAndRunsTools(t *testing.T) {
+// The leg protocol, end to end, against a fake provider: the user's message is
+// stored and streamed as a tool call the server never runs; the chat keeps the
+// call; the browser's tool result comes back as the next leg, stored as a tool
+// row and given to the provider; the answer streams and the leg ends with no
+// calls left.
+func TestAIChatLegFlowRunsToolsInBrowser(t *testing.T) {
 	srv, db := newAdminServer(t)
 	_, admin := seedAdmin(t, srv, db)
 	alice := mailUser(t, srv, db, "alice@example.com")
@@ -223,26 +247,40 @@ func TestAIChatStreamsAndRunsTools(t *testing.T) {
 	}
 	wgID := int64(num(wg, "id"))
 
-	// The fake provider: the first turn asks for a search, the second — the one
-	// that carries the tool result — answers.
+	// The fake provider: the first leg asks for a search, the one that carries
+	// the browser's tool result answers. It also records what it was given, so
+	// the conversation the server fed it can be asserted.
 	var (
-		rounds   int
-		authSeen string
-		toolSeen bool
+		rounds     int
+		authSeen   string
+		toolSeen   bool
+		sawHistory []string
 	)
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		rounds++
 		authSeen = r.Header.Get("Authorization")
-		if strings.Contains(string(body), `"role":"tool"`) {
-			toolSeen = true
-			w.WriteHeader(http.StatusOK)
+		var sent struct {
+			Messages []struct {
+				Role       string `json:"role"`
+				ToolCallID string `json:"tool_call_id"`
+			} `json:"messages"`
+		}
+		if err := json.Unmarshal(body, &sent); err == nil {
+			for _, m := range sent.Messages {
+				sawHistory = append(sawHistory, m.Role)
+				if m.Role == "tool" && m.ToolCallID == "call_1" {
+					toolSeen = true
+				}
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+		if toolSeen {
 			_, _ = io.WriteString(w,
 				"data: {\"choices\":[{\"delta\":{\"content\":\"Found your mail.\"}}]}\n\n"+
 					"data: [DONE]\n\n")
 			return
 		}
-		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w,
 			"data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"name\":\"search_mail\",\"arguments\":\"{\\\"query\\\":\\\"subject\\\"}\"}}]}}]}\n\n"+
 				"data: [DONE]\n\n")
@@ -259,44 +297,183 @@ func TestAIChatStreamsAndRunsTools(t *testing.T) {
 		t.Fatalf("configuring the assistant = %d", code)
 	}
 
-	rr := postRaw(t, srv, "/api/v1/ai/chat", oneUserMessage, alice)
+	// The conversation is stored before it is spoken: a chat, then its legs.
+	chatID := createChat(t, srv, alice, map[string]any{})
+
+	// Leg one: the prompt streams a tool call and ends saying so. No tool
+	// runs on the server — there is no tool_result event, ever.
+	rr := postRaw(t, srv, "/api/v1/ai/chat",
+		fmt.Sprintf(`{"chat_id":%d,"prompt":"find the invoice"}`, chatID), alice)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("chat = %d %s, want 200", rr.Code, rr.Body.String())
 	}
 	events := parseSSE(t, rr.Body.String())
-
 	var kinds []string
-	var toolResult string
-	var answer strings.Builder
+	var doneCalls float64 = -1
 	for _, ev := range events {
 		kinds = append(kinds, ev.Event)
-		if ev.Event == "tool_result" {
-			toolResult = ev.Data
+		if ev.Event == "done" {
+			var d struct {
+				ToolCalls float64 `json:"tool_calls"`
+			}
+			json.Unmarshal([]byte(ev.Data), &d)
+			doneCalls = d.ToolCalls
 		}
+	}
+	if strings.Join(kinds, ",") != "tool_call,done" {
+		t.Errorf("events = %v, want tool_call,done — the server runs no tools", kinds)
+	}
+	if doneCalls != 1 {
+		t.Errorf("done says %v calls, want 1 for the browser", doneCalls)
+	}
+
+	// The chat holds the leg: the user's message, the assistant's call with no
+	// result yet.
+	code, body := do(t, srv, http.MethodGet, fmt.Sprintf("/api/v1/ai/chats/%d", chatID), nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("reading the chat = %d %v, want 200", code, body)
+	}
+	msgs, _ := body["messages"].([]any)
+	if len(msgs) != 2 {
+		t.Fatalf("messages = %d, want the user's and the assistant's", len(msgs))
+	}
+
+	// Leg two: the browser ran search_mail against its own session and posts
+	// the result. The provider is given the whole stored conversation — the
+	// tool row and its call id included.
+	rr = postRaw(t, srv, "/api/v1/ai/chat",
+		fmt.Sprintf(`{"chat_id":%d,"tool_results":[{"call_id":"call_1","name":"search_mail","content":"[12] a subject"}]}`, chatID),
+		alice)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("second leg = %d %s, want 200", rr.Code, rr.Body.String())
+	}
+	events = parseSSE(t, rr.Body.String())
+	var answer strings.Builder
+	kinds = nil
+	for _, ev := range events {
+		kinds = append(kinds, ev.Event)
 		if ev.Event == "delta" {
-			answer.WriteString(strings.TrimPrefix(ev.Data, `{"text":"`))
+			var d struct{ Text string }
+			json.Unmarshal([]byte(ev.Data), &d)
+			answer.WriteString(d.Text)
 		}
 	}
-	if strings.Join(kinds, ",") != "tool_call,tool_result,delta,done" {
-		t.Errorf("events = %v, want tool_call, tool_result, delta, done", kinds)
+	if strings.Join(kinds, ",") != "delta,done" {
+		t.Errorf("events = %v, want delta,done", kinds)
 	}
-	if !strings.Contains(toolResult, "a subject") {
-		t.Errorf("tool result = %s, want the seeded message in it", toolResult)
-	}
-	if !strings.Contains(answer.String(), "Found your mail.") {
+	if answer.String() != "Found your mail." {
 		t.Errorf("answer = %q, want the provider's text", answer.String())
 	}
 	if rounds != 2 || !toolSeen {
-		t.Errorf("provider rounds = %d (tool result seen: %v), want 2 with the result fed back", rounds, toolSeen)
+		t.Errorf("provider rounds = %d (tool result seen: %v), want 2 with the browser's result", rounds, toolSeen)
 	}
 	if authSeen != "Bearer sk-fake" {
 		t.Errorf("Authorization = %q, want the configured key", authSeen)
 	}
+	wantHistory := "user,assistant,tool"
+	if strings.Join(sawHistory[len(sawHistory)-3:], ",") != wantHistory {
+		t.Errorf("history tail = %v, want %s", sawHistory, wantHistory)
+	}
+
+	// The chat holds the whole conversation now, and the view folds the tool's
+	// answer into the call that asked for it.
+	code, body = do(t, srv, http.MethodGet, fmt.Sprintf("/api/v1/ai/chats/%d", chatID), nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("reading the chat = %d %v, want 200", code, body)
+	}
+	msgs, _ = body["messages"].([]any)
+	if len(msgs) != 3 {
+		t.Fatalf("messages = %d, want the tool turn folded into the call", len(msgs))
+	}
 }
 
-// The context message is the mail the composer is tied to: it must arrive in
-// the system prompt, and a context the caller cannot read is refused rather
-// than silently dropped.
+// The round bound holds across the whole conversation, not one stream: a chat
+// that already used its rounds refuses the next leg instead of asking the
+// provider again.
+func TestAIChatRoundBoundSpansLegs(t *testing.T) {
+	srv, db := newAdminServer(t)
+	_, admin := seedAdmin(t, srv, db)
+	alice := mailUser(t, srv, db, "alice@example.com")
+
+	code, wg := do(t, srv, http.MethodPost, "/api/v1/admin/workgroups",
+		map[string]any{"name": "Bound Org", "domain": "example.com"}, admin)
+	if code != http.StatusCreated {
+		t.Fatalf("creating the organization = %d %v, want 201", code, wg)
+	}
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}\n\ndata: [DONE]\n\n")
+	}))
+	t.Cleanup(provider.Close)
+	if code, _ := do(t, srv, http.MethodPut,
+		fmt.Sprintf("/api/v1/admin/workgroups/%d/ai-config", int64(num(wg, "id"))), map[string]any{
+			"provider": "openai", "baseUrl": provider.URL, "model": "fake", "apiKey": "sk",
+		}, admin); code != http.StatusOK {
+		t.Fatalf("configuring = %d", code)
+	}
+
+	chatID := createChat(t, srv, alice, map[string]any{})
+	// Twelve past tool rounds, however they got there — the count is over the
+	// stored rows, not over one stream.
+	for i := 0; i < 12; i++ {
+		db.MustExec(`INSERT INTO ai_chat_messages (chat_id, role, tool_calls) VALUES ($1, 'assistant', $2)`,
+			chatID, `[{"id":"c","name":"list_mail","arguments":"{}"}]`)
+		db.MustExec(`INSERT INTO ai_chat_messages (chat_id, role, content, tool_call_id, tool_name) VALUES ($1, 'tool', 'x', 'c', 'list_mail')`,
+			chatID)
+	}
+
+	rr := postRaw(t, srv, "/api/v1/ai/chat",
+		fmt.Sprintf(`{"chat_id":%d,"prompt":"one more"}`, chatID), alice)
+	if rr.Code != http.StatusConflict {
+		t.Errorf("over the bound = %d %s, want 409", rr.Code, rr.Body.String())
+	}
+}
+
+// The chat endpoint stores no conversation it was not given one: chat_id is
+// required, the chat must be the caller's, and the prompt must be there.
+func TestAIChatValidatesItsInput(t *testing.T) {
+	srv, db := newAdminServer(t)
+	_, admin := seedAdmin(t, srv, db)
+	alice := mailUser(t, srv, db, "alice@example.com")
+	bob := mailUser(t, srv, db, "bob@example.com")
+
+	code, wg := do(t, srv, http.MethodPost, "/api/v1/admin/workgroups",
+		map[string]any{"name": "Validate Org", "domain": "example.com"}, admin)
+	if code != http.StatusCreated {
+		t.Fatalf("creating the organization = %d %v, want 201", code, wg)
+	}
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}\n\ndata: [DONE]\n\n")
+	}))
+	t.Cleanup(provider.Close)
+	if code, _ := do(t, srv, http.MethodPut,
+		fmt.Sprintf("/api/v1/admin/workgroups/%d/ai-config", int64(num(wg, "id"))), map[string]any{
+			"provider": "openai", "baseUrl": provider.URL, "model": "fake", "apiKey": "sk",
+		}, admin); code != http.StatusOK {
+		t.Fatalf("configuring = %d", code)
+	}
+
+	// No chat: the conversation is stored, so there is nothing to stream into.
+	if rr := postRaw(t, srv, "/api/v1/ai/chat", `{"prompt":"hi"}`, alice); rr.Code != http.StatusBadRequest {
+		t.Errorf("chat without an id = %d, want 400", rr.Code)
+	}
+	// Somebody else's chat: not found, not a leak.
+	chatID := createChat(t, srv, alice, map[string]any{})
+	if rr := postRaw(t, srv, "/api/v1/ai/chat",
+		fmt.Sprintf(`{"chat_id":%d,"prompt":"hi"}`, chatID), bob); rr.Code != http.StatusNotFound {
+		t.Errorf("someone else's chat = %d, want 404", rr.Code)
+	}
+	// An empty prompt is not a message.
+	if rr := postRaw(t, srv, "/api/v1/ai/chat",
+		fmt.Sprintf(`{"chat_id":%d,"prompt":"   "}`, chatID), alice); rr.Code != http.StatusBadRequest {
+		t.Errorf("empty prompt = %d, want 400", rr.Code)
+	}
+}
+
+// The context message is the mail the composer is tied to: it arrives in the
+// system prompt, and a tie that cannot be read is refused rather than silently
+// dropped.
 func TestAIChatContextMessage(t *testing.T) {
 	srv, db := newAdminServer(t)
 	_, admin := seedAdmin(t, srv, db)
@@ -320,7 +497,7 @@ func TestAIChatContextMessage(t *testing.T) {
 	code, wg := do(t, srv, http.MethodPost, "/api/v1/admin/workgroups",
 		map[string]any{"name": "Ctx Org", "domain": "example.com"}, admin)
 	if code != http.StatusCreated {
-		t.Fatalf("creating the organization = %d %v", code, wg)
+		t.Fatalf("creating the organization = %d %v, want 201", code, wg)
 	}
 	wgID := int64(num(wg, "id"))
 
@@ -354,22 +531,173 @@ func TestAIChatContextMessage(t *testing.T) {
 		t.Fatalf("configuring = %d", code)
 	}
 
+	// The chat is created tied to the message — the composer's tie — and its
+	// leg carries the message in the system prompt.
+	chatID := createChat(t, srv, alice, map[string]any{
+		"context_message_id": msgID,
+	})
 	rr := postRaw(t, srv, "/api/v1/ai/chat",
-		`{"messages":[{"role":"user","content":"summarize"}],"context_message_id":`+
-			fmt.Sprint(msgID)+`}`, alice)
+		fmt.Sprintf(`{"chat_id":%d,"prompt":"summarize"}`, chatID), alice)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("chat = %d %s, want 200", rr.Code, rr.Body.String())
 	}
-	// The tied message is in the system prompt: the model does not have to go
-	// and fetch it.
 	if !strings.Contains(systemSeen, "tied message") {
 		t.Errorf("the system prompt does not carry the tied message: %q", systemSeen)
 	}
 
-	// A context message that belongs to somebody else is refused.
+	// A context message that cannot be read is refused, not dropped.
+	otherChat := createChat(t, srv, alice, map[string]any{
+		"context_message_id": 999999,
+	})
 	rr = postRaw(t, srv, "/api/v1/ai/chat",
-		`{"messages":[{"role":"user","content":"summarize"}],"context_message_id":999999}`, alice)
+		fmt.Sprintf(`{"chat_id":%d,"prompt":"summarize"}`, otherChat), alice)
 	if rr.Code != http.StatusNotFound {
 		t.Errorf("unreadable context = %d, want 404", rr.Code)
+	}
+}
+
+// The chats are the user's: listed, tied-filtered, renamed and deleted through
+// their own endpoints, and invisible to everybody else.
+func TestAIChatOwnershipAndCRUD(t *testing.T) {
+	srv, db := newAdminServer(t)
+	alice := mailUser(t, srv, db, "alice@example.com")
+	bob := mailUser(t, srv, db, "bob@example.com")
+
+	chatID := createChat(t, srv, alice, map[string]any{"title": "the invoices"})
+
+	// Bob's list is empty and his reads are not-found: the chat is the address
+	// that started it, never the organization's.
+	code, body := do(t, srv, http.MethodGet, "/api/v1/ai/chats", nil, bob)
+	if code != http.StatusOK {
+		t.Fatalf("bob's list = %d %v", code, body)
+	}
+	if chats, _ := body["chats"].([]any); len(chats) != 0 {
+		t.Errorf("bob's list = %v, want empty", body["chats"])
+	}
+	if code, _ := do(t, srv, http.MethodGet, fmt.Sprintf("/api/v1/ai/chats/%d", chatID), nil, bob); code != http.StatusNotFound {
+		t.Errorf("bob reading = %d, want 404", code)
+	}
+
+	// The tie filter finds the chat tied to a message: the composer reopens it
+	// instead of starting a second one for the same mail.
+	tied := createChat(t, srv, alice, map[string]any{"context_message_id": 42})
+	code, body = do(t, srv, http.MethodGet, "/api/v1/ai/chats?context_message_id=42", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("tied list = %d %v", code, body)
+	}
+	chats, _ := body["chats"].([]any)
+	if len(chats) != 1 || num(chats[0].(map[string]any), "id") != tied {
+		t.Errorf("tied list = %v, want only the tied chat", body["chats"])
+	}
+
+	// Renaming sticks.
+	if code, _ := do(t, srv, http.MethodPatch, fmt.Sprintf("/api/v1/ai/chats/%d", chatID),
+		map[string]any{"title": "March invoices"}, alice); code != http.StatusNoContent {
+		t.Errorf("renaming = %d, want 204", code)
+	}
+	code, body = do(t, srv, http.MethodGet, fmt.Sprintf("/api/v1/ai/chats/%d", chatID), nil, alice)
+	if chat, _ := body["chat"].(map[string]any); chat["title"] != "March invoices" {
+		t.Errorf("title after rename = %v", body["chat"])
+	}
+
+	// Deleting takes the chat and its messages.
+	if code, _ := do(t, srv, http.MethodDelete, fmt.Sprintf("/api/v1/ai/chats/%d", chatID), nil, alice); code != http.StatusNoContent {
+		t.Errorf("deleting = %d, want 204", code)
+	}
+	var left int
+	db.Get(&left, `SELECT count(*) FROM ai_chat_messages WHERE chat_id = $1`, chatID)
+	if left != 0 {
+		t.Errorf("messages left after delete = %d", left)
+	}
+}
+
+// The personal mode keeps its conversation on the server too: the browser runs
+// its own loop against its own key and writes the turns — tool turns included
+// — through these endpoints. They need no AI configuration, only the user.
+func TestAIChatMessageEndpointsForPersonalMode(t *testing.T) {
+	srv, db := newAdminServer(t)
+	alice := mailUser(t, srv, db, "alice@example.com")
+
+	chatID := createChat(t, srv, alice, map[string]any{})
+
+	// The user's turn, then the assistant's streaming placeholder, filled in
+	// place — the same incremental write the server's own answers use.
+	code, body := do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/ai/chats/%d/messages", chatID),
+		map[string]any{"role": "user", "content": "how much is due?"}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("appending = %d %v, want 201", code, body)
+	}
+	code, body = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/ai/chats/%d/messages", chatID),
+		map[string]any{
+			"role":       "assistant",
+			"tool_calls": []map[string]any{{"id": "c1", "name": "search_mail", "arguments": `{"query":"due"}`}},
+		}, alice)
+	if code != http.StatusCreated {
+		t.Fatalf("appending the call = %d %v, want 201", code, body)
+	}
+	msgID := num(body, "id")
+	code, body = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/ai/chats/%d/messages", chatID),
+		map[string]any{"role": "tool", "content": "[3] the invoice", "tool_call_id": "c1", "tool_name": "search_mail"},
+		alice)
+	if code != http.StatusCreated {
+		t.Fatalf("appending the tool answer = %d %v, want 201", code, body)
+	}
+
+	if code, _ := do(t, srv, http.MethodPatch,
+		fmt.Sprintf("/api/v1/ai/chats/%d/messages/%d", chatID, msgID),
+		map[string]any{"content": "The invoice is due Friday.", "thinking": "Checked."}, alice); code != http.StatusNoContent {
+		t.Errorf("updating = %d, want 204", code)
+	}
+
+	code, body = do(t, srv, http.MethodGet, fmt.Sprintf("/api/v1/ai/chats/%d", chatID), nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("reading = %d %v", code, body)
+	}
+	msgs, _ := body["messages"].([]any)
+	if len(msgs) != 2 {
+		t.Fatalf("messages = %d, want the tool turn folded away", len(msgs))
+	}
+	assistant := msgs[1].(map[string]any)
+	if assistant["content"] != "The invoice is due Friday." || assistant["thinking"] != "Checked." {
+		t.Errorf("assistant = %v, want the filled-in row", assistant)
+	}
+	calls, _ := assistant["tool_calls"].([]any)
+	if len(calls) != 1 {
+		t.Fatalf("calls = %v, want the one call", assistant["tool_calls"])
+	}
+	if result, _ := calls[0].(map[string]any)["result"].(string); result != "[3] the invoice" {
+		t.Errorf("call = %v, want its result folded in", calls[0])
+	}
+
+	// A tool turn that does not name the call it answers is refused, and so is
+	// a role the conversation cannot have.
+	if code, _ := do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/ai/chats/%d/messages", chatID),
+		map[string]any{"role": "tool", "content": "x"}, alice); code != http.StatusBadRequest {
+		t.Errorf("nameless tool turn = %d, want 400", code)
+	}
+	if code, _ := do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/ai/chats/%d/messages", chatID),
+		map[string]any{"role": "system", "content": "x"}, alice); code != http.StatusBadRequest {
+		t.Errorf("system turn = %d, want 400", code)
+	}
+}
+
+// The admin sees the index's state — and only its state: whether AI search is
+// on and can run, what it runs with, and the queue's standing. No key, no mail.
+func TestAdminEmbeddingsStatus(t *testing.T) {
+	srv, db := newAdminServer(t)
+	_, admin := seedAdmin(t, srv, db)
+	alice := mailUser(t, srv, db, "alice@example.com")
+
+	code, body := do(t, srv, http.MethodGet, "/api/v1/admin/ai/embeddings", nil, admin)
+	if code != http.StatusOK {
+		t.Fatalf("embeddings status = %d %v, want 200", code, body)
+	}
+	// Without an embeddings service the status is an honest off.
+	if enabled, _ := body["enabled"].(bool); enabled {
+		t.Errorf("enabled = %v, want false without a configured endpoint", body)
+	}
+
+	if code, _ := do(t, srv, http.MethodGet, "/api/v1/admin/ai/embeddings", nil, alice); code != http.StatusForbidden {
+		t.Errorf("a member reading the admin status = %d, want 403", code)
 	}
 }

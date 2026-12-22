@@ -245,3 +245,99 @@ func TestConfigDelete(t *testing.T) {
 		t.Errorf("Get after Delete = %v, want ErrNotFound", err)
 	}
 }
+
+// The server-wide endpoint from the configuration file is the layer below the
+// organizations: it answers for accounts whose organization configured nothing,
+// and for accounts in no organization at all — and yields to an organization's
+// own configuration whenever there is one.
+func TestServerWideFallback(t *testing.T) {
+	r, db := repo(t)
+	ctx := context.Background()
+
+	wg := seedOrg(t, db, "Configured", "cfg.test")
+	seedAccount(t, db, "member@cfg.test") // in the organization
+	seedAccount(t, db, "configured@cfg.test")
+	seedAccount(t, db, "lonely@else.test") // in no organization
+
+	// Without a server-wide endpoint, nothing resolves — the old behaviour.
+	if _, err := r.ResolveForAddress(ctx, "lonely@else.test"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("resolving with no server-wide endpoint = %v, want ErrNotFound", err)
+	}
+
+	r.SetServerWide(ai.OrgConfig{
+		Provider: ai.ProviderOpenAI,
+		BaseURL:  "https://server-wide.test/v1",
+		Model:    "server-model",
+		APIKey:   "server-key",
+	})
+
+	// The lonely account is answered by the deployment's endpoint, and it says
+	// so: the status endpoint reports which layer answered.
+	cfg, err := r.ResolveForAddress(ctx, "lonely@else.test")
+	if err != nil {
+		t.Fatalf("resolving the lonely account: %v", err)
+	}
+	if cfg.Source != ai.SourceServer || cfg.Model != "server-model" {
+		t.Errorf("server-wide resolution = %+v", cfg)
+	}
+	if cfg.WorkgroupID != 0 {
+		t.Errorf("server-wide resolution carries workgroup %d, want none", cfg.WorkgroupID)
+	}
+
+	// The organization's own configuration still wins over the deployment's.
+	if err := r.Put(ctx, ai.OrgConfig{
+		WorkgroupID: wg, Provider: ai.ProviderAnthropic, Model: "org-model", APIKey: "org-key", Enabled: true,
+	}); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	cfg, err = r.ResolveForAddress(ctx, "configured@cfg.test")
+	if err != nil {
+		t.Fatalf("resolving the member: %v", err)
+	}
+	if cfg.Source != ai.SourceOrganization || cfg.Model != "org-model" {
+		t.Errorf("organization resolution = %+v, want the organization's", cfg)
+	}
+
+	// A disabled organization configuration falls through to the deployment's.
+	if err := r.Put(ctx, ai.OrgConfig{
+		WorkgroupID: wg, Provider: ai.ProviderAnthropic, Model: "org-model", APIKey: "org-key", Enabled: false,
+	}); err != nil {
+		t.Fatalf("disabling: %v", err)
+	}
+	cfg, err = r.ResolveForAddress(ctx, "configured@cfg.test")
+	if err != nil || cfg.Source != ai.SourceServer {
+		t.Errorf("disabled organization = %+v %v, want the server-wide endpoint", cfg, err)
+	}
+}
+
+// The organization's embedding model rides along with its configuration: the
+// queue asks which model its members' items carry, and the answer is the
+// organization's when it set one.
+func TestEmbeddingModelRoundTrip(t *testing.T) {
+	r, db := repo(t)
+	ctx := context.Background()
+
+	wg := seedOrg(t, db, "Embedders", "embed.test")
+	seedAccount(t, db, "embed@embed.test")
+
+	if err := r.Put(ctx, ai.OrgConfig{
+		WorkgroupID: wg, Provider: ai.ProviderOpenAI, Model: "m", APIKey: "k",
+		EmbeddingModel: "our-embedding-model", Enabled: true,
+	}); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	cfg, err := r.Get(ctx, wg)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if cfg.EmbeddingModel != "our-embedding-model" {
+		t.Errorf("embedding model = %q, want the one stored", cfg.EmbeddingModel)
+	}
+	resolved, err := r.ResolveForAddress(ctx, "embed@embed.test")
+	if err != nil {
+		t.Fatalf("ResolveForAddress: %v", err)
+	}
+	if resolved.EmbeddingModel != "our-embedding-model" {
+		t.Errorf("resolved embedding model = %q", resolved.EmbeddingModel)
+	}
+}

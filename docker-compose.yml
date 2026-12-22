@@ -9,7 +9,11 @@
 
 services:
   postgres:
-    image: postgres:18-alpine
+    # The pgvector image: PostgreSQL 18 with the contrib extensions and
+    # pgvector built in, so the AI search index is available wherever this
+    # compose stack runs. The data directory layout is the official image's,
+    # so an existing postgres_data volume carries over.
+    image: pgvector/pgvector:pg18
     container_name: linchange-postgres
     environment:
       POSTGRES_USER: linchange

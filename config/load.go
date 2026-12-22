@@ -420,6 +420,15 @@ func New() *Config {
 				SolidCraftURL:    "/craft/solidcraft/",
 			},
 		},
+		AI: AI{
+			// The index is off until an operator turns it on: it needs
+			// PostgreSQL with pgvector and an embedding endpoint, and a
+			// deployment that has neither should start clean.
+			Embeddings:             "off",
+			EmbeddingModel:         "embeddinggemma-2",
+			EmbeddingDimensions:    768,
+			EmbeddingContextTokens: 8192,
+		},
 		Log: Log{
 			Level:       "info",
 			Format:      "json",

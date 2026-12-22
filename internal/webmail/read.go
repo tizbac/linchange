@@ -378,6 +378,46 @@ type Thread struct {
 	Latest       Message `json:"latest"`
 }
 
+// MessagesByIDs returns the owner's messages for the given ids, in the order
+// given: the AI search ranks by meaning, and the listing the browser shows has
+// to keep that order. Ids the owner cannot see — or that no longer exist — are
+// simply absent, never an error: a message deleted between the search and the
+// listing drops out of the results.
+func (s *Service) MessagesByIDs(ctx context.Context, owner string, ids []int64) ([]Message, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.db.QueryxContext(ctx, `
+		SELECT m.id, m.mailbox_id, m.uid, m.subject, m.from_address, m.from_name, m.snippet,
+		       m.internal_date, m.size, m.flags, m.has_attachments, m.thread_key,
+		       m.thread_subject, m.message_id, m.item_class
+		FROM messages m
+		JOIN mailboxes mb ON mb.id = m.mailbox_id
+		WHERE mb.owner = $1 AND m.id = ANY($2)`, owner, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byID := make(map[int64]Message, len(ids))
+	for rows.Next() {
+		var row imapd.Message
+		if err := rows.StructScan(&row); err != nil {
+			return nil, err
+		}
+		byID[row.ID] = toMessage(row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]Message, 0, len(ids))
+	for _, id := range ids {
+		if m, ok := byID[id]; ok {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
 // Search returns messages matching text across an owner's mail, or one folder.
 func (s *Service) Search(ctx context.Context, owner, text string, folderID int64, limit int) ([]Message, error) {
 	rows, err := s.messages.SearchMessages(ctx, s.db, imapd.SearchOptions{

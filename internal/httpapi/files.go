@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/linchange/linchange/internal/embeddings"
 	"github.com/linchange/linchange/internal/files"
 	"github.com/linchange/linchange/internal/store"
 )
@@ -34,6 +36,11 @@ func (s *Server) mountFiles(r chi.Router) {
 		r.Delete("/folders/{id}", s.handleDeleteDriveFolder)
 		r.Post("/folders/{id}/files", s.handleUploadDriveFile)
 		r.Get("/search", s.handleSearchDrive)
+		// AI search: text by meaning, or an image — the same vector space
+		// answers both, so a picture is found by picture and by the words on
+		// it. The image arrives as a multipart field because a query string
+		// cannot carry one.
+		r.Post("/search-ai", s.handleSearchDriveAI)
 		r.Get("/folders/{id}/zip", s.handleZipFolder)
 		r.Get("/folders/{id}/shares", s.handleListDriveShares)
 		r.Post("/folders/{id}/shares", s.handleShareDriveFolder)
@@ -136,11 +143,15 @@ type driveShareView struct {
 }
 
 type driveView struct {
-	Folder     driveFolderView   `json:"folder"`
-	Breadcrumb []driveFolderView `json:"breadcrumb"`
-	Folders    []driveFolderView `json:"folders"`
-	Files      []driveFileView   `json:"files"`
-	Shares     []driveShareView  `json:"shares,omitempty"`
+	// AICoverage rides along on AI search answers: how much of the drive the
+	// index holds, and whether the search can be called complete. It is absent
+	// on every answer that did not come from the index.
+	AICoverage *embeddings.Coverage `json:"ai_coverage,omitempty"`
+	Folder     driveFolderView      `json:"folder"`
+	Breadcrumb []driveFolderView    `json:"breadcrumb"`
+	Folders    []driveFolderView    `json:"folders"`
+	Files      []driveFileView      `json:"files"`
+	Shares     []driveShareView     `json:"shares,omitempty"`
 	// Shared lists folders other accounts opened to the caller; Favourites are
 	// the caller's starred folders and files. Both feed the sidebar and travel
 	// with every browse, so one load keeps the panel in step.
@@ -313,6 +324,15 @@ func (s *Server) handleSearchDrive(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, http.StatusOK, driveView{Folders: []driveFolderView{}, Files: []driveFileView{}})
 		return
 	}
+
+	// AI search retrieves by meaning. Like the mail toggle, it answers with the
+	// word search — flagged — when the index is not there: a search the user
+	// asked for must not dead-end.
+	if r.URL.Query().Get("ai") == "1" && s.embeddings != nil && s.embeddings.Available() {
+		s.searchDriveAI(w, r, q, "")
+		return
+	}
+
 	result, err := s.drive.Search(r.Context(), Principal(r.Context()).Address, q, 100)
 	if err != nil {
 		s.writeFileError(w, err)
@@ -347,6 +367,78 @@ func (s *Server) handleSearchDrive(w http.ResponseWriter, r *http.Request) {
 // the archive starts, so an oversized folder is a JSON error rather than a
 // half-written archive; the archive itself is streamed in this request's
 // goroutine and takes no server-wide lock.
+// handleSearchDriveAI is the drive's AI search with an image: the query is a
+// picture, uploaded as a multipart field, and the search answers with the
+// pictures closest to it — and, because the embedding model sees what is on
+// them, the files whose words match the description too. Text alone goes
+// through the same handler when the image field is absent.
+func (s *Server) handleSearchDriveAI(w http.ResponseWriter, r *http.Request) {
+	if s.embeddings == nil || !s.embeddings.Available() {
+		s.writeError(w, http.StatusServiceUnavailable, "AI search is not available on this server")
+		return
+	}
+	q := strings.TrimSpace(r.FormValue("query"))
+	imageData := ""
+	file, header, err := r.FormFile("image")
+	if err == nil {
+		defer file.Close()
+		// The bound matches the index's own: a picture above it is refused
+		// rather than carried to the endpoint.
+		data, rerr := io.ReadAll(io.LimitReader(file, (8<<20)+1))
+		if rerr != nil {
+			s.writeFileError(w, rerr)
+			return
+		}
+		if len(data) > 8<<20 {
+			s.writeError(w, http.StatusRequestEntityTooLarge, "the image is above the 8 MiB limit for AI search")
+			return
+		}
+		mime := header.Header.Get("Content-Type")
+		if !strings.HasPrefix(mime, "image/") {
+			mime = http.DetectContentType(data)
+		}
+		imageData = "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
+	}
+	if q == "" && imageData == "" {
+		s.writeError(w, http.StatusBadRequest, "AI search needs words or an image")
+		return
+	}
+	s.searchDriveAI(w, r, q, imageData)
+}
+
+// searchDriveAI runs the semantic search over the owner's files and answers
+// with the drive view the interface already renders, the coverage riding along
+// so the interface can warn when the index is still catching up.
+func (s *Server) searchDriveAI(w http.ResponseWriter, r *http.Request, q, imageData string) {
+	owner := Principal(r.Context()).Address
+	ids, err := s.embeddings.SearchFiles(r.Context(), owner, q, imageData, 100)
+	if err != nil {
+		// The endpoint is down or refused the query: say so, rather than
+		// answer with an empty list the user would read as "no matches".
+		s.writeError(w, http.StatusServiceUnavailable, "AI search could not run: "+err.Error())
+		return
+	}
+	files, err := s.drive.FilesByIDs(r.Context(), owner, ids)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	out := driveView{
+		Folder:     driveFolderView{},
+		Breadcrumb: []driveFolderView{},
+		Folders:    []driveFolderView{},
+		Files:      make([]driveFileView, 0, len(files)),
+		Level:      store.DriveShareRead,
+		Owner:      owner,
+	}
+	coverage := s.embeddings.Coverage(r.Context(), owner, "file")
+	out.AICoverage = &coverage
+	for _, f := range files {
+		out.Files = append(out.Files, s.viewDriveFile(r, f))
+	}
+	s.writeJSON(w, http.StatusOK, out)
+}
+
 func (s *Server) handleZipFolder(w http.ResponseWriter, r *http.Request) {
 	id, ok := driveID(w, r, "id")
 	if !ok {
