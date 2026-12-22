@@ -1,0 +1,10 @@
+#!/bin/sh
+# linchange-ai: the unit and the account go with the package.
+set -e
+
+case "$1" in
+  remove|purge)
+    systemctl disable linchange-ai.service >/dev/null 2>&1 || true
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    ;;
+esac

@@ -1,0 +1,3 @@
+# The service's own account: it reads the model and answers on a loopback
+# port. systemd-sysusers creates it at install time.
+u _linchange-ai - "linchange AI embeddings service" /usr/share/linchange-ai

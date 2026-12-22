@@ -1,0 +1,10 @@
+#!/bin/sh
+# linchange-ai: stop the service when it is going away — but not on an
+# upgrade, where the new version takes over without a gap.
+set -e
+
+case "$1" in
+  remove|failed-upgrade|abort-install)
+    systemctl stop linchange-ai.service >/dev/null 2>&1 || true
+    ;;
+esac

@@ -1,0 +1,43 @@
+[Unit]
+Description=linchange AI embeddings service (llama.cpp serving embeddinggemma)
+Documentation=https://github.com/linchange/linchange
+After=network-online.target
+
+[Service]
+# The service runs as its own system account: it reads the model and answers
+# on a loopback port, and nothing else.
+User=_linchange-ai
+Group=_linchange-ai
+WorkingDirectory=/usr/share/linchange-ai
+
+# The embeddings endpoint linchange's builtin mode answers on: loopback only,
+# mean pooling (the model's), and a context, batch and ubatch sized to the
+# model's 8192-token window so a long message is never silently truncated.
+ExecStart=/usr/bin/llama-server \
+  --model /usr/share/linchange-ai/models/embeddinggemma-2-Q8_0.gguf \
+  --mmproj /usr/share/linchange-ai/models/mmproj-embeddinggemma-2-Q8_0.gguf \
+  --host 127.0.0.1 --port 8191 \
+  --embeddings --pooling mean \
+  --ctx-size 8192 --batch-size 8192 --ubatch-size 8192 \
+  --no-ui
+
+# A crash restarts the unit without linchange noticing: the embeddings queue
+# is in the database and resumes where it left off.
+Restart=on-failure
+RestartSec=3
+
+# The service reads the model and writes nothing: the filesystem is read-only
+# to it, and so is the rest of the system.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+LockPersonality=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

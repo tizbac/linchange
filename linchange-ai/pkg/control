@@ -1,0 +1,17 @@
+Package: linchange-ai
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: linchange <admin@linchange.example>
+Depends: llama.cpp-tools (>= @LLAMA_VERSION@), systemd (>= 247)
+Section: mail
+Priority: optional
+Homepage: https://github.com/linchange/linchange
+Description: AI embeddings service for linchange
+ The embeddings behind linchange's AI search: a llama.cpp server running the
+ embeddinggemma model, served under its own systemd unit on a loopback port,
+ so linchange's builtin embeddings mode has an endpoint to talk to.
+ .
+ The server itself comes from the llama.cpp packages this release is built
+ against; this package carries the model, the unit and the service account.
+ Point linchange's ai.embeddings at "builtin" (or at http://127.0.0.1:8191/v1)
+ and the mail and files index starts filling.

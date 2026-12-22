@@ -1,0 +1,25 @@
+#!/bin/sh
+# linchange-ai: the embeddings service's account, its unit, and its start.
+set -e
+
+# The service account, from the sysusers snippet shipped with the package.
+if command -v systemd-sysusers >/dev/null 2>&1; then
+  systemd-sysusers >/dev/null 2>&1 || true
+fi
+
+systemctl daemon-reload >/dev/null 2>&1 || true
+systemctl enable linchange-ai.service >/dev/null 2>&1 || true
+
+case "$1" in
+  configure)
+    # A fresh install starts the service; an upgrade restarts it when it is
+    # running, so the new unit takes over. An administrator who stopped it on
+    # purpose has it started again — the index resumes from the database
+    # either way, and a stopped embeddings endpoint is a broken AI search.
+    if systemctl is-active --quiet linchange-ai.service 2>/dev/null; then
+      systemctl restart linchange-ai.service >/dev/null 2>&1 || true
+    else
+      systemctl start linchange-ai.service >/dev/null 2>&1 || true
+    fi
+    ;;
+esac
