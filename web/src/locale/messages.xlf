@@ -289,457 +289,659 @@
           <context context-type="linenumber">170,172</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-embedding-hint" datatype="html">
+        <source> The model the organization&apos;s members&apos; mail and files are embedded with for AI search. Leave empty for the deployment&apos;s default. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">191,193</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="adminWorkgroupManage.ai-baseurl-hint" datatype="html">
         <source> Leave empty for the provider&apos;s default endpoint, or point at your own gateway. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">191,193</context>
+          <context context-type="linenumber">202,204</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.ai-key-set" datatype="html">
         <source> A key is set. Typing a new one replaces it; the stored key is never shown again. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">204,205</context>
+          <context context-type="linenumber">215,216</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.ai-key-none" datatype="html">
         <source> No key is set yet. The key is stored sealed and can be replaced, but never read back. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">208,209</context>
+          <context context-type="linenumber">219,220</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.ai-enabled" datatype="html">
         <source> The assistant is enabled for the organization&apos;s members </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">215,217</context>
+          <context context-type="linenumber">226,228</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.ai-save" datatype="html">
         <source>Save</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">224,226</context>
+          <context context-type="linenumber">235,237</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.ai-remove" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">232,234</context>
+          <context context-type="linenumber">243,245</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.add-member" datatype="html">
         <source>Add member</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">247,248</context>
+          <context context-type="linenumber">258,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.choose-an-address" datatype="html">
         <source>Choose an address</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">249,250</context>
+          <context context-type="linenumber">260,261</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.access" datatype="html">
         <source>Access</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">256,257</context>
+          <context context-type="linenumber">267,268</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">344,345</context>
+          <context context-type="linenumber">355,356</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.member" datatype="html">
         <source>Member</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">258,259</context>
+          <context context-type="linenumber">269,270</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.administrator" datatype="html">
         <source>Administrator</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">259,261</context>
+          <context context-type="linenumber">270,272</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.add" datatype="html">
         <source>Add</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">262,264</context>
+          <context context-type="linenumber">273,275</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.address" datatype="html">
         <source>Address</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">267,268</context>
+          <context context-type="linenumber">278,279</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.role" datatype="html">
         <source>Role</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">268,269</context>
+          <context context-type="linenumber">279,280</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.make-administrator" datatype="html">
         <source> Make administrator </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">284,285</context>
+          <context context-type="linenumber">295,296</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.remove" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">287,288</context>
+          <context context-type="linenumber">298,299</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.no-members-match" datatype="html">
         <source>No members match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">291,293</context>
+          <context context-type="linenumber">302,304</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.new-calendar" datatype="html">
         <source>New calendar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">305,306</context>
+          <context context-type="linenumber">316,317</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.name" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">307,308</context>
+          <context context-type="linenumber">318,319</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.create" datatype="html">
         <source>Create</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">308,310</context>
+          <context context-type="linenumber">319,321</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.name-2" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">313,314</context>
+          <context context-type="linenumber">324,325</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.description" datatype="html">
         <source>Description</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">314,315</context>
+          <context context-type="linenumber">325,326</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.hide-shares" datatype="html">
         <source>Hide shares</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">325</context>
+          <context context-type="linenumber">336</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.share" datatype="html">
         <source>Share</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">325,326</context>
+          <context context-type="linenumber">336,337</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">350,351</context>
+          <context context-type="linenumber">361,362</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.delete" datatype="html">
         <source>Delete</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">327,328</context>
+          <context context-type="linenumber">338,339</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.share-with" datatype="html">
         <source>Share with</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">335,336</context>
+          <context context-type="linenumber">346,347</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.choose-a-person-or-group" datatype="html">
         <source>Choose a person or group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">337,338</context>
+          <context context-type="linenumber">348,349</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.read-only" datatype="html">
         <source>Read only</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">346,347</context>
+          <context context-type="linenumber">357,358</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.read-and-write" datatype="html">
         <source>Read and write</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">347,349</context>
+          <context context-type="linenumber">358,360</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.remove-2" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">356,357</context>
+          <context context-type="linenumber">367,368</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.not-shared-yet" datatype="html">
         <source>Not shared yet.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">359,361</context>
+          <context context-type="linenumber">370,372</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.no-calendars-match" datatype="html">
         <source>No calendars match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">366,368</context>
+          <context context-type="linenumber">377,379</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.back-to-groups" datatype="html">
         <source>Back to groups</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">384,385</context>
+          <context context-type="linenumber">395,396</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.add-member-2" datatype="html">
         <source>Add member</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">388,390</context>
+          <context context-type="linenumber">399,401</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.add-2" datatype="html">
         <source>Add</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">402,404</context>
+          <context context-type="linenumber">413,415</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.address-2" datatype="html">
         <source>Address</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">411,412</context>
+          <context context-type="linenumber">422,423</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.remove-3" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">421,423</context>
+          <context context-type="linenumber">432,434</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.no-members-match-2" datatype="html">
         <source>No members match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">426,428</context>
+          <context context-type="linenumber">437,439</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.new-group" datatype="html">
         <source>New group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">443,444</context>
+          <context context-type="linenumber">454,455</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.name-3" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">445,446</context>
+          <context context-type="linenumber">456,457</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.create-2" datatype="html">
         <source>Create</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">446,448</context>
+          <context context-type="linenumber">457,459</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.name-4" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">451,452</context>
+          <context context-type="linenumber">462,463</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.members" datatype="html">
         <source>Members</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">452,453</context>
+          <context context-type="linenumber">463,464</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.everyone" datatype="html">
         <source>everyone</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">461,463</context>
+          <context context-type="linenumber">472,474</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.members-2" datatype="html">
         <source>Members</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">466,467</context>
+          <context context-type="linenumber">477,478</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.delete-2" datatype="html">
         <source>Delete</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">468,469</context>
+          <context context-type="linenumber">479,480</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.no-groups-match" datatype="html">
         <source>No groups match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">474,476</context>
+          <context context-type="linenumber">485,487</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.new-shared-book" datatype="html">
         <source>New shared book</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">489,490</context>
+          <context context-type="linenumber">500,501</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.suppliers" datatype="html">
         <source>Suppliers</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">490,492</context>
+          <context context-type="linenumber">501,503</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.create-3" datatype="html">
         <source>Create</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">492,494</context>
+          <context context-type="linenumber">503,505</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.name-5" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">497,498</context>
+          <context context-type="linenumber">508,509</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.description-2" datatype="html">
         <source>Description</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">498,499</context>
+          <context context-type="linenumber">509,510</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.export-vcard" datatype="html">
         <source> Export vCard </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">509,510</context>
+          <context context-type="linenumber">520,521</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.hide-shares-2" datatype="html">
         <source>Hide shares</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">512</context>
+          <context context-type="linenumber">523</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.share-2" datatype="html">
         <source>Share</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">512,513</context>
+          <context context-type="linenumber">523,524</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">536,537</context>
+          <context context-type="linenumber">547,548</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.share-with-2" datatype="html">
         <source>Share with</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">521,522</context>
+          <context context-type="linenumber">532,533</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.choose-a-person-or-group-2" datatype="html">
         <source>Choose a person or group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">523,524</context>
+          <context context-type="linenumber">534,535</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.access-2" datatype="html">
         <source>Access</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">530,531</context>
+          <context context-type="linenumber">541,542</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.read-only-2" datatype="html">
         <source>Read only</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">532,533</context>
+          <context context-type="linenumber">543,544</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.read-and-write-2" datatype="html">
         <source>Read and write</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">533,535</context>
+          <context context-type="linenumber">544,546</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.remove-4" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">542,543</context>
+          <context context-type="linenumber">553,554</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.not-shared-yet-2" datatype="html">
         <source>Not shared yet.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">545,547</context>
+          <context context-type="linenumber">556,558</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.no-address-books-match" datatype="html">
         <source>No address books match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">552,555</context>
+          <context context-type="linenumber">563,566</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.placeholder" datatype="html">
+        <source>Ask about your mail…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-chat-panel.component.ts</context>
+          <context context-type="linenumber">93,94</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.send" datatype="html">
+        <source> Send </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-chat-panel.component.ts</context>
+          <context context-type="linenumber">108,109</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.thinking" datatype="html">
+        <source>Thinking…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-chat-panel.component.ts</context>
+          <context context-type="linenumber">119</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">192</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.thought" datatype="html">
+        <source>Thought process</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-chat-panel.component.ts</context>
+          <context context-type="linenumber">120</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiSection.title" datatype="html">
+        <source> AI assistant </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">39,41</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiSection.newChat" datatype="html">
+        <source> New </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">48,50</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiSection.empty" datatype="html">
+        <source> No conversations yet. Start one from the mail composer, or here. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">54,55</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiSection.tied" datatype="html">
+        <source> tied to a message </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">78,79</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiSection.deleteAria" datatype="html">
+        <source>Delete the conversation</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">85,86</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.notConfigured" datatype="html">
+        <source> Your organization has not set up the AI assistant. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">102,104</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">156,158</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.usePersonal" datatype="html">
+        <source> Use my own endpoint </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">110,111</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">164,166</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.personalHint" datatype="html">
+        <source> Your own endpoint: the key stays in this browser and is never sent to the linchange server. It takes precedence over the organization&apos;s assistant. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">117,119</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">81,84</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.provider" datatype="html">
+        <source>Provider</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">121,123</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">85,87</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.providerOpenai" datatype="html">
+        <source>OpenAI-compatible</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">126,127</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">90,91</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.providerAnthropic" datatype="html">
+        <source>Anthropic</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">127,129</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">91,93</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.endpoint" datatype="html">
+        <source>Endpoint URL (optional)</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">131,133</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">95,97</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.model" datatype="html">
+        <source>Model</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">140,142</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">104,106</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.apiKey" datatype="html">
+        <source>API key</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">149,151</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">113,115</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.saveKey" datatype="html">
+        <source> Save </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">164,165</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">128,129</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.cancel" datatype="html">
+        <source> Cancel </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">172,173</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">146,147</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiSection.untitled" datatype="html">
+        <source>Untitled</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
+          <context context-type="linenumber">197</context>
         </context-group>
       </trans-unit>
       <trans-unit id="appAuth.title" datatype="html">
@@ -861,81 +1063,88 @@
           <context context-type="linenumber">67,68</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="nav.ai" datatype="html">
+        <source> AI </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.html</context>
+          <context context-type="linenumber">75,76</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="nav.theme" datatype="html">
         <source>Theme</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">76</context>
+          <context context-type="linenumber">84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="nav.language" datatype="html">
         <source>Language</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">86,87</context>
+          <context context-type="linenumber">94,95</context>
         </context-group>
       </trans-unit>
       <trans-unit id="nav.profile" datatype="html">
         <source><x id="START_TAG__SVG_SVG" ctype="x-_svg_svg" equiv-text="&lt;svg viewBox=&quot;0 0 24 24&quot; class=&quot;h-4 w-4 text-slate-400&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.8&quot;&gt;"/><x id="START_TAG__SVG_CIRCLE" ctype="x-_svg_circle" equiv-text="&lt;circle cx=&quot;12&quot; cy=&quot;8&quot; r=&quot;3.5&quot; /&gt;"/><x id="CLOSE_TAG__SVG_CIRCLE" ctype="x-_svg_circle" equiv-text="&lt;circle cx=&quot;12&quot; cy=&quot;8&quot; r=&quot;3.5&quot; /&gt;"/><x id="START_TAG__SVG_PATH" ctype="x-_svg_path" equiv-text="&lt;path d=&quot;M4.5 20a7.5 7.5 0 0 1 15 0&quot; /&gt;"/><x id="CLOSE_TAG__SVG_PATH" ctype="x-_svg_path" equiv-text="&lt;path d=&quot;M4.5 20a7.5 7.5 0 0 1 15 0&quot; /&gt;"/><x id="CLOSE_TAG__SVG_SVG" ctype="x-_svg_svg" equiv-text="&lt;/svg&gt;"/> Profile </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">134,139</context>
+          <context context-type="linenumber">142,147</context>
         </context-group>
       </trans-unit>
       <trans-unit id="nav.signature" datatype="html">
         <source><x id="START_TAG__SVG_SVG" ctype="x-_svg_svg" equiv-text="&lt;svg viewBox=&quot;0 0 24 24&quot; class=&quot;h-4 w-4 text-slate-400&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.8&quot;&gt;"/><x id="START_TAG__SVG_PATH" ctype="x-_svg_path" equiv-text="&lt;path d=&quot;M4 20h16M6 16l9.5-9.5a2.1 2.1 0 0 1 3 3L9 19l-4 1 1-4Z&quot; /&gt;"/><x id="CLOSE_TAG__SVG_PATH" ctype="x-_svg_path" equiv-text="&lt;path d=&quot;M4 20h16M6 16l9.5-9.5a2.1 2.1 0 0 1 3 3L9 19l-4 1 1-4Z&quot; /&gt;"/><x id="CLOSE_TAG__SVG_SVG" ctype="x-_svg_svg" equiv-text="&lt;/svg&gt;"/> Signature </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">146,150</context>
+          <context context-type="linenumber">154,158</context>
         </context-group>
       </trans-unit>
       <trans-unit id="nav.administration" datatype="html">
         <source><x id="START_TAG__SVG_SVG" ctype="x-_svg_svg" equiv-text="&lt;svg viewBox=&quot;0 0 24 24&quot; class=&quot;h-4 w-4 text-slate-400&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.8&quot;&gt;"/><x id="START_TAG__SVG_PATH" ctype="x-_svg_path" equiv-text="&lt;path d=&quot;M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6l-8-3Z&quot; /&gt;"/><x id="CLOSE_TAG__SVG_PATH" ctype="x-_svg_path" equiv-text="&lt;path d=&quot;M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6l-8-3Z&quot; /&gt;"/><x id="CLOSE_TAG__SVG_SVG" ctype="x-_svg_svg" equiv-text="&lt;/svg&gt;"/> Administration </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">158,161</context>
+          <context context-type="linenumber">166,169</context>
         </context-group>
       </trans-unit>
       <trans-unit id="nav.appearance" datatype="html">
         <source> Appearance </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">167,168</context>
+          <context context-type="linenumber">175,176</context>
         </context-group>
       </trans-unit>
       <trans-unit id="nav.themeMobile" datatype="html">
         <source>Theme</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">174</context>
+          <context context-type="linenumber">182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="nav.languageMobile" datatype="html">
         <source>Language</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">184,185</context>
+          <context context-type="linenumber">192,193</context>
         </context-group>
       </trans-unit>
       <trans-unit id="nav.actingAs" datatype="html">
         <source> acting as <x id="INTERPOLATION" equiv-text="{{ auth.impersonating() }}"/> (stop) </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">200,201</context>
+          <context context-type="linenumber">208,209</context>
         </context-group>
       </trans-unit>
       <trans-unit id="nav.signOut" datatype="html">
         <source><x id="START_TAG__SVG_SVG" ctype="x-_svg_svg" equiv-text="&lt;svg viewBox=&quot;0 0 24 24&quot; class=&quot;h-4 w-4&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.8&quot;&gt;"/><x id="START_TAG__SVG_PATH" ctype="x-_svg_path" equiv-text="&lt;path d=&quot;M14 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-3&quot; /&gt;"/><x id="CLOSE_TAG__SVG_PATH" ctype="x-_svg_path" equiv-text="&lt;path d=&quot;M9 12h12m0 0-3-3m3 3-3 3&quot; /&gt;"/><x id="START_TAG__SVG_PATH_1" ctype="x-_svg_path_1" equiv-text="&lt;path d=&quot;M9 12h12m0 0-3-3m3 3-3 3&quot; /&gt;"/><x id="CLOSE_TAG__SVG_PATH" ctype="x-_svg_path" equiv-text="&lt;path d=&quot;M9 12h12m0 0-3-3m3 3-3 3&quot; /&gt;"/><x id="CLOSE_TAG__SVG_SVG" ctype="x-_svg_svg" equiv-text="&lt;/svg&gt;"/> Sign out </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">211,216</context>
+          <context context-type="linenumber">219,224</context>
         </context-group>
       </trans-unit>
       <trans-unit id="app.loading" datatype="html">
         <source>Loading</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.html</context>
-          <context context-type="linenumber">232</context>
+          <context context-type="linenumber">240</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.dashboard" datatype="html">
@@ -1026,165 +1235,176 @@
           <context context-type="linenumber">106</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="title.ai" datatype="html">
+        <source>AI</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.routes.ts</context>
+          <context context-type="linenumber">118</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.routes.ts</context>
+          <context context-type="linenumber">123</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="title.profile" datatype="html">
         <source>Profile</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">112</context>
+          <context context-type="linenumber">131</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.appAuth" datatype="html">
         <source>Allow a mail client</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">118</context>
+          <context context-type="linenumber">137</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.room" datatype="html">
         <source>Meeting room</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">126</context>
+          <context context-type="linenumber">145</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.meeting" datatype="html">
         <source>Meeting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">136</context>
+          <context context-type="linenumber">155</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.changePassword" datatype="html">
         <source>Change password</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">144</context>
+          <context context-type="linenumber">163</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.login" datatype="html">
         <source>Sign in</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">150</context>
+          <context context-type="linenumber">169</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.secondFactor" datatype="html">
         <source>Two-factor authentication</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">156</context>
+          <context context-type="linenumber">175</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.forgotPassword" datatype="html">
         <source>Forgot password</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">162</context>
+          <context context-type="linenumber">181</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.resetPassword" datatype="html">
         <source>Reset password</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">167</context>
+          <context context-type="linenumber">186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminOrganizations" datatype="html">
         <source>Organizations</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">178</context>
+          <context context-type="linenumber">197</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminOrganization" datatype="html">
         <source>Organization</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">185</context>
+          <context context-type="linenumber">204</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminThemes" datatype="html">
         <source>Themes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">191</context>
+          <context context-type="linenumber">210</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminDomains" datatype="html">
         <source>Domains</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">197</context>
+          <context context-type="linenumber">216</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminUsers" datatype="html">
         <source>Users</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">202</context>
+          <context context-type="linenumber">221</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminUserEdit" datatype="html">
         <source>Edit mailbox</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">208</context>
+          <context context-type="linenumber">227</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminAliases" datatype="html">
         <source>Aliases</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">213</context>
+          <context context-type="linenumber">232</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminSharedMailboxes" datatype="html">
         <source>Shared mailboxes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">219</context>
+          <context context-type="linenumber">238</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminImpersonation" datatype="html">
         <source>Impersonation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">226</context>
+          <context context-type="linenumber">245</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminQueue" datatype="html">
         <source>Outbound queue</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">232</context>
+          <context context-type="linenumber">251</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminHealth" datatype="html">
         <source>Health</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">238</context>
+          <context context-type="linenumber">257</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminAudit" datatype="html">
         <source>Audit log</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">244</context>
+          <context context-type="linenumber">263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminPstImports" datatype="html">
         <source>PST import</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">251</context>
+          <context context-type="linenumber">270</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminImports" datatype="html">
         <source>Imports</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">257</context>
+          <context context-type="linenumber">276</context>
         </context-group>
       </trans-unit>
       <trans-unit id="theme.light" datatype="html">
@@ -2825,686 +3045,721 @@
         <source>Files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">89,90</context>
+          <context context-type="linenumber">91,92</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.intro" datatype="html">
         <source> Your drive. Files share the mailbox quota with mail and can be shared with people, groups or a public link. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">91,93</context>
+          <context context-type="linenumber">93,95</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.hint" datatype="html">
         <source>Right-click for actions · drag files or folders here to upload</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">96,98</context>
+          <context context-type="linenumber">98,100</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.edit" datatype="html">
         <source>Edit</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">106,108</context>
+          <context context-type="linenumber">108,110</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.favorites" datatype="html">
         <source>Favorites</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">119,120</context>
+          <context context-type="linenumber">121,122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.home" datatype="html">
         <source>Home</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">123,124</context>
+          <context context-type="linenumber">125,126</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.starHint" datatype="html">
         <source>Star a folder or file to keep it here.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">146,148</context>
+          <context context-type="linenumber">148,150</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.shared" datatype="html">
         <source>Shared with me</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">150,151</context>
+          <context context-type="linenumber">152,153</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.sharedEmpty" datatype="html">
         <source>Nothing shared with you yet.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">162,164</context>
+          <context context-type="linenumber">164,166</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.trash" datatype="html">
         <source>Trash</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">169,170</context>
+          <context context-type="linenumber">171,172</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.loading-trash" datatype="html">
         <source>Loading trash…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">176,177</context>
+          <context context-type="linenumber">178,179</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.trashTitle" datatype="html">
         <source>Trash</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">181,182</context>
+          <context context-type="linenumber">183,184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.trashRetention" datatype="html">
         <source>Items stay here for <x id="INTERPOLATION" equiv-text="{{ t.retain_days }}"/> days, then they are permanently removed.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">183,184</context>
+          <context context-type="linenumber">185,186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.backToFiles" datatype="html">
         <source>Back to files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">187,188</context>
+          <context context-type="linenumber">189,190</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.emptyTrash" datatype="html">
         <source>Empty trash</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">189,190</context>
+          <context context-type="linenumber">191,192</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.trashEmpty" datatype="html">
         <source>The trash is empty.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">193,195</context>
+          <context context-type="linenumber">195,197</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.name" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">198,199</context>
+          <context context-type="linenumber">200,201</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">400</context>
+          <context context-type="linenumber">440</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.type" datatype="html">
         <source>Type</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">199,200</context>
+          <context context-type="linenumber">201,202</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">405</context>
+          <context context-type="linenumber">445</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.deleted" datatype="html">
         <source>Deleted</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">200,201</context>
+          <context context-type="linenumber">202,203</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.actions" datatype="html">
         <source>Actions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">201,202</context>
+          <context context-type="linenumber">203,204</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">418,420</context>
+          <context context-type="linenumber">458,460</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">457,458</context>
+          <context context-type="linenumber">497,498</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.folder" datatype="html">
         <source>Folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">208,209</context>
+          <context context-type="linenumber">210,211</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">452,453</context>
+          <context context-type="linenumber">492,493</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.restore" datatype="html">
         <source>Restore</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">211,212</context>
+          <context context-type="linenumber">213,214</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">222,223</context>
+          <context context-type="linenumber">224,225</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">687,688</context>
+          <context context-type="linenumber">727,728</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.deletePermanently" datatype="html">
         <source>Delete permanently</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">212,213</context>
+          <context context-type="linenumber">214,215</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.delete-permanently" datatype="html">
         <source>Delete permanently</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">223,224</context>
+          <context context-type="linenumber">225,226</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.loading" datatype="html">
         <source>Loading files…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">233,234</context>
+          <context context-type="linenumber">235,236</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.drop-files-or-folders-to" datatype="html">
         <source>Drop files or folders to upload</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">244,247</context>
+          <context context-type="linenumber">246,249</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.clear" datatype="html">
         <source>Clear</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">256,257</context>
+          <context context-type="linenumber">258,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.search-drive" datatype="html">
         <source>Search drive</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">270,271</context>
+          <context context-type="linenumber">277,278</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="files.aiSearchTitle" datatype="html">
+        <source>Search by meaning, not just by words</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">291,292</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="files.aiImageTitle" datatype="html">
+        <source>Search by a picture</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">302,304</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="files.aiImageClear" datatype="html">
+        <source>×</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">310,312</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.list" datatype="html">
         <source>List</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">274,275</context>
+          <context context-type="linenumber">314,315</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.grid" datatype="html">
         <source>Grid</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">275,276</context>
+          <context context-type="linenumber">315,316</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.new" datatype="html">
         <source>New ▾</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">279,280</context>
+          <context context-type="linenumber">319,320</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.upload" datatype="html">
         <source>Upload</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">292,293</context>
+          <context context-type="linenumber">332,333</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.hide-shares" datatype="html">
         <source>Hide shares</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">296</context>
+          <context context-type="linenumber">336</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.share" datatype="html">
         <source>Share</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">296,297</context>
+          <context context-type="linenumber">336,337</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">594,595</context>
+          <context context-type="linenumber">634,635</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">612,613</context>
+          <context context-type="linenumber">652,653</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.close" datatype="html">
         <source>Close</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">306,307</context>
+          <context context-type="linenumber">346,347</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.a-share-covers-this-folder" datatype="html">
         <source>A share covers this folder and everything under it. Public links are read-only.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">308,309</context>
+          <context context-type="linenumber">348,349</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.copy-link" datatype="html">
         <source>Copy link</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">319,320</context>
+          <context context-type="linenumber">359,360</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.remove" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">320,321</context>
+          <context context-type="linenumber">360,361</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.not-shared-yet" datatype="html">
         <source>Not shared yet.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">323,325</context>
+          <context context-type="linenumber">363,365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.people" datatype="html">
         <source>People</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">327,328</context>
+          <context context-type="linenumber">367,368</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.add-a-person" datatype="html">
         <source>add a person…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">337,338</context>
+          <context context-type="linenumber">377,378</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.access" datatype="html">
         <source>Access</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">357,358</context>
+          <context context-type="linenumber">397,398</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.read" datatype="html">
         <source>Read</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">359</context>
+          <context context-type="linenumber">399</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.read-and-write" datatype="html">
         <source>Read and write</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">359,360</context>
+          <context context-type="linenumber">399,400</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.share-with-people" datatype="html">
         <source>Share with people</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">363,364</context>
+          <context context-type="linenumber">403,404</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.group" datatype="html">
         <source>Group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">366,367</context>
+          <context context-type="linenumber">406,407</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.choose-a-group" datatype="html">
         <source>Choose a group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">368,369</context>
+          <context context-type="linenumber">408,409</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.share-with-group" datatype="html">
         <source>Share with group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">373,375</context>
+          <context context-type="linenumber">413,415</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.create-public-link" datatype="html">
         <source>Create public link</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">376,378</context>
+          <context context-type="linenumber">416,418</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.no-match-in-this-drive" datatype="html">
         <source>No match in this drive.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">384</context>
+          <context context-type="linenumber">424</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.this-folder-is-empty-upload" datatype="html">
         <source>This folder is empty. Upload a file or create a folder.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">384,386</context>
+          <context context-type="linenumber">424,426</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.select" datatype="html">
         <source>Select</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">396,397</context>
+          <context context-type="linenumber">436,437</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.size" datatype="html">
         <source>Size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">410</context>
+          <context context-type="linenumber">450</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">667,668</context>
+          <context context-type="linenumber">707,708</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.modified" datatype="html">
         <source>Modified</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">415</context>
+          <context context-type="linenumber">455</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.upperLevel" datatype="html">
         <source>Upper level</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">430,431</context>
+          <context context-type="linenumber">470,471</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.actions-2" datatype="html">
         <source>Actions <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span aria-hidden=&quot;true&quot;&gt;"/>▾<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">482,483</context>
+          <context context-type="linenumber">522,523</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.upper-level" datatype="html">
         <source>Upper level</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">501,503</context>
+          <context context-type="linenumber">541,543</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.loadingMore" datatype="html">
         <source>Loading more files…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">544,545</context>
+          <context context-type="linenumber">584,585</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.showingMore" datatype="html">
         <source>Showing <x id="INTERPOLATION" equiv-text="{{ displayFiles().length }}"/> of <x id="INTERPOLATION_1" equiv-text="{{ filesTotal() }}"/> files. Scroll for more.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">547,548</context>
+          <context context-type="linenumber">587,588</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.quotaLabel" datatype="html">
         <source>Storage shared with mail</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">554,556</context>
+          <context context-type="linenumber">594,596</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.webdavHint" datatype="html">
         <source>WebDAV: connect with your account address and an application password at</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">567,568</context>
+          <context context-type="linenumber">607,608</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.selected" datatype="html">
         <source><x id="INTERPOLATION" equiv-text="{{ selectionCount() }}"/> selected</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">581,582</context>
+          <context context-type="linenumber">621,622</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.downloadSelectedZip" datatype="html">
         <source>Download selected as ZIP</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">582,583</context>
+          <context context-type="linenumber">622,623</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.deleteSelected" datatype="html">
         <source>Delete selected</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">583,585</context>
+          <context context-type="linenumber">623,625</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.open" datatype="html">
         <source>Open</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">586,587</context>
+          <context context-type="linenumber">626,627</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.openContainingFolder" datatype="html">
         <source>Open containing folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">588,590</context>
+          <context context-type="linenumber">628,630</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.downloadZip" datatype="html">
         <source>Download as ZIP</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">590,591</context>
+          <context context-type="linenumber">630,631</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.remove-from-favorites" datatype="html">
         <source>Remove from favorites</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">592</context>
+          <context context-type="linenumber">632</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.add-to-favorites" datatype="html">
         <source>Add to favorites</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">592,594</context>
+          <context context-type="linenumber">632,634</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.rename" datatype="html">
         <source>Rename</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">595,596</context>
+          <context context-type="linenumber">635,636</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">613,614</context>
+          <context context-type="linenumber">653,654</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.delete" datatype="html">
         <source>Delete</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">596,598</context>
+          <context context-type="linenumber">636,638</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">615,617</context>
+          <context context-type="linenumber">655,657</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.preview" datatype="html">
         <source>Preview</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">599,600</context>
+          <context context-type="linenumber">639,640</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.download" datatype="html">
         <source>Download</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">600,601</context>
+          <context context-type="linenumber">640,641</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">677,678</context>
+          <context context-type="linenumber">717,718</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.open-containing-folder" datatype="html">
         <source>Open containing folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">602,604</context>
+          <context context-type="linenumber">642,644</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.versionHistory" datatype="html">
         <source>Version history</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">604,605</context>
+          <context context-type="linenumber">644,645</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">654,655</context>
+          <context context-type="linenumber">694,695</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.remove-from-favorites-2" datatype="html">
         <source>Remove from favorites</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">606</context>
+          <context context-type="linenumber">646</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.add-to-favorites-2" datatype="html">
         <source>Add to favorites</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">606,608</context>
+          <context context-type="linenumber">646,648</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.duplicate" datatype="html">
         <source>Duplicate</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">614,615</context>
+          <context context-type="linenumber">654,655</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.close-2" datatype="html">
         <source>Close</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">631,632</context>
+          <context context-type="linenumber">671,672</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.versionDescription" datatype="html">
         <source><x id="INTERPOLATION" equiv-text="{{ vf.name }}"/> · only replaced copies are shown; the current file is always available.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">655,656</context>
+          <context context-type="linenumber">695,696</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.close-3" datatype="html">
         <source>Close</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">657,658</context>
+          <context context-type="linenumber">697,698</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.loadingVersions" datatype="html">
         <source>Loading versions…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">660,662</context>
+          <context context-type="linenumber">700,702</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.version" datatype="html">
         <source>Version</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">665,666</context>
+          <context context-type="linenumber">705,706</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.saved" datatype="html">
         <source>Saved</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">666,667</context>
+          <context context-type="linenumber">706,707</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.actions-3" datatype="html">
         <source>Actions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">668,670</context>
+          <context context-type="linenumber">708,710</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.current" datatype="html">
         <source>Current</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">673,674</context>
+          <context context-type="linenumber">713,714</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.download-2" datatype="html">
         <source>Download</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">686,687</context>
+          <context context-type="linenumber">726,727</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.noVersions" datatype="html">
         <source>No replaced versions yet. Saving a new copy of this file keeps the previous one here.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">691,693</context>
+          <context context-type="linenumber">731,733</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.open-in-new-window" datatype="html">
         <source>Open in new window</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">708,709</context>
+          <context context-type="linenumber">748,749</context>
         </context-group>
       </trans-unit>
       <trans-unit id="files.close-4" datatype="html">
         <source>Close</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/files/files.component.ts</context>
-          <context context-type="linenumber">709,710</context>
+          <context context-type="linenumber">749,750</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="files.aiImage" datatype="html">
+        <source>With image</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">821</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="files.aiCoverageNote" datatype="html">
+        <source>Only <x id="PH" equiv-text="pct"/>% of your files are indexed — results may be incomplete.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/files/files.component.ts</context>
+          <context context-type="linenumber">1111</context>
         </context-group>
       </trans-unit>
       <trans-unit id="forgotPassword.reset-your-password" datatype="html">
@@ -3644,375 +3899,291 @@
         <source> AI assistant </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">68,70</context>
+          <context context-type="linenumber">35,37</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.personalBadge" datatype="html">
         <source>Personal key</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">74,76</context>
+          <context context-type="linenumber">41,43</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.orgBadge" datatype="html">
         <source>Organization</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">80,83</context>
+          <context context-type="linenumber">47,50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.settingsAria" datatype="html">
         <source>Assistant settings</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">86,87</context>
+          <context context-type="linenumber">53,54</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.closeAria" datatype="html">
         <source>Close the assistant</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">95,96</context>
+          <context context-type="linenumber">62,63</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.about" datatype="html">
         <source>About:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">107,108</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.personalHint" datatype="html">
-        <source> Your own endpoint: the key stays in this browser and is never sent to the linchange server. It takes precedence over the organization&apos;s assistant. </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">114,117</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.provider" datatype="html">
-        <source>Provider</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">118,120</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.providerOpenai" datatype="html">
-        <source>OpenAI-compatible</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">123,124</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.providerAnthropic" datatype="html">
-        <source>Anthropic</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">124,126</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.endpoint" datatype="html">
-        <source>Endpoint URL (optional)</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">128,130</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.model" datatype="html">
-        <source>Model</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">137,139</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.apiKey" datatype="html">
-        <source>API key</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">146,148</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.saveKey" datatype="html">
-        <source> Save </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">161,162</context>
+          <context context-type="linenumber">74,75</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.removeKey" datatype="html">
         <source> Remove </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">170,171</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.cancel" datatype="html">
-        <source> Cancel </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">179,180</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.notConfigured" datatype="html">
-        <source> Your organization has not set up the AI assistant. </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">198,200</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.usePersonal" datatype="html">
-        <source> Use my own endpoint </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">206,208</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.placeholder" datatype="html">
-        <source>Ask about your mail…</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">269,270</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.send" datatype="html">
-        <source> Send </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">284,285</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.thinking" datatype="html">
-        <source>Thinking…</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">314</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="aiAssistant.thought" datatype="html">
-        <source>Thought process</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">315</context>
+          <context context-type="linenumber">137,138</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.mailboxes" datatype="html">
         <source> Mailboxes </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">120,122</context>
+          <context context-type="linenumber">122,124</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.rename" datatype="html">
         <source> Rename </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">153,154</context>
+          <context context-type="linenumber">155,156</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.empty" datatype="html">
         <source> Empty </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">161,162</context>
+          <context context-type="linenumber">163,164</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.delete" datatype="html">
         <source> Delete </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">169,170</context>
+          <context context-type="linenumber">171,172</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.shared-with-you" datatype="html">
         <source> Shared with you </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">186,188</context>
+          <context context-type="linenumber">188,190</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.rename-2" datatype="html">
         <source> Rename </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">244,245</context>
+          <context context-type="linenumber">246,247</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.empty-2" datatype="html">
         <source> Empty </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">252</context>
+          <context context-type="linenumber">254</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.delete-2" datatype="html">
         <source> Delete </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">260,261</context>
+          <context context-type="linenumber">262,263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.sortAria" datatype="html">
         <source>Sort messages</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">308,309</context>
+          <context context-type="linenumber">310,311</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.sortNewest" datatype="html">
         <source>Newest first</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">313,314</context>
+          <context context-type="linenumber">315,316</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.sortOldest" datatype="html">
         <source>Oldest first</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">314,315</context>
+          <context context-type="linenumber">316,317</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.sortSenderAsc" datatype="html">
         <source>Sender A-Z</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">315,316</context>
+          <context context-type="linenumber">317,318</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.sortSenderDesc" datatype="html">
         <source>Sender Z-A</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">316,317</context>
+          <context context-type="linenumber">318,319</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.sortSubjectAsc" datatype="html">
         <source>Subject A-Z</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">317,318</context>
+          <context context-type="linenumber">319,320</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.sortSubjectDesc" datatype="html">
         <source>Subject Z-A</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">318,320</context>
+          <context context-type="linenumber">320,322</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.search-mail" datatype="html">
         <source>Search mail</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">340,342</context>
+          <context context-type="linenumber">342,344</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mail.aiSearchTitle" datatype="html">
+        <source>Search by meaning, not just by words</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">367,368</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mail.aiFallback" datatype="html">
+        <source> AI search is unavailable; word search answered. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">390,391</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.unread" datatype="html">
         <source> Unread </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">367,368</context>
+          <context context-type="linenumber">408,409</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.flagged" datatype="html">
         <source> Flagged </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">381,382</context>
+          <context context-type="linenumber">422,423</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.clear" datatype="html">
         <source> Clear </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">392,393</context>
+          <context context-type="linenumber">433,434</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.move-to" datatype="html">
         <source>Move to…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">410,411</context>
+          <context context-type="linenumber">451,452</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.loading" datatype="html">
         <source>Loading…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">476,477</context>
+          <context context-type="linenumber">517,518</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">573</context>
+          <context context-type="linenumber">614</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.no-conversations-in-this-folder" datatype="html">
         <source>No conversations in this folder.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">479,481</context>
+          <context context-type="linenumber">520,522</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.no-messages-match" datatype="html">
         <source>No messages match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">512</context>
+          <context context-type="linenumber">553</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.no-messages-here" datatype="html">
         <source>No messages here.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">512,514</context>
+          <context context-type="linenumber">553,555</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.load-older" datatype="html">
         <source>Load older</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">573,574</context>
+          <context context-type="linenumber">614,615</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.new-folder-3" datatype="html">
         <source>New folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">601,602</context>
+          <context context-type="linenumber">642,643</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.name" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">603,604</context>
+          <context context-type="linenumber">644,645</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.inside" datatype="html">
         <source>Inside</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">613,614</context>
+          <context context-type="linenumber">654,655</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.top-level" datatype="html">
         <source>Top level</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">619,620</context>
+          <context context-type="linenumber">660,661</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.cancel" datatype="html">
         <source> Cancel </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">634,635</context>
+          <context context-type="linenumber">675,676</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.create" datatype="html">
         <source> Create </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">641,642</context>
+          <context context-type="linenumber">682,683</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mail.aiCoverageNote" datatype="html">
+        <source>Only <x id="PH" equiv-text="pct"/>% of your mail is indexed — results may be incomplete.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
+          <context context-type="linenumber">1167</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.assistant" datatype="html">

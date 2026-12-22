@@ -105,6 +105,25 @@ export const routes: Routes = [
     loadComponent: () => import('./meetings/meetings.component').then((m) => m.MeetingsComponent),
     title: $localize`:@@title.meetings:Meetings`,
   },
+  // The AI section: the stored conversations, generic and mail-tied alike,
+  // and the fresh one on demand. The conversation itself is the composer's
+  // drawer's, over the same service — one conversation, two rooms.
+  {
+    path: 'ai',
+    canActivate: [requireAuth],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./ai/ai-section.component').then((m) => m.AiSectionComponent),
+        title: $localize`:@@title.ai:AI`,
+      },
+      {
+        path: ':id',
+        loadComponent: () => import('./ai/ai-section.component').then((m) => m.AiSectionComponent),
+        title: $localize`:@@title.ai:AI`,
+      },
+    ],
+  },
   {
     path: 'profile',
     canActivate: [requireAuth],

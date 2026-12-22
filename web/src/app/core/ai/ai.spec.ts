@@ -1,8 +1,8 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { parseEventBlock } from './ai-api';
 import { PersonalAiService } from './personal-ai.service';
-import { AiAuthError, MailToolRunner, runPersonalTurn } from './direct-provider';
-import type { AiChatEvent, AiSettings } from './ai.models';
+import { AiAuthError, StreamEvent, runPersonalTurn } from './direct-provider';
+import type { AiSettings } from './ai.models';
 
 describe('parseEventBlock', () => {
   it('reads the type and the payload', () => {
@@ -106,18 +106,28 @@ describe('runPersonalTurn', () => {
       }),
     );
 
-    const events: AiChatEvent[] = [];
-    const runner: MailToolRunner = {
-      run: async (name, args) => `ran ${name} ${JSON.stringify(args)}`,
+    const events: StreamEvent[] = [];
+    const runner = {
+      run: async (name: string, args: Record<string, unknown>) =>
+        `ran ${name} ${JSON.stringify(args)}`,
     };
     await runPersonalTurn(settings, 'system', [], 'find invoices', runner, (ev) =>
       events.push(ev),
     );
 
-    expect(events.map((e) => e.type)).toEqual(['delta', 'tool_call', 'tool_result', 'delta']);
+    // Each provider round opens a leg; the tool call streams, the browser's
+    // session answers it, and the next leg carries the answer to the model.
+    expect(events.map((e) => e.type)).toEqual([
+      'leg',
+      'delta',
+      'tool_call',
+      'tool_result',
+      'leg',
+      'delta',
+    ]);
     const result = events.find((e) => e.type === 'tool_result');
-    expect(result?.result).toContain('search_mail');
-    expect(result?.result).toContain('invoice');
+    expect(result?.type === 'tool_result' && result.result).toContain('search_mail');
+    expect(result?.type === 'tool_result' && result.result).toContain('invoice');
 
     // The second request carries the tool result under the call's id, so the
     // model sees what the mailbox answered. The first message is the system
@@ -151,7 +161,7 @@ describe('runPersonalTurn', () => {
       }),
     );
 
-    const events: AiChatEvent[] = [];
+    const events: StreamEvent[] = [];
     await runPersonalTurn(
       { provider: 'anthropic', baseUrl: '', model: 'claude', apiKey: 'sk' },
       'system',
@@ -160,7 +170,7 @@ describe('runPersonalTurn', () => {
       { run: async () => '' },
       (ev) => events.push(ev),
     );
-    expect(events).toEqual([{ type: 'delta', text: 'Bonjour' }]);
+    expect(events).toEqual([{ type: 'leg' }, { type: 'delta', text: 'Bonjour' }]);
     // The default endpoint, with the version the API requires.
     expect(urls[0]).toBe('https://api.anthropic.com/v1/messages');
   });

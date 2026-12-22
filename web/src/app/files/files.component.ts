@@ -6,6 +6,8 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth/auth.service';
 import { errorMessage } from '../core/http-error';
 import { DriveFile, DriveFolder, DriveShare, DriveView, DriveVersion, DriveVersions, DriveTrash, FilesApi } from '../core/files/files-api';
+import { AiApi } from '../core/ai/ai-api';
+import { AiCoverage } from '../core/ai/ai.models';
 import { OrganizationApi, OrganizationGroup } from '../core/organization/organization-api';
 import { ProfileApi } from '../core/profile/profile-api';
 import { ContactsApi } from '../core/contacts/contacts-api';
@@ -254,6 +256,11 @@ interface DroppedNode {
               @if (searchQuery()) {
                 <span class="px-2 py-1 font-medium text-slate-900">Search results for “{{ searchQuery() }}”</span>
                 <button i18n="@@files.clear" type="button" (click)="clearSearch()" class="rounded px-2 py-1 text-brand-700 hover:bg-slate-100">Clear</button>
+                @if (aiSearch() && aiCoverage(); as cov) {
+                  @if (!cov.complete) {
+                    <span class="text-[11px] text-amber-700" data-testid="files-ai-coverage">{{ coverageNote(cov) }}</span>
+                  }
+                }
               } @else {
                 @for (crumb of parentCrumbs(v.breadcrumb); track crumb.id) {
                   <button type="button" (click)="open(crumb.id)" class="rounded px-2 py-1 hover:bg-slate-100">{{ crumb.name }}</button>
@@ -270,6 +277,39 @@ interface DroppedNode {
                 i18n-placeholder="@@files.search-drive" placeholder="Search drive"
                 class="w-56 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
               />
+              <button
+                type="button"
+                class="rounded-lg border px-2.5 py-1.5 text-xs font-medium transition disabled:opacity-40"
+                [class.border-brand-600]="aiSearch()"
+                [class.bg-brand-600]="aiSearch()"
+                [class.text-white]="aiSearch()"
+                [class.border-slate-300]="!aiSearch()"
+                [class.bg-white]="!aiSearch()"
+                [class.text-slate-600]="!aiSearch()"
+                [class.hover:bg-slate-100]="!aiSearch()"
+                i18n-title="@@files.aiSearchTitle"
+                title="Search by meaning, not just by words"
+                data-testid="files-ai-toggle"
+                [disabled]="!aiAvailable"
+                (click)="toggleAI()"
+              >
+                AI
+              </button>
+              @if (aiSearch()) {
+                <label
+                  class="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                  i18n-title="@@files.aiImageTitle"
+                  title="Search by a picture"
+                >
+                  <input type="file" accept="image/*" class="hidden" data-testid="files-ai-image"
+                    (change)="onAIImage($event)" />
+                  {{ aiImage() ? aiImage()!.name : aiImageLabel }}
+                </label>
+                @if (aiImage()) {
+                  <button type="button" class="text-xs text-slate-400 hover:text-rose-600"
+                    i18n="@@files.aiImageClear" (click)="clearAIImage()">×</button>
+                }
+              }
               <div class="inline-flex overflow-hidden rounded-lg border border-slate-300">
                 <button type="button" (click)="viewMode.set('list')" class="px-2 py-1.5 text-sm" [class.bg-brand-50]="viewMode() === 'list'" i18n="@@files.list">List</button>
                 <button type="button" (click)="viewMode.set('grid')" class="px-2 py-1.5 text-sm" [class.bg-brand-50]="viewMode() === 'grid'" i18n="@@files.grid">Grid</button>
@@ -758,6 +798,7 @@ interface DroppedNode {
 })
 export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly api = inject(FilesApi);
+  private readonly aiApi = inject(AiApi);
   private readonly orgApi = inject(OrganizationApi);
   private readonly profileApi = inject(ProfileApi);
   private readonly contacts = inject(ContactsApi);
@@ -770,6 +811,15 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly view = signal<DriveView | null>(null);
   protected readonly searchView = signal<DriveView | null>(null);
   protected readonly searchQuery = signal('');
+  // The AI search toggle: by meaning instead of by words, with an optional
+  // image — the same vector space answers a picture and the words on it. The
+  // coverage says how much of the drive is indexed, and the image is the
+  // picture the search asks about.
+  protected readonly aiSearch = signal(false);
+  protected readonly aiCoverage = signal<AiCoverage | null>(null);
+  protected readonly aiImage = signal<File | null>(null);
+  protected readonly aiImageLabel = $localize`:@@files.aiImage:With image`;
+  private aiAvailable = false;
   protected readonly shares = signal<DriveShare[]>([]);
   protected readonly shareTarget = signal<DriveFolder | null>(null);
   protected readonly groups = signal<OrganizationGroup[]>([]);
@@ -856,6 +906,15 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       .then((res) => this.groups.set(res.groups ?? []))
       .catch(() => undefined);
     void this.loadDrivePreference();
+    // The AI search toggle offers itself only when the server can answer it.
+    void this.aiApi
+      .status()
+      .then((s) => {
+        this.aiAvailable = s.search?.available === true;
+      })
+      .catch(() => {
+        this.aiAvailable = false;
+      });
     window.addEventListener('message', this.onEditorMessage);
   }
 
@@ -999,9 +1058,17 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.loading.set(true);
     this.error.set('');
     try {
-      const res = await this.api.search(q);
+      // With the toggle on, the search asks for the semantic one: an image
+      // when one was chosen, the words by meaning otherwise. The endpoint
+      // answers with the word search when the index is not there.
+      const res = this.aiSearch()
+        ? this.aiImage()
+          ? await this.api.searchAI(q, this.aiImage()!)
+          : await this.api.search(q, true)
+        : await this.api.search(q);
       this.searchQuery.set(q);
       this.searchView.set(res);
+      this.aiCoverage.set(this.aiSearch() ? (res.ai_coverage ?? null) : null);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -1009,10 +1076,46 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  // toggleAI flips the by-meaning toggle and re-runs the search when one is
+  // on: the same words, answered a different way.
+  protected toggleAI(): void {
+    this.aiSearch.update((v) => !v);
+    this.aiCoverage.set(null);
+    const q = this.searchQuery();
+    if (q) void this.search(q);
+  }
+
+  // onAIImage takes the picture the search asks about: chosen while a search
+  // is on, it runs the search again with the image; chosen before, it waits
+  // for the search.
+  protected onAIImage(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    const file = input?.files?.[0] ?? null;
+    this.aiImage.set(file);
+    if (input) input.value = '';
+    const q = this.searchQuery();
+    if (file && this.aiSearch() && q) void this.search(q);
+  }
+
+  // clearAIImage drops the picture the search asks about.
+  protected clearAIImage(): void {
+    this.aiImage.set(null);
+    const q = this.searchQuery();
+    if (this.aiSearch() && q) void this.search(q);
+  }
+
+  // coverageNote warns when the index holds less than everything: a search
+  // over an incomplete index can only return what it holds.
+  protected coverageNote(cov: AiCoverage): string {
+    const pct = cov.total > 0 ? Math.round((cov.indexed / cov.total) * 100) : 0;
+    return $localize`:@@files.aiCoverageNote:Only ${pct}% of your files are indexed — results may be incomplete.`;
+  }
+
   protected clearSearch(): void {
     this.searchText = '';
     this.searchQuery.set('');
     this.searchView.set(null);
+    this.aiCoverage.set(null);
     if (this.searchTimer) {
       clearTimeout(this.searchTimer);
       this.searchTimer = null;

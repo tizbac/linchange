@@ -1,17 +1,12 @@
 import { AiChatEvent, AiSettings } from './ai.models';
+import { CLIENT_TOOL_DEFS } from './client-tools';
 
 // The personal endpoint: the browser talks to the provider directly, with the
-// user's own key, and runs the agent loop here — the mail tools execute
-// against the signed-in user's mailbox through the ordinary mail API, and the
-// key never travels to the linchange server. The protocol handling mirrors
-// the server's provider clients, event for event, so the chat UI cannot tell
+// user's own key, and runs the agent loop here — the tools execute against
+// the signed-in user's own session through the ordinary APIs, and the key
+// never travels to the linchange server. The protocol handling mirrors the
+// server's provider clients, event for event, so the chat UI cannot tell
 // which path an answer came from.
-
-// MailToolRunner executes one mailbox tool call. The assistant component
-// implements it over the mail API; the loop below only ever sees this.
-export interface MailToolRunner {
-  run(name: string, args: Record<string, unknown>): Promise<string>;
-}
 
 // DirectMessage is one turn of the agent conversation in canonical form —
 // the same shape the server's loop uses.
@@ -29,11 +24,13 @@ export interface DirectToolCall {
   arguments: string;
 }
 
-// StreamEvent is what a provider stream emits: the normalized event plus the
-// call id the loop needs to feed results back.
-export interface StreamEvent extends AiChatEvent {
-  id?: string;
-}
+// StreamEvent is what a provider stream emits: the normalized wire event, the
+// browser loop's own tool_result as each call is answered, and leg as each
+// provider round opens — the boundaries the chat's turns are drawn at.
+export type StreamEvent =
+  | (AiChatEvent & { id?: string })
+  | { type: 'tool_result'; id?: string; name?: string; result?: string }
+  | { type: 'leg' };
 
 // AiAuthError is the provider refusing the key: 401 or 403. The UI clears the
 // stored key and asks for it again — the requirement is that a missing or
@@ -47,64 +44,12 @@ export class AiAuthError extends Error {
 
 // MaxToolRounds bounds one answer's tool round-trips, the same bound the
 // server's loop uses: a confused model must not run up the user's tokens.
-export const MaxToolRounds = 8;
+export const MaxToolRounds = 12;
 
 const defaultOpenAIBase = 'https://api.openai.com/v1';
 const defaultAnthropicBase = 'https://api.anthropic.com';
 const anthropicVersion = '2023-06-01';
 const anthropicMaxTokens = 4096;
-
-// The tool schemas are the server's, spelled again for the browser's own
-// loop: the same three tools, with the same names and arguments, so an answer
-// looks and behaves the same whichever path carried it.
-export const MAIL_TOOLS: Array<{
-  name: string;
-  description: string;
-  parameters: Record<string, unknown>;
-}> = [
-  {
-    name: 'search_mail',
-    description:
-      "Search the user's mail for messages matching words in any header or body. Returns message ids, senders, subjects and dates; use read_mail to read one in full.",
-    parameters: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'The words to search for.' },
-        folder: {
-          type: 'string',
-          description: 'Optional folder name to restrict the search to, for example INBOX.',
-        },
-        limit: { type: 'integer', description: 'Optional maximum, 1 to 50. Defaults to 20.' },
-      },
-      required: ['query'],
-    },
-  },
-  {
-    name: 'read_mail',
-    description:
-      'Read one message in full: its headers and its text body. Use the id that search_mail or list_mail returned.',
-    parameters: {
-      type: 'object',
-      properties: {
-        id: { type: 'integer', description: 'The message id.' },
-      },
-      required: ['id'],
-    },
-  },
-  {
-    name: 'list_mail',
-    description:
-      'List the most recent messages of one folder, newest first, with their ids.',
-    parameters: {
-      type: 'object',
-      properties: {
-        folder: { type: 'string', description: 'The folder name, for example INBOX or Sent.' },
-        limit: { type: 'integer', description: 'Optional maximum, 1 to 50. Defaults to 20.' },
-      },
-      required: ['folder'],
-    },
-  },
-];
 
 // runPersonalTurn drives one answer against the caller's own endpoint: it
 // streams the provider's output, executes the tool calls the model asks for
@@ -115,7 +60,7 @@ export async function runPersonalTurn(
   system: string,
   history: DirectMessage[],
   prompt: string,
-  tools: MailToolRunner,
+  tools: { run(name: string, args: Record<string, unknown>): Promise<string> },
   onEvent: (ev: StreamEvent) => void,
 ): Promise<void> {
   const msgs: DirectMessage[] = [
@@ -128,6 +73,7 @@ export async function runPersonalTurn(
     if (round >= MaxToolRounds) {
       throw new Error(`the answer needed more than ${MaxToolRounds} tool rounds`);
     }
+    onEvent({ type: 'leg' });
     const calls: DirectToolCall[] = [];
     await stream(settings, system, msgs, (ev) => {
       if (ev.type === 'tool_call' && ev.name) {
@@ -150,7 +96,7 @@ export async function runPersonalTurn(
         // must not end the answer.
         result = 'error: ' + (err instanceof Error ? err.message : String(err));
       }
-      onEvent({ type: 'tool_result', name: call.name, result });
+      onEvent({ type: 'tool_result', id: call.id, name: call.name, result });
       msgs.push({ role: 'tool', content: result, toolCallId: call.id, toolName: call.name });
     }
   }
@@ -201,7 +147,7 @@ async function streamOpenAI(
     model: settings.model,
     stream: true,
     messages: openAIMessages(system, msgs),
-    tools: MAIL_TOOLS.map((t) => ({
+    tools: CLIENT_TOOL_DEFS.map((t) => ({
       type: 'function',
       function: { name: t.name, description: t.description, parameters: t.parameters },
     })),
@@ -329,7 +275,7 @@ async function streamAnthropic(
     stream: true,
     max_tokens: anthropicMaxTokens,
     messages: anthropicMessages(msgs),
-    tools: MAIL_TOOLS.map((t) => ({
+    tools: CLIENT_TOOL_DEFS.map((t) => ({
       name: t.name,
       description: t.description,
       input_schema: t.parameters,

@@ -7414,6 +7414,74 @@ carol@outside.example</source>
         <source> Assistant </source>
         <target> Assistent </target>
       </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-embedding-hint" datatype="html">
+        <source>The model the organization&apos;s members&apos; mail and files are embedded with for AI search. Leave empty for the deployment&apos;s default.</source>
+        <target>Das Modell, mit dem die E-Mails und Dateien der Mitglieder der Organisation für die KI-Suche eingebettet werden. Leer lassen für die Server-Standardeinstellung.</target>
+      </trans-unit>
+      <trans-unit id="aiSection.title" datatype="html">
+        <source>AI assistant</source>
+        <target>KI-Assistent</target>
+      </trans-unit>
+      <trans-unit id="aiSection.newChat" datatype="html">
+        <source>New</source>
+        <target>Neu</target>
+      </trans-unit>
+      <trans-unit id="aiSection.empty" datatype="html">
+        <source>No conversations yet. Start one from the mail composer, or here.</source>
+        <target>Noch keine Unterhaltungen. Beginne eine im E-Mail-Composer oder hier.</target>
+      </trans-unit>
+      <trans-unit id="aiSection.tied" datatype="html">
+        <source>tied to a message</source>
+        <target>mit einer Nachricht verknüpft</target>
+      </trans-unit>
+      <trans-unit id="aiSection.deleteAria" datatype="html">
+        <source>Delete the conversation</source>
+        <target>Die Unterhaltung löschen</target>
+      </trans-unit>
+      <trans-unit id="aiSection.untitled" datatype="html">
+        <source>Untitled</source>
+        <target>Ohne Titel</target>
+      </trans-unit>
+      <trans-unit id="nav.ai" datatype="html">
+        <source>AI</source>
+        <target>KI</target>
+      </trans-unit>
+      <trans-unit id="title.ai" datatype="html">
+        <source>AI</source>
+        <target>KI</target>
+      </trans-unit>
+      <trans-unit id="files.aiSearchTitle" datatype="html">
+        <source>Search by meaning, not just by words</source>
+        <target>Nach Bedeutung suchen, nicht nur nach Wörtern</target>
+      </trans-unit>
+      <trans-unit id="files.aiImageTitle" datatype="html">
+        <source>Search by a picture</source>
+        <target>Mit einem Bild suchen</target>
+      </trans-unit>
+      <trans-unit id="files.aiImageClear" datatype="html">
+        <source>×</source>
+        <target>×</target>
+      </trans-unit>
+      <trans-unit id="files.aiImage" datatype="html">
+        <source>With image</source>
+        <target>Mit Bild</target>
+      </trans-unit>
+      <trans-unit id="files.aiCoverageNote" datatype="html">
+        <source>Only <x id="PH" equiv-text="pct"/>% of your files are indexed — results may be incomplete.</source>
+        <target>Nur <x id="PH" equiv-text="pct"/>% deiner Dateien sind indexiert — die Ergebnisse sind möglicherweise unvollständig.</target>
+      </trans-unit>
+      <trans-unit id="mail.aiSearchTitle" datatype="html">
+        <source>Search by meaning, not just by words</source>
+        <target>Nach Bedeutung suchen, nicht nur nach Wörtern</target>
+      </trans-unit>
+      <trans-unit id="mail.aiFallback" datatype="html">
+        <source>AI search is unavailable; word search answered.</source>
+        <target>Die KI-Suche ist nicht verfügbar; die Wortsuche hat geantwortet.</target>
+      </trans-unit>
+      <trans-unit id="mail.aiCoverageNote" datatype="html">
+        <source>Only <x id="PH" equiv-text="pct"/>% of your mail is indexed — results may be incomplete.</source>
+        <target>Nur <x id="PH" equiv-text="pct"/>% deiner E-Mails sind indexiert — die Ergebnisse sind möglicherweise unvollständig.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

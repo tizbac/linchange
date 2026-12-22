@@ -2,13 +2,22 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../auth/auth.service';
-import { AiChatEvent, AiChatRequest, OrgAiStatus } from './ai.models';
+import {
+  AiChatDetail,
+  AiChatEvent,
+  AiChatSummary,
+  AiLegResult,
+  AiMessageView,
+  OrgAiStatus,
+  AiStoredToolCall,
+} from './ai.models';
 
 const API = '/api/v1';
 
-// AiApi is the organization's assistant, reached through the linchange server:
-// the status the composer asks before the first message, and the chat turn
-// that streams back as server-sent events.
+// AiApi is the assistant's side of the linchange server: the status the
+// composer asks before the first message, the stored chats and their messages,
+// and the chat endpoint that streams one leg of a conversation back as
+// server-sent events.
 //
 // The chat call is a raw fetch rather than an HttpClient request because the
 // answer is a stream: the events have to reach the UI as they arrive, not
@@ -19,16 +28,85 @@ export class AiApi {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
 
-  // status answers whether the caller's organization configured an assistant.
+  // status answers whether there is an assistant for the caller, and whether
+  // AI search can run.
   status(): Promise<OrgAiStatus> {
     return firstValueFrom(this.http.get<OrgAiStatus>(`${API}/ai/status`));
   }
 
-  // chatStream posts one turn and feeds every streamed event to onEvent as it
-  // arrives. It resolves when the stream ends — the done or error event
-  // included — and rejects on a transport failure or a non-200 answer, whose
-  // body the server fills with the reason.
-  async chatStream(req: AiChatRequest, onEvent: (ev: AiChatEvent) => void): Promise<void> {
+  // --- the stored chats ---
+
+  listChats(contextMessageId?: number): Promise<{ chats: AiChatSummary[] }> {
+    const suffix = contextMessageId ? `?context_message_id=${contextMessageId}` : '';
+    return firstValueFrom(this.http.get<{ chats: AiChatSummary[] }>(`${API}/ai/chats${suffix}`));
+  }
+
+  createChat(req: {
+    title?: string;
+    context_message_id?: number;
+    context_mailbox?: string;
+  }): Promise<AiChatSummary> {
+    return firstValueFrom(this.http.post<AiChatSummary>(`${API}/ai/chats`, req));
+  }
+
+  getChat(id: number): Promise<AiChatDetail> {
+    return firstValueFrom(this.http.get<AiChatDetail>(`${API}/ai/chats/${id}`));
+  }
+
+  renameChat(id: number, title: string): Promise<void> {
+    return firstValueFrom(
+      this.http.patch<void>(`${API}/ai/chats/${id}`, { title }),
+    ) as Promise<void>;
+  }
+
+  deleteChat(id: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${API}/ai/chats/${id}`)) as Promise<void>;
+  }
+
+  // appendMessage stores one turn the browser wrote. It is the personal
+  // mode's way of keeping the conversation on the server: the browser runs
+  // its own loop against its own key, and the turns — tool turns included —
+  // still live in the user's chats here.
+  appendMessage(
+    chatId: number,
+    msg: {
+      role: 'user' | 'assistant' | 'tool';
+      content?: string;
+      thinking?: string;
+      tool_calls?: AiStoredToolCall[];
+      tool_call_id?: string;
+      tool_name?: string;
+    },
+  ): Promise<{ id: number }> {
+    return firstValueFrom(
+      this.http.post<{ id: number }>(`${API}/ai/chats/${chatId}/messages`, msg),
+    );
+  }
+
+  // updateMessage fills in one message's streaming state — the incremental
+  // write the personal mode's answer uses, the same one the server's own
+  // answers use.
+  updateMessage(
+    chatId: number,
+    messageId: number,
+    patch: { content?: string; thinking?: string; tool_calls?: AiStoredToolCall[] },
+  ): Promise<void> {
+    return firstValueFrom(
+      this.http.patch<void>(`${API}/ai/chats/${chatId}/messages/${messageId}`, patch),
+    ) as Promise<void>;
+  }
+
+  // --- one leg of the conversation ---
+
+  // chatStream carries one leg and feeds every streamed event to onEvent as
+  // it arrives. A leg is either the user's prompt or the tool results the
+  // browser's session produced. It resolves when the stream ends — the done
+  // or error event included — and rejects on a transport failure or a non-200
+  // answer, whose body the server fills with the reason.
+  async chatStream(
+    req: { chat_id: number; prompt?: string; tool_results?: AiLegResult[] },
+    onEvent: (ev: AiChatEvent) => void,
+  ): Promise<void> {
     const token = this.auth.state()?.accessToken ?? '';
     const res = await fetch(`${API}/ai/chat`, {
       method: 'POST',
@@ -106,9 +184,13 @@ export function parseEventBlock(block: string): AiChatEvent | null {
   }
   const ev: AiChatEvent = { type: (type || 'delta') as AiChatEvent['type'] };
   if (typeof payload['text'] === 'string') ev.text = payload['text'];
+  if (typeof payload['id'] === 'string') ev.id = payload['id'];
   if (typeof payload['name'] === 'string') ev.name = payload['name'];
   if (typeof payload['arguments'] === 'string') ev.arguments = payload['arguments'];
-  if (typeof payload['result'] === 'string') ev.result = payload['result'];
+  if (typeof payload['tool_calls'] === 'number') ev.tool_calls = payload['tool_calls'];
   if (typeof payload['message'] === 'string') ev.message = payload['message'];
   return ev;
 }
+
+// AiMessageView is re-exported for components that render a chat's turns.
+export type { AiMessageView };

@@ -13,6 +13,8 @@ import { Router, RouterLink } from '@angular/router';
 import { MailApi } from '../core/mail/mail-api';
 import { ComposeTarget } from '../core/mail/compose-target';
 import { AuthService } from '../core/auth/auth.service';
+import { AiApi } from '../core/ai/ai-api';
+import { AiCoverage } from '../core/ai/ai.models';
 import { Cursor, Folder, MessageSummary, SharedMailbox, Thread } from '../core/mail/mail.models';
 import { errorMessage } from '../core/http-error';
 import {
@@ -349,6 +351,45 @@ function flattenFolders(folders: Folder[]): Folder[] {
             >
               <app-mail-icon name="search" />
             </button>
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              class="rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition disabled:opacity-40"
+              [class.border-brand-600]="aiSearch()"
+              [class.bg-brand-600]="aiSearch()"
+              [class.text-white]="aiSearch()"
+              [class.border-slate-300]="!aiSearch()"
+              [class.bg-white]="!aiSearch()"
+              [class.text-slate-600]="!aiSearch()"
+              [class.hover:bg-slate-100]="!aiSearch()"
+              i18n-title="@@mail.aiSearchTitle"
+              title="Search by meaning, not just by words"
+              data-testid="mail-ai-toggle"
+              [disabled]="!aiAvailable"
+              (click)="toggleAiSearch()"
+            >
+              AI
+            </button>
+            @if (aiSearch() && aiCoverage(); as cov) {
+              @if (!cov.complete) {
+                <span
+                  class="text-[11px] text-amber-700"
+                  data-testid="mail-ai-coverage"
+                >
+                  {{ coverageNote(cov) }}
+                </span>
+              }
+            }
+            @if (aiFallback()) {
+              <span
+                class="text-[11px] text-slate-500"
+                data-testid="mail-ai-fallback"
+                i18n="@@mail.aiFallback"
+              >
+                AI search is unavailable; word search answered.
+              </span>
+            }
           </div>
           @if (!searchQuery()) {
             <div class="mt-2 flex flex-wrap gap-1.5">
@@ -710,6 +751,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
 })
 export class MailComponent implements OnInit, OnDestroy {
   private readonly api = inject(MailApi);
+  private readonly aiApi = inject(AiApi);
   private readonly router = inject(Router);
   private readonly composeTarget = inject(ComposeTarget);
   private readonly auth = inject(AuthService);
@@ -741,6 +783,14 @@ export class MailComponent implements OnInit, OnDestroy {
   readonly selectedIds = signal<number[]>([]);
   readonly error = signal('');
   searchInput = '';
+  // The AI search toggle: by meaning instead of by words, when the server's
+  // index is there. The coverage says how much of the mail is indexed, and
+  // the fallback flag says the semantic search could not run and the word
+  // search answered instead.
+  readonly aiSearch = signal(false);
+  readonly aiCoverage = signal<AiCoverage | null>(null);
+  readonly aiFallback = signal(false);
+  private aiAvailable = false;
 
   protected readonly formatDate = formatDate;
   protected readonly folderIcon = folderIcon;
@@ -806,6 +856,16 @@ export class MailComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.syncIdentity();
     void this.bootstrap();
+    // The AI search toggle offers itself only when the server can answer it;
+    // the status is asked once, and the toggle is disabled until then.
+    void this.aiApi
+      .status()
+      .then((s) => {
+        this.aiAvailable = s.search?.available === true;
+      })
+      .catch(() => {
+        this.aiAvailable = false;
+      });
     // Mail arrives on the server, not in this tab. Look again now and then,
     // quietly, so an Inbox left open keeps up without a manual refresh.
     this.refreshTimer = setInterval(() => void this.periodicRefresh(), 30_000);
@@ -1091,6 +1151,22 @@ export class MailComponent implements OnInit, OnDestroy {
     void this.loadList(true);
   }
 
+  // toggleAiSearch flips the by-meaning toggle and re-runs the search when
+  // one is on: the same words, answered a different way.
+  protected toggleAiSearch(): void {
+    this.aiSearch.update((v) => !v);
+    this.aiCoverage.set(null);
+    this.aiFallback.set(false);
+    if (this.searchQuery()) void this.loadList(true);
+  }
+
+  // coverageNote warns when the index holds less than everything: a search
+  // over an incomplete index can only return what it holds.
+  protected coverageNote(cov: AiCoverage): string {
+    const pct = cov.total > 0 ? Math.round((cov.indexed / cov.total) * 100) : 0;
+    return $localize`:@@mail.aiCoverageNote:Only ${pct}% of your mail is indexed — results may be incomplete.`;
+  }
+
   protected clearSearch(): void {
     this.searchInput = '';
     this.searchQuery.set(null);
@@ -1225,8 +1301,16 @@ export class MailComponent implements OnInit, OnDestroy {
         this.error.set('');
       }
       try {
-        const res = await this.api.search(q, folderId ?? 0, 50, this.currentOwner());
+        const res = await this.api.search(
+          q,
+          folderId ?? 0,
+          50,
+          this.currentOwner(),
+          this.aiSearch(),
+        );
         const messages = res.messages ?? [];
+        this.aiCoverage.set(res.coverage ?? null);
+        this.aiFallback.set(this.aiSearch() && res.ai_requested === true);
         done(() => this.listData.set({ messages, total: messages.length, hasMore: false }));
       } catch (err) {
         if (!quiet) done(() => this.error.set(errorMessage(err)));

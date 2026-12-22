@@ -24,7 +24,7 @@ import {
 import { ImportJob, ImportJobRequest } from '../mail/mail.models';
 import { CalendarShare, ShareCalendarRequest } from '../calendar/calendar.models';
 import { AddressBook, AddressBookShare } from '../contacts/contacts.models';
-import { AdminAiConfig } from '../ai/ai.models';
+import { AdminAiConfig, AdminEmbeddingsStatus } from '../ai/ai.models';
 
 const API = '/api/v1/admin';
 
@@ -535,6 +535,7 @@ export class AdminApi {
       baseUrl?: string;
       model: string;
       apiKey?: string;
+      embeddingModel?: string;
       enabled?: boolean;
     },
   ): Promise<AdminAiConfig> {
@@ -545,6 +546,12 @@ export class AdminApi {
   // then fall back to whatever else the assistant can use.
   deleteAIConfig(id: number): Promise<void> {
     return this.request('delete', `/workgroups/${id}/ai-config`, null) as Promise<void>;
+  }
+
+  // embeddingsStatus answers with the state of the AI search index: whether
+  // it is on and can run, what it runs with, and the queue's standing.
+  embeddingsStatus(): Promise<AdminEmbeddingsStatus> {
+    return this.get(`/ai/embeddings`);
   }
 
   // --- custom themes ---

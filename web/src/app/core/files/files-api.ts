@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import type { AiCoverage } from '../ai/ai.models';
 
 const API = '/api/v1';
 
@@ -95,6 +96,10 @@ export interface DriveView {
   quota?: DriveQuota;
   // The live file count in the folder, for infinite scroll.
   files_total?: number;
+  // The index's coverage over the user's files, when the search ran with AI
+  // search on: below full coverage the interface warns that the results may
+  // not be complete.
+  ai_coverage?: AiCoverage;
 }
 
 export interface DriveVersion {
@@ -148,9 +153,20 @@ export class FilesApi {
     return this.get(`/files/folders/${folderID}${pageQuery(offset, limit)}`);
   }
 
-  search(query: string): Promise<DriveView> {
-    const params = `?q=${encodeURIComponent(query)}`;
+  search(query: string, ai = false): Promise<DriveView> {
+    const params = `?q=${encodeURIComponent(query)}${ai ? '&ai=1' : ''}`;
     return this.get(`/files/search${params}`);
+  }
+
+  // searchAI searches by meaning, and — with an image — by the picture
+  // itself: the same vector space answers both, so a picture is found by
+  // picture and by the words on it. The image rides as a multipart field
+  // because a query string cannot carry one.
+  searchAI(query: string, image?: File): Promise<DriveView> {
+    const form = new FormData();
+    form.set('query', query);
+    if (image) form.set('image', image, image.name);
+    return firstValueFrom(this.http.post<DriveView>(`${API}/files/search-ai`, form));
   }
 
   folderZip(folderID: number): Promise<Blob> {

@@ -190,5 +190,47 @@
         </admin-panel>
       }
     }
+
+    <admin-panel
+      title="AI search index"
+      hint="The embeddings behind the AI search toggles: whether the index is on and can
+        run, what it runs with, and where the queue stands."
+    >
+      @if (embeddings(); as e) {
+        <div class="flex flex-wrap items-center gap-2">
+          <span
+            class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1"
+            [class]="
+              e.enabled && e.available
+                ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                : e.enabled
+                  ? 'bg-amber-50 text-amber-700 ring-amber-200'
+                  : 'bg-slate-100 text-slate-600 ring-slate-200'
+            "
+          >
+            {{ e.enabled ? (e.available ? 'running' : 'on, but unreachable') : 'off' }}
+          </span>
+          @if (e.model) {
+            <span class="text-sm text-slate-700">{{ e.model }}</span>
+          }
+          @if (e.endpoint) {
+            <span class="text-xs text-slate-500">{{ e.endpoint }}</span>
+          }
+        </div>
+        @if (e.enabled) {
+          <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+            <div><dt class="text-xs text-slate-500">Indexed</dt><dd class="font-medium text-slate-900">{{ e.counts?.ready ?? 0 }}</dd></div>
+            <div><dt class="text-xs text-slate-500">Waiting</dt><dd class="font-medium text-slate-900">{{ (e.counts?.pending ?? 0) + (e.counts?.processing ?? 0) }}</dd></div>
+            <div><dt class="text-xs text-slate-500">Failed</dt><dd class="font-medium text-slate-900">{{ e.counts?.failed ?? 0 }}</dd></div>
+            <div><dt class="text-xs text-slate-500">Vector width</dt><dd class="font-medium text-slate-900">{{ e.dimensions ?? 0 }}</dd></div>
+          </dl>
+        }
+        @if (e.last_error) {
+          <p class="mt-2 text-sm text-rose-700">Last error: {{ e.last_error }}</p>
+        }
+      } @else {
+        <p class="text-sm text-slate-500">The index's state could not be read.</p>
+      }
+    </admin-panel>
   </div>
 </admin-page>

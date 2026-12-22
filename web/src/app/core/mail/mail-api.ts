@@ -17,6 +17,7 @@ import {
   Thread,
 } from './mail.models';
 import type { DriveFile } from '../files/files-api';
+import type { AiCoverage } from '../ai/ai.models';
 
 const API = '/api/v1/mail';
 
@@ -106,11 +107,27 @@ export class MailApi {
     return this.fetch(`/folders/${folderId}/threads${query({ owner, limit })}`);
   }
 
-  search(q: string, folderId = 0, limit = 50, owner?: string): Promise<{ messages: MessageSummary[] }> {
+  // search looks for the words in any header or body. With ai set, it asks
+  // for the semantic search: the server answers with the closest messages by
+  // meaning when the index is there, and with the word search — flagged ai_
+  // requested — when it is not, so a search never dead-ends.
+  search(
+    q: string,
+    folderId = 0,
+    limit = 50,
+    owner?: string,
+    ai = false,
+  ): Promise<{
+    messages: MessageSummary[];
+    ai?: boolean;
+    ai_requested?: boolean;
+    coverage?: AiCoverage;
+  }> {
     const parts = [`q=${encodeURIComponent(q)}`];
     if (folderId) parts.push(`folder_id=${folderId}`);
     parts.push(`limit=${limit}`);
     if (owner) parts.push(`owner=${encodeURIComponent(owner)}`);
+    if (ai) parts.push('ai=1');
     return this.fetch(`/messages/search?${parts.join('&')}`);
   }
 

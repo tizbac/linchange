@@ -180,6 +180,17 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                 <admin-field label="Model">
                   <input class="{{ inputClass }}" name="aiModel" [(ngModel)]="ai.model" placeholder="gpt-4o-mini" />
                 </admin-field>
+                <admin-field label="Embedding model (optional)" class="sm:col-span-2">
+                  <input
+                    class="{{ inputClass }}"
+                    name="aiEmbeddingModel"
+                    [(ngModel)]="ai.embeddingModel"
+                    placeholder="embeddinggemma-2"
+                  />
+                  <span i18n="@@adminWorkgroupManage.ai-embedding-hint" class="mt-1 block text-xs text-slate-500">
+                    The model the organization's members' mail and files are embedded with for AI search. Leave empty for the deployment's default.
+                  </span>
+                </admin-field>
                 <admin-field label="Endpoint URL (optional)" class="sm:col-span-2">
                   <input
                     class="{{ inputClass }}"
@@ -590,7 +601,9 @@ export class AdminWorkgroupManageComponent implements OnInit {
   protected general = { name: '', displayName: '', description: '', openBooking: true, legacyMailAuth: false, theme: '' };
   // The organization's AI assistant configuration. The key field is a draft:
   // saving with it empty keeps the stored key, which the API never returns.
-  protected ai = { provider: 'openai', baseUrl: '', model: '', apiKey: '', enabled: true };
+  // The embedding model is the organization's override for the model its
+  // members' mail and files are embedded with; empty uses the deployment's.
+  protected ai = { provider: 'openai', baseUrl: '', model: '', apiKey: '', embeddingModel: '', enabled: true };
   protected readonly aiConfigured = signal(false);
   protected readonly aiHasKey = signal(false);
   protected attachDomainName = '';
@@ -697,6 +710,7 @@ export class AdminWorkgroupManageComponent implements OnInit {
           baseUrl: cfg.baseUrl ?? '',
           model: cfg.model ?? '',
           apiKey: '',
+          embeddingModel: cfg.embeddingModel ?? '',
           enabled: cfg.enabled !== false,
         };
       }
@@ -718,6 +732,7 @@ export class AdminWorkgroupManageComponent implements OnInit {
         baseUrl: this.ai.baseUrl.trim(),
         model: this.ai.model.trim(),
         ...(this.ai.apiKey.trim() ? { apiKey: this.ai.apiKey.trim() } : {}),
+        embeddingModel: this.ai.embeddingModel.trim(),
         enabled: this.ai.enabled,
       });
       this.aiConfigured.set(true);
@@ -741,7 +756,7 @@ export class AdminWorkgroupManageComponent implements OnInit {
       await this.api.deleteAIConfig(this.id);
       this.aiConfigured.set(false);
       this.aiHasKey.set(false);
-      this.ai = { provider: 'openai', baseUrl: '', model: '', apiKey: '', enabled: true };
+      this.ai = { provider: 'openai', baseUrl: '', model: '', apiKey: '', embeddingModel: '', enabled: true };
       this.ok.set('AI assistant configuration removed.');
     } catch (err) {
       this.error.set(errorMessage(err));

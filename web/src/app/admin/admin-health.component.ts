@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AdminApi } from '../core/admin/admin-api';
 import { HealthStatus } from '../core/admin/admin.models';
+import { AdminEmbeddingsStatus } from '../core/ai/ai.models';
 import { errorMessage } from '../core/http-error';
 import {
   AdminButton,
@@ -47,6 +48,10 @@ export class AdminHealthComponent implements OnInit, OnDestroy {
   protected readonly loading = signal(true);
   protected readonly status = signal<HealthStatus | null>(null);
   protected readonly error = signal('');
+  // The AI search index's state: it rides along on this page because it is
+  // the installation's operations view, and the index is an installation's
+  // facility — off, on, and the queue behind it.
+  protected readonly embeddings = signal<AdminEmbeddingsStatus | null>(null);
 
   // retrying says the first round has not completed yet and the page is
   // coming back on its own; retries gives up after a few minutes so a broken
@@ -58,10 +63,21 @@ export class AdminHealthComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     void this.load();
+    void this.loadEmbeddings();
   }
 
   ngOnDestroy(): void {
     this.stopRetry();
+  }
+
+  // loadEmbeddings reads the index's state. A failure leaves the panel at its
+  // "could not be read" note: the health report beside it stands on its own.
+  private async loadEmbeddings(): Promise<void> {
+    try {
+      this.embeddings.set(await this.api.embeddingsStatus());
+    } catch {
+      this.embeddings.set(null);
+    }
   }
 
   protected async load(): Promise<void> {

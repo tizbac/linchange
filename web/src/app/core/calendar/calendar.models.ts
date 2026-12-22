@@ -107,6 +107,7 @@ export interface ICalEvent {
   rrule?: string;
   recurrenceId?: string; // RFC3339
   status?: string;
+  description?: string;
   showAs?: string;
   sequence?: number;
   organizer?: Organizer;
