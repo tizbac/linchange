@@ -441,12 +441,19 @@ func (s *Service) folderByID(ctx context.Context, owner string, id int64) (Folde
 
 // ListQuery selects a page of a folder.
 type ListQuery struct {
-	FolderID   int64
-	Limit      int
-	CursorDate time.Time
-	CursorID   int64
-	UnreadOnly bool
-	Flagged    bool
+	FolderID int64
+	Limit    int
+	// Sort is "date" (the default), "from" or "subject"; Ascending flips the
+	// direction. The cursor fields carry the last row of the previous page:
+	// CursorDate/CursorID for the date sort, CursorValue/CursorID for the
+	// text sorts.
+	Sort        string
+	Ascending   bool
+	CursorDate  time.Time
+	CursorID    int64
+	CursorValue string
+	UnreadOnly  bool
+	Flagged     bool
 }
 
 // Message is one row of a listing, as the client needs it to draw a line.
@@ -483,10 +490,12 @@ type Page struct {
 }
 
 // Cursor is the position of the last message on a page, echoed back as the next
-// page's starting point.
+// page's starting point. Value carries the sort value for the text sorts; the
+// date sort pages on Date and ID.
 type Cursor struct {
-	Date time.Time `json:"date"`
-	ID   int64     `json:"id"`
+	Date  time.Time `json:"date"`
+	ID    int64     `json:"id"`
+	Value string    `json:"value,omitempty"`
 }
 
 // Messages returns a page of a folder.
@@ -497,12 +506,15 @@ func (s *Service) Messages(ctx context.Context, owner string, q ListQuery) (Page
 	}
 
 	page, err := s.messages.List(ctx, s.db, imapd.ListOptions{
-		MailboxID:  mb.ID,
-		Limit:      q.Limit,
-		CursorDate: q.CursorDate,
-		CursorID:   q.CursorID,
-		UnreadOnly: q.UnreadOnly,
-		Flagged:    q.Flagged,
+		MailboxID:   mb.ID,
+		Limit:       q.Limit,
+		Sort:        q.Sort,
+		CursorDate:  q.CursorDate,
+		CursorID:    q.CursorID,
+		CursorValue: q.CursorValue,
+		UnreadOnly:  q.UnreadOnly,
+		Flagged:     q.Flagged,
+		Ascending:   q.Ascending,
 	})
 	if err != nil {
 		return Page{}, err
@@ -513,7 +525,7 @@ func (s *Service) Messages(ctx context.Context, owner string, q ListQuery) (Page
 		out.Messages = append(out.Messages, toMessage(m))
 	}
 	if page.HasMore && len(page.Messages) > 0 {
-		out.NextCursor = &Cursor{Date: page.CursorDate.UTC(), ID: page.CursorID}
+		out.NextCursor = &Cursor{Date: page.CursorDate.UTC(), ID: page.CursorID, Value: page.CursorValue}
 	}
 	return out, nil
 }

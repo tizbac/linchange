@@ -47,6 +47,8 @@ func (s *Server) mountMail(r chi.Router) {
 		r.Post("/folders/{id}/empty", s.handleEmptyFolder)
 		r.Get("/folders/{id}/messages", s.handleListMessages)
 		r.Get("/folders/{id}/threads", s.handleListThreads)
+		r.Get("/folders/{id}/sort", s.handleGetMailSort)
+		r.Put("/folders/{id}/sort", s.handleSetMailSort)
 
 		r.Get("/messages/search", s.handleSearchMessages)
 		r.Get("/messages/{id}", s.handleGetMessage)
@@ -581,19 +583,95 @@ func (s *Server) handleListMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The list is ordered by one column in one direction, chosen per request.
+	// An unknown column or direction is a mistake the client can fix, so it is
+	// answered with a 400 rather than silently reordered.
+	sort := r.URL.Query().Get("sort")
+	if sort == "" {
+		sort = "date"
+	}
+	if !validMailSortKey(sort) {
+		s.writeError(w, http.StatusBadRequest, "unknown sort column")
+		return
+	}
+	dir := r.URL.Query().Get("dir")
+	if dir == "" {
+		dir = "desc"
+	}
+	if dir != "asc" && dir != "desc" {
+		s.writeError(w, http.StatusBadRequest, "unknown sort direction")
+		return
+	}
+
 	page, err := s.mail.Messages(r.Context(), owner, webmail.ListQuery{
-		FolderID:   id,
-		Limit:      queryInt(r, "limit", 50, 1, 200),
-		CursorDate: queryTime(r, "before"),
-		CursorID:   int64(queryInt(r, "before_id", 0, 0, 1<<62)),
-		UnreadOnly: queryBool(r, "unread"),
-		Flagged:    queryBool(r, "flagged"),
+		FolderID:    id,
+		Limit:       queryInt(r, "limit", 50, 1, 200),
+		Sort:        sort,
+		Ascending:   dir == "asc",
+		CursorDate:  queryTime(r, "before"),
+		CursorID:    int64(queryInt(r, "before_id", 0, 0, 1<<62)),
+		CursorValue: r.URL.Query().Get("before_value"),
+		UnreadOnly:  queryBool(r, "unread"),
+		Flagged:     queryBool(r, "flagged"),
 	})
 	if err != nil {
 		s.writeMailError(w, r, err)
 		return
 	}
 	s.writeJSON(w, http.StatusOK, page)
+}
+
+// validMailSortKey is the set of columns the message list can be ordered by.
+func validMailSortKey(key string) bool {
+	switch key {
+	case "date", "from", "subject":
+		return true
+	}
+	return false
+}
+
+// handleGetMailSort returns the sort the user last used in a folder, or empty
+// keys when they never sorted it — the same contract the Files list keeps.
+func (s *Server) handleGetMailSort(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		return
+	}
+	pref, err := store.GetMailSortPref(r.Context(), s.db, Principal(r.Context()).Address, id)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			s.writeJSON(w, http.StatusOK, map[string]string{"key": "", "dir": ""})
+			return
+		}
+		s.writeError(w, http.StatusInternalServerError, "could not read the sort preference")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]string{"key": pref.SortKey, "dir": pref.SortDir})
+}
+
+// handleSetMailSort remembers the sort the user picked for a folder.
+func (s *Server) handleSetMailSort(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		return
+	}
+	var in struct {
+		Key string `json:"key"`
+		Dir string `json:"dir"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		s.writeError(w, http.StatusBadRequest, "malformed request")
+		return
+	}
+	if !validMailSortKey(in.Key) || (in.Dir != "asc" && in.Dir != "desc") {
+		s.writeError(w, http.StatusBadRequest, "unknown sort column or direction")
+		return
+	}
+	if err := store.SetMailSortPref(r.Context(), s.db, Principal(r.Context()).Address, id, in.Key, in.Dir); err != nil {
+		s.writeError(w, http.StatusInternalServerError, "could not save the sort preference")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]string{"key": in.Key, "dir": in.Dir})
 }
 
 func (s *Server) handleListThreads(w http.ResponseWriter, r *http.Request) {

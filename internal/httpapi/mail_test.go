@@ -665,3 +665,147 @@ func TestSendEnforcesRecipientAndDailyLimits(t *testing.T) {
 		t.Fatalf("outbox rows = %d and send counter = %d, want both 2", outbox, counter)
 	}
 }
+
+// The message list is ordered by a column the client chooses. The order must
+// reach the rows, an unknown column or direction must be refused rather than
+// silently reordered, and the sort must survive being remembered per folder.
+func TestListMessagesSortsByColumn(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	headers := mailUser(t, srv, db, "alice@example.com")
+
+	// Three Sent copies with subjects that disagree with the insertion order.
+	for _, subject := range []string{"zebra", "Apple", "mango"} {
+		code, body := do(t, srv, http.MethodPost, "/api/v1/mail/compose/send", map[string]any{
+			"to":        []map[string]any{{"address": "bob@example.com"}},
+			"subject":   subject,
+			"text_body": "body of " + subject,
+		}, headers)
+		if code != http.StatusAccepted {
+			t.Fatalf("sending %q = %d %v, want 202", subject, code, body)
+		}
+	}
+
+	code, body := do(t, srv, http.MethodGet, "/api/v1/mail/folders", nil, headers)
+	if code != http.StatusOK {
+		t.Fatalf("listing folders = %d %v, want 200", code, body)
+	}
+	var sentID int64
+	for _, f := range body["folders"].([]any) {
+		fm := f.(map[string]any)
+		if fm["name"] == "Sent" {
+			sentID = int64(num(fm, "id"))
+		}
+	}
+	if sentID == 0 {
+		t.Fatal("no Sent folder")
+	}
+
+	code, body = do(t, srv, http.MethodGet,
+		"/api/v1/mail/folders/"+itoa(sentID)+"/messages?sort=subject&dir=asc", nil, headers)
+	if code != http.StatusOK {
+		t.Fatalf("sorted list = %d %v, want 200", code, body)
+	}
+	var subjects []string
+	for _, m := range body["messages"].([]any) {
+		subjects = append(subjects, m.(map[string]any)["subject"].(string))
+	}
+	if fmt.Sprint(subjects) != fmt.Sprint([]string{"Apple", "mango", "zebra"}) {
+		t.Errorf("subjects = %v, want them ordered Apple, mango, zebra", subjects)
+	}
+
+	code, body = do(t, srv, http.MethodGet,
+		"/api/v1/mail/folders/"+itoa(sentID)+"/messages?sort=subject&dir=desc", nil, headers)
+	if code != http.StatusOK {
+		t.Fatalf("sorted list = %d %v, want 200", code, body)
+	}
+	subjects = nil
+	for _, m := range body["messages"].([]any) {
+		subjects = append(subjects, m.(map[string]any)["subject"].(string))
+	}
+	if fmt.Sprint(subjects) != fmt.Sprint([]string{"zebra", "mango", "Apple"}) {
+		t.Errorf("subjects = %v, want them ordered zebra, mango, Apple", subjects)
+	}
+
+	if code, _ := do(t, srv, http.MethodGet,
+		"/api/v1/mail/folders/"+itoa(sentID)+"/messages?sort=nonsense", nil, headers); code != http.StatusBadRequest {
+		t.Errorf("unknown sort column = %d, want 400", code)
+	}
+	if code, _ := do(t, srv, http.MethodGet,
+		"/api/v1/mail/folders/"+itoa(sentID)+"/messages?sort=subject&dir=sideways", nil, headers); code != http.StatusBadRequest {
+		t.Errorf("unknown sort direction = %d, want 400", code)
+	}
+}
+
+// The sort a folder was last viewed in belongs to the account, not the
+// browser: it is written once and read back on the next open, and another
+// account's view of the same folder is untouched.
+func TestMailSortPreference(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	alice := mailUser(t, srv, db, "alice@example.com")
+	bob := mailUser(t, srv, db, "bob@example.com")
+
+	code, body := do(t, srv, http.MethodGet, "/api/v1/mail/folders", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("listing folders = %d %v, want 200", code, body)
+	}
+	var inboxID int64
+	for _, f := range body["folders"].([]any) {
+		fm := f.(map[string]any)
+		if fm["name"] == "INBOX" {
+			inboxID = int64(num(fm, "id"))
+		}
+	}
+	if inboxID == 0 {
+		t.Fatal("no INBOX")
+	}
+	path := "/api/v1/mail/folders/" + itoa(inboxID) + "/sort"
+
+	// A folder never sorted answers with empty keys, not an error.
+	code, body = do(t, srv, http.MethodGet, path, nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("reading the unset preference = %d %v, want 200", code, body)
+	}
+	if body["key"] != "" || body["dir"] != "" {
+		t.Errorf("unset preference = %v, want empty keys", body)
+	}
+
+	code, body = do(t, srv, http.MethodPut, path, map[string]any{"key": "subject", "dir": "asc"}, alice)
+	if code != http.StatusOK {
+		t.Fatalf("saving the preference = %d %v, want 200", code, body)
+	}
+	code, body = do(t, srv, http.MethodGet, path, nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("reading the preference = %d %v, want 200", code, body)
+	}
+	if body["key"] != "subject" || body["dir"] != "asc" {
+		t.Errorf("preference = %v, want subject/asc", body)
+	}
+
+	// Saving again replaces rather than duplicates.
+	code, _ = do(t, srv, http.MethodPut, path, map[string]any{"key": "from", "dir": "desc"}, alice)
+	if code != http.StatusOK {
+		t.Fatalf("re-saving the preference = %d, want 200", code)
+	}
+	code, body = do(t, srv, http.MethodGet, path, nil, alice)
+	if body["key"] != "from" || body["dir"] != "desc" {
+		t.Errorf("preference = %v, want from/desc", body)
+	}
+
+	// Another account reading the same folder sees its own unset preference.
+	code, body = do(t, srv, http.MethodGet, path, nil, bob)
+	if code != http.StatusOK {
+		t.Fatalf("bob reading the preference = %d %v, want 200", code, body)
+	}
+	if body["key"] != "" {
+		t.Errorf("bob's preference = %v, want empty: the sort is alice's", body)
+	}
+
+	if code, _ := do(t, srv, http.MethodPut, path, map[string]any{"key": "size", "dir": "asc"}, alice); code != http.StatusBadRequest {
+		t.Errorf("saving an unknown column = %d, want 400", code)
+	}
+	if code, _ := do(t, srv, http.MethodPut, path, map[string]any{"key": "date", "dir": "up"}, alice); code != http.StatusBadRequest {
+		t.Errorf("saving an unknown direction = %d, want 400", code)
+	}
+}

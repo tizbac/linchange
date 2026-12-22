@@ -13,7 +13,7 @@ import (
 
 // ListOptions selects a page of a folder.
 //
-// The listing is keyset-paged on (internal_date, id) rather than offset-paged,
+// The listing is keyset-paged on (sort column, id) rather than offset-paged,
 // because offset paging over a folder that is being delivered into skips or
 // repeats rows: rows inserted ahead of the offset shift everything under the
 // reader. With a cursor, a message arriving mid-scroll only appears on the next
@@ -21,13 +21,21 @@ import (
 type ListOptions struct {
 	MailboxID int64
 	Limit     int
-	// Cursor is the (internal_date, id) of the last message of the previous
-	// page. Both are required together, because the date alone is not unique.
-	CursorDate time.Time
-	CursorID   int64
-	UnreadOnly bool
-	Flagged    bool
-	// Ascending lists oldest first. It exists for the tests and for the IMAP
+	// Sort is the column the list is ordered by: "date" (the default), "from"
+	// or "subject". The text columns sort case-insensitively, and the id is
+	// the tie-breaker, so the order is total and the cursor can never straddle
+	// a tie.
+	Sort string
+	// Cursor is the (sort value, id) of the last message of the previous page.
+	// Both are required together, because the value alone is not unique: for
+	// the date sort it is CursorDate, for the text sorts CursorValue.
+	CursorDate  time.Time
+	CursorID    int64
+	CursorValue string
+	UnreadOnly  bool
+	Flagged     bool
+	// Ascending lists in the forward direction — oldest first for the date
+	// sort, A-Z for the text sorts. It exists for the tests and for the IMAP
 	// sequences, which are ascending; a mail client lists newest first.
 	Ascending bool
 }
@@ -49,10 +57,12 @@ type ListPage struct {
 	// this page. A client uses it to show "1-50 of 812".
 	Total int
 	// Cursor is the value to pass as the next page's cursor, empty when the
-	// page is the last one.
-	CursorDate time.Time
-	CursorID   int64
-	HasMore    bool
+	// page is the last one. CursorValue carries the sort value for the text
+	// sorts; the date sort uses CursorDate.
+	CursorDate  time.Time
+	CursorID    int64
+	CursorValue string
+	HasMore     bool
 }
 
 // List returns a page of a folder, newest first by default.
@@ -74,20 +84,52 @@ func (r *MessageRepo) List(ctx context.Context, db *sqlx.DB, opts ListOptions) (
 	if opts.Flagged {
 		where = append(where, `'\Flagged' = ANY (flags)`)
 	}
-	hasCursor := !opts.CursorDate.IsZero()
+
+	// sortExpr is the column the page is ordered by and the one the cursor
+	// compares against: the same expression on both sides is what keeps a
+	// keyset page from straddling a tie or skipping a row. The text columns
+	// fold case so that "alice" and "Alice" sit next to each other, and the id
+	// breaks every remaining tie.
+	sortExpr := "internal_date"
+	textSort := false
+	switch opts.Sort {
+	case "from":
+		sortExpr = `lower(COALESCE(NULLIF(from_name, ''), from_address))`
+		textSort = true
+	case "subject":
+		sortExpr = "lower(subject)"
+		textSort = true
+	}
+
+	order := "DESC"
+	cursorOp := "<"
+	if opts.Ascending {
+		order = "ASC"
+		cursorOp = ">"
+	}
+
+	// The cursor is present when any of its parts is: the client always echoes
+	// the page's id back with it, so a blank sort value (an empty subject, say)
+	// does not lose the position.
+	hasCursor := !opts.CursorDate.IsZero() || opts.CursorID > 0 || opts.CursorValue != ""
 	if hasCursor {
 		// Row-value comparison is the whole point of the cursor: it is one
 		// index scan and it cannot straddle a tie, where a pair of
 		// "internal_date < d OR (internal_date = d AND id < i)" clauses can.
-		args = append(args, opts.CursorDate, opts.CursorID)
-		where = append(where, fmt.Sprintf("(internal_date, id) < ($%d, $%d)", len(args)-1, len(args)))
+		if textSort {
+			// The cursor carries the raw value and both sides are folded here,
+			// so a client only ever echoes back what the page gave it.
+			args = append(args, opts.CursorValue, opts.CursorID)
+			where = append(where, fmt.Sprintf(
+				"(%s, id) %s (lower($%d), $%d)", sortExpr, cursorOp, len(args)-1, len(args)))
+		} else {
+			args = append(args, opts.CursorDate, opts.CursorID)
+			where = append(where, fmt.Sprintf(
+				"(internal_date, id) %s ($%d, $%d)", cursorOp, len(args)-1, len(args)))
+		}
 	}
 
 	condition := strings.Join(where, " AND ")
-	order := "DESC"
-	if opts.Ascending {
-		order = "ASC"
-	}
 
 	// One extra row is fetched and then dropped: that is how HasMore is known
 	// without a second COUNT query that could disagree with this one.
@@ -97,7 +139,7 @@ func (r *MessageRepo) List(ctx context.Context, db *sqlx.DB, opts ListOptions) (
 		       COALESCE(message_id, '') AS message_id, has_attachments, item_class
 		FROM messages
 		WHERE ` + condition + `
-		ORDER BY internal_date ` + order + `, id ` + order + `
+		ORDER BY ` + sortExpr + ` ` + order + `, id ` + order + `
 		LIMIT $` + fmt.Sprint(len(args)+1)
 
 	args = append(args, limit+1)
@@ -115,6 +157,19 @@ func (r *MessageRepo) List(ctx context.Context, db *sqlx.DB, opts ListOptions) (
 	if n := len(page.Messages); n > 0 {
 		last := page.Messages[n-1]
 		page.CursorDate, page.CursorID = last.InternalDate, last.ID
+		// The next page's cursor is the raw sort value of the last row, in the
+		// same shape the FROM clause computes it from, so the comparison folds
+		// it exactly the same way.
+		switch opts.Sort {
+		case "from":
+			if last.FromName != "" {
+				page.CursorValue = last.FromName
+			} else {
+				page.CursorValue = last.FromAddress
+			}
+		case "subject":
+			page.CursorValue = last.Subject
+		}
 	}
 
 	var total int

@@ -669,3 +669,119 @@ func names(folders []imapd.Mailbox) []string {
 	}
 	return out
 }
+
+// The webmail list can be ordered by sender or subject as well as by date. The
+// text columns fold case, the display name wins over the bare address, and the
+// order has to be total: two rows with the same sort value are separated by
+// their id, in the same direction as the rest of the list.
+func TestListSortsByFromAndSubject(t *testing.T) {
+	db, mailboxID := newTestMailbox(t, "bob@example.com")
+	repo := imapd.NewMessageRepo()
+
+	// The dates ascend with the insertion order, so a listing that ignores the
+	// chosen column and falls back to the date would show a different order.
+	deliverFrom(t, db, mailboxID, "Carol <carol@example.com>", "zebra", "b1", "s1@example.com", nil)
+	deliverFrom(t, db, mailboxID, "alice@example.com", "Apple", "b2", "s2@example.com", nil)
+	deliverFrom(t, db, mailboxID, "Bob <BOB@example.com>", "mango", "b3", "s3@example.com", nil)
+	deliverFrom(t, db, mailboxID, "Alice <alice@other.test>", "banana", "b4", "s4@example.com", nil)
+	deliverFrom(t, db, mailboxID, "dave@example.com", "", "b5", "s5@example.com", nil)
+
+	// The sort keys, in insertion order: "carol" (the display name),
+	// "alice@example.com" (no display name, so the address), "bob", "alice",
+	// "dave@example.com" (again the address). The two alices are a genuine tie
+	// on the folded value, broken by the id.
+	wantDescFrom := []int64{5, 1, 3, 2, 4}
+	wantAscFrom := []int64{4, 2, 3, 1, 5}
+	// The subject keys: "zebra", "apple", "mango", "banana", "" — the empty
+	// subject sorts first ascending and last descending.
+	wantAscSubject := []int64{5, 2, 4, 3, 1}
+	wantDescSubject := []int64{1, 3, 4, 2, 5}
+
+	for _, tc := range []struct {
+		sort string
+		asc  bool
+		want []int64
+	}{
+		{"from", false, wantDescFrom},
+		{"from", true, wantAscFrom},
+		{"subject", false, wantDescSubject},
+		{"subject", true, wantAscSubject},
+	} {
+		page, err := repo.List(ctx(), db, imapd.ListOptions{
+			MailboxID: mailboxID, Limit: 50, Sort: tc.sort, Ascending: tc.asc,
+		})
+		if err != nil {
+			t.Fatalf("List(sort=%s asc=%v): %v", tc.sort, tc.asc, err)
+		}
+		var got []int64
+		for _, m := range page.Messages {
+			got = append(got, m.ID)
+		}
+		if fmt.Sprint(got) != fmt.Sprint(tc.want) {
+			t.Errorf("List(sort=%s asc=%v) = %v, want %v", tc.sort, tc.asc, got, tc.want)
+		}
+	}
+}
+
+// The keyset cursor has to page through a sorted list exactly like the
+// one-page listing shows it: every message once, in order, across the page
+// boundary — including the boundary where the sort value is empty, which the
+// cursor cannot tell apart from "no cursor" without the id beside it.
+func TestListSortedCursorPaging(t *testing.T) {
+	db, mailboxID := newTestMailbox(t, "bob@example.com")
+	repo := imapd.NewMessageRepo()
+
+	subjects := []string{"zebra", "", "apple", "", "mango", "banana"}
+	for i, subject := range subjects {
+		deliverFrom(t, db, mailboxID, fmt.Sprintf("Person %c <p%c@example.com>", 'A'+i, 'a'+i),
+			subject, fmt.Sprintf("b%d", i), fmt.Sprintf("p%d@example.com", i), nil)
+	}
+
+	full, err := repo.List(ctx(), db, imapd.ListOptions{
+		MailboxID: mailboxID, Limit: 50, Sort: "subject", Ascending: true,
+	})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+
+	// Page through in twos and collect what the cursor chain returns.
+	var paged []int64
+	cursor := imapd.ListOptions{MailboxID: mailboxID, Sort: "subject", Ascending: true, Limit: 2}
+	pages := 0
+	for {
+		pages++
+		if pages > 10 {
+			t.Fatal("the cursor chain never ends")
+		}
+		page, err := repo.List(ctx(), db, cursor)
+		if err != nil {
+			t.Fatalf("List page %d: %v", pages, err)
+		}
+		for _, m := range page.Messages {
+			paged = append(paged, m.ID)
+		}
+		if !page.HasMore {
+			break
+		}
+		cursor.CursorValue = page.CursorValue
+		cursor.CursorID = page.CursorID
+		cursor.CursorDate = page.CursorDate
+	}
+
+	if fmt.Sprint(paged) != fmt.Sprint(idsOf(full.Messages)) {
+		t.Errorf("cursor paging = %v, want the single-page order %v", paged, idsOf(full.Messages))
+	}
+	// The first page is the two empty subjects; the cursor that follows them
+	// carries an empty value and still has to move past them.
+	if pages != 3 {
+		t.Errorf("pages = %d, want 3 for 6 messages in pages of 2", pages)
+	}
+}
+
+func idsOf(messages []imapd.Message) []int64 {
+	var out []int64
+	for _, m := range messages {
+		out = append(out, m.ID)
+	}
+	return out
+}
