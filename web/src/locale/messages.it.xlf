@@ -6747,6 +6747,22 @@ carol@esterno.example</target></trans-unit>
         <source>Thought process</source>
         <target>Processo di riflessione</target>
       </trans-unit>
+      <trans-unit id="mailCompose.detached-title" datatype="html">
+        <source> This message is open in another window </source>
+        <target> Questo messaggio è aperto in un'altra finestra </target>
+      </trans-unit>
+      <trans-unit id="mailCompose.detached-body" datatype="html">
+        <source> Keep writing there — this window is no longer editing the message. You can close it. </source>
+        <target> Continua a scrivere lì — questa finestra non sta più modificando il messaggio. Puoi chiuderla. </target>
+      </trans-unit>
+      <trans-unit id="mailCompose.detached-close" datatype="html">
+        <source> Close this window </source>
+        <target> Chiudi questa finestra </target>
+      </trans-unit>
+      <trans-unit id="mailCompose.detach" datatype="html">
+        <source> Detach </source>
+        <target> Distacca </target>
+      </trans-unit>
       <trans-unit id="mailCompose.assistant" datatype="html">
         <source> Assistant </source>
         <target> Assistente </target>

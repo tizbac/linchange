@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { MailApi } from '../core/mail/mail-api';
 import { DriveFile, DriveView, FilesApi } from '../core/files/files-api';
@@ -53,6 +53,38 @@ interface AttachmentItem {
   size: number;
   mime: string;
   content: string;
+}
+
+// The detach channel: two same-origin composer windows hand a message between
+// them over it. Attachments ride along as data URLs, which is why the transport
+// is a BroadcastChannel and not the URL or session storage — both are far too
+// small for a message carrying a multi-megabyte file.
+const DETACH_CHANNEL = 'linchange-compose-detach';
+
+// DetachedComposeState is a whole composer in one object: everything needed to
+// continue the message in another window — recipients, bodies, attachments, the
+// threading headers and the draft id the autosave keeps replacing.
+interface DetachedComposeState {
+  from: string;
+  mailbox: string;
+  to: Address[];
+  cc: Address[];
+  bcc: Address[];
+  toInput: string;
+  ccInput: string;
+  bccInput: string;
+  subject: string;
+  body: string;
+  bodyHtml: string;
+  format: 'html' | 'text';
+  attachments: AttachmentItem[];
+  stagedLinks: Array<{ name: string; url: string }>;
+  inReplyTo: string;
+  references: string[];
+  replyLabel: string;
+  assistantMessageId?: number;
+  assistantMailbox?: string;
+  draftID: number;
 }
 
 // InviteCandidate is one event offered in the invitation picker: enough to
@@ -138,6 +170,28 @@ function uniqueAttachmentName(taken: string[], name: string): string {
   imports: [FormsModule, MailIcon, RichTextEditorComponent, ContactDialogComponent, AiAssistantComponent],
   template: `
     <main class="mx-auto max-w-4xl px-6 py-8">
+      @if (detached()) {
+        <!-- The message lives in the new window now; this one only says so, and
+             covers the form so nothing here can edit or send a second copy. -->
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div class="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl ring-1 ring-slate-200">
+            <h2 class="text-base font-semibold text-slate-900" i18n="@@mailCompose.detached-title">
+              This message is open in another window
+            </h2>
+            <p class="mt-2 text-sm text-slate-600" i18n="@@mailCompose.detached-body">
+              Keep writing there — this window is no longer editing the message. You can close it.
+            </p>
+            <button
+              type="button"
+              class="mt-4 rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900"
+              (click)="cancel()"
+              i18n="@@mailCompose.detached-close"
+            >
+              Close this window
+            </button>
+          </div>
+        </div>
+      }
       <div class="flex items-center justify-between gap-3">
         <h1 class="text-lg font-semibold text-slate-900">{{ replyLabel() || 'New message' }}</h1>
         <div class="flex items-center gap-2">
@@ -155,6 +209,15 @@ function uniqueAttachmentName(taken: string[], name: string): string {
             (click)="showAssistant.update((open) => !open)"
           >
             Assistant
+          </button>
+          <button
+            i18n="@@mailCompose.detach"
+            type="button"
+            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+            title="Move this message to a separate window"
+            (click)="detach()"
+          >
+            Detach
           </button>
           <button i18n="@@mailCompose.close"
             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
@@ -925,6 +988,7 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   private readonly api = inject(MailApi);
   private readonly files = inject(FilesApi);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
   private readonly composeTarget = inject(ComposeTarget);
   private readonly calendarApi = inject(CalendarApi);
@@ -988,6 +1052,10 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly replyLabel = signal('');
+  // detached marks a composer that has been moved to a separate window: the
+  // original stops autosaving so the two windows never fight over the draft,
+  // and its form is covered by a notice instead of staying editable.
+  readonly detached = signal(false);
 
   // The AI assistant panel and the message it is tied to. The tie is the mail
   // this composer was opened from — the reply or forward source — captured
@@ -1021,6 +1089,11 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   private savingDraft = false;
   private autosaveTimer: ReturnType<typeof setInterval> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  // The detach handshake: the channel both windows talk over, the timer that
+  // gives up if the other side never answers, and the nonce tying one detach to
+  // one new window so a stale message cannot land in the wrong composer.
+  private detachChannel: BroadcastChannel | null = null;
+  private detachTimer: ReturnType<typeof setTimeout> | null = null;
   readonly draftToast = signal(false);
 
   protected readonly formatBytes = formatBytes;
@@ -1059,6 +1132,7 @@ export class MailComposeComponent implements OnInit, OnDestroy {
     this.autosaveTimer = setInterval(() => {
       void this.saveDraftNow(true);
     }, 30_000);
+    this.listenForDetachedState();
   }
 
   ngOnDestroy(): void {
@@ -1070,6 +1144,7 @@ export class MailComposeComponent implements OnInit, OnDestroy {
       clearTimeout(this.toastTimer);
       this.toastTimer = null;
     }
+    this.closeDetachChannel();
     if (this.suggestTimer) {
       clearTimeout(this.suggestTimer);
       this.suggestTimer = undefined;
@@ -2169,6 +2244,150 @@ export class MailComposeComponent implements OnInit, OnDestroy {
       this.error.set(errorMessage(err));
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  // --- detach to a separate window --------------------------------------------
+
+  // detach moves the message being composed into a new window. The draft is
+  // saved first so the new window inherits a real draft id and keeps replacing
+  // the same draft; then a window is opened and the two sides hand the state
+  // over with a nonce-matched BroadcastChannel handshake. The original composer
+  // stays fully usable until the new window says it is ready — only then does it
+  // stop autosaving, so a blocked popup or a window that never connects leaves
+  // the message intact here.
+  protected async detach(): Promise<void> {
+    if (this.detached() || !this.commitAllRecipients()) return;
+    this.error.set('');
+    // Save first so draftID is current; a message with no content yet saves
+    // nothing and the id stays 0, which the new window treats as a fresh draft.
+    await this.saveDraftNow(false);
+    const nonce = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    if (typeof BroadcastChannel === 'undefined') {
+      this.error.set('This browser cannot move the message to another window.');
+      return;
+    }
+    const win = window.open(`${window.location.origin}/mail/compose?detach=${nonce}`, '_blank');
+    if (!win) {
+      this.error.set(
+        'The browser blocked the new window. Allow pop-ups for this site, then try detaching again.',
+      );
+      return;
+    }
+    const channel = new BroadcastChannel(DETACH_CHANNEL);
+    this.detachChannel = channel;
+    channel.onmessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; nonce?: string; state?: DetachedComposeState };
+      if (data?.type !== 'detach-ready' || data.nonce !== nonce) return;
+      // The new window is up: hand it everything, then stand down.
+      channel.postMessage({ type: 'detach-state', nonce, state: this.detachState() });
+      this.detached.set(true);
+      this.finished = true;
+      this.closeDetachChannel();
+    };
+    // If the new window never connects — closed before it loaded, or the
+    // channel never reached it — give up and leave this composer working.
+    this.detachTimer = setTimeout(() => {
+      if (this.detachChannel === channel && !this.detached()) {
+        this.closeDetachChannel();
+        this.error.set('The detached window did not connect. The message is still here.');
+      }
+    }, 30_000);
+  }
+
+  // listenForDetachedState is the other half of the handshake: a composer
+  // opened with ?detach=<nonce> announces itself and waits once for the state
+  // the original window holds. A nonce that never receives anything leaves an
+  // ordinary empty composer rather than a broken one.
+  private listenForDetachedState(): void {
+    const nonce = this.route.snapshot.queryParamMap.get('detach');
+    if (!nonce || typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel(DETACH_CHANNEL);
+    this.detachChannel = channel;
+    channel.onmessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; nonce?: string; state?: DetachedComposeState };
+      if (data?.type !== 'detach-state' || data.nonce !== nonce || !data.state) return;
+      this.applyDetachedState(data.state);
+      this.closeDetachChannel();
+      // The handshake is done. Drop the parameter so a reload opens an ordinary
+      // composer instead of waiting for a message that has already been delivered.
+      const url = new URL(window.location.href);
+      url.searchParams.delete('detach');
+      window.history.replaceState(null, '', url.toString());
+    };
+    channel.postMessage({ type: 'detach-ready', nonce });
+    this.detachTimer = setTimeout(() => {
+      if (this.detachChannel === channel) {
+        this.closeDetachChannel();
+        this.error.set('The message to detach could not be received in this window.');
+      }
+    }, 20_000);
+  }
+
+  // detachState snapshots the composer as it is right now, so edits made while
+  // the handshake was in flight travel with the message.
+  private detachState(): DetachedComposeState {
+    return {
+      from: this.from,
+      mailbox: this.mailbox,
+      to: this.to(),
+      cc: this.cc(),
+      bcc: this.bcc(),
+      toInput: this.toInput,
+      ccInput: this.ccInput,
+      bccInput: this.bccInput,
+      subject: this.subject,
+      body: this.body,
+      bodyHtml: this.bodyHtml(),
+      format: this.format(),
+      attachments: this.attachments(),
+      stagedLinks: this.stagedLinks,
+      inReplyTo: this.inReplyTo,
+      references: this.references,
+      replyLabel: this.replyLabel(),
+      assistantMessageId: this.assistantMessageId,
+      assistantMailbox: this.assistantMailbox,
+      draftID: this.draftID,
+    };
+  }
+
+  // applyDetachedState fills a freshly loaded composer with the message it was
+  // opened to continue. The sender lists, signature and settings it loads on
+  // its own are left to finish around it; only the message's own fields are set.
+  private applyDetachedState(state: DetachedComposeState): void {
+    this.from = state.from || this.from;
+    this.mailbox = state.mailbox;
+    this.to.set(state.to ?? []);
+    this.cc.set(state.cc ?? []);
+    this.bcc.set(state.bcc ?? []);
+    this.toInput = state.toInput ?? '';
+    this.ccInput = state.ccInput ?? '';
+    this.bccInput = state.bccInput ?? '';
+    this.subject = state.subject ?? '';
+    this.body = state.body ?? '';
+    this.bodyHtml.set(state.bodyHtml ?? '');
+    this.format.set(state.format ?? 'html');
+    this.attachments.set(state.attachments ?? []);
+    this.stagedLinks = state.stagedLinks ?? [];
+    this.inReplyTo = state.inReplyTo ?? '';
+    this.references = state.references ?? [];
+    this.replyLabel.set(state.replyLabel ?? '');
+    this.assistantMessageId = state.assistantMessageId;
+    this.assistantMailbox = state.assistantMailbox;
+    this.draftID = state.draftID ?? 0;
+    // The received message is the baseline: the autosave only stores revisions
+    // newer than it, so an untouched detached message is not re-saved pointlessly.
+    this.savedRevision = this.draftRevision;
+  }
+
+  private closeDetachChannel(): void {
+    if (this.detachTimer) {
+      clearTimeout(this.detachTimer);
+      this.detachTimer = null;
+    }
+    if (this.detachChannel) {
+      this.detachChannel.close();
+      this.detachChannel = null;
     }
   }
 
