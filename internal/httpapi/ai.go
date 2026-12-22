@@ -219,7 +219,10 @@ func (s *Server) handleAIChat(w http.ResponseWriter, r *http.Request) {
 		Mailbox          string `json:"mailbox"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxAIChatBody)
-	if err := decodeJSON(w, r, &in); err != nil {
+	// strictJSON rather than decodeJSON: the decode helper wraps the body in
+	// the authentication limit, which is sized for credentials, not for a
+	// conversation — this handler already bounded the body above.
+	if err := strictJSON(r).Decode(&in); err != nil {
 		s.writeError(w, http.StatusBadRequest, "malformed request")
 		return
 	}

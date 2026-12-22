@@ -232,9 +232,17 @@ async function streamOpenAI(
     }
     for (const choice of chunk.choices ?? []) {
       const delta = choice.delta ?? {};
+      // Reasoning arrives as "reasoning" or "reasoning_content" depending on
+      // the compatible server; both are shown as thinking. Only strings are
+      // shown: a server that sends a structured field here would otherwise
+      // put "[object Object]" in the panel.
       const thinking = delta.reasoning ?? delta.reasoning_content;
-      if (thinking) emit({ type: 'thinking', text: thinking });
-      if (delta.content) emit({ type: 'delta', text: delta.content });
+      if (typeof thinking === 'string' && thinking) {
+        emit({ type: 'thinking', text: thinking });
+      }
+      if (typeof delta.content === 'string' && delta.content) {
+        emit({ type: 'delta', text: delta.content });
+      }
       for (const tc of delta.tool_calls ?? []) {
         let acc = accs.get(tc.index);
         if (!acc) {
@@ -371,10 +379,11 @@ async function streamAnthropic(
         const st = blocks.get(ev.index);
         if (!st) break;
         const d = ev.delta ?? {};
-        if (d.type === 'text_delta' && d.text) emit({ type: 'delta', text: d.text });
-        else if (d.type === 'thinking_delta' && d.thinking)
+        if (d.type === 'text_delta' && typeof d.text === 'string' && d.text) {
+          emit({ type: 'delta', text: d.text });
+        } else if (d.type === 'thinking_delta' && typeof d.thinking === 'string' && d.thinking) {
           emit({ type: 'thinking', text: d.thinking });
-        else if (d.type === 'input_json_delta') st.args += d.partial_json ?? '';
+        } else if (d.type === 'input_json_delta') st.args += d.partial_json ?? '';
         break;
       }
       case 'content_block_stop': {
