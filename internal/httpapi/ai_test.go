@@ -129,6 +129,22 @@ func TestAIConfigAdministration(t *testing.T) {
 		t.Errorf("the member's response carries apiKey: %v", body)
 	}
 
+	// The status the composer asks before the first message: configured, with
+	// the provider and the model, and no key.
+	code, body = do(t, srv, http.MethodGet, "/api/v1/ai/status", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("status = %d %v, want 200", code, body)
+	}
+	if configured, _ := body["configured"].(bool); !configured {
+		t.Errorf("status = %v, want configured true", body)
+	}
+	if body["provider"] != "openai" || body["model"] != "gpt-test" {
+		t.Errorf("status = %v, want the configured provider and model", body)
+	}
+	if _, leaked := body["apiKey"]; leaked {
+		t.Errorf("the status carries apiKey: %v", body)
+	}
+
 	// Replacing the configuration without a key keeps the stored one.
 	code, body = do(t, srv, http.MethodPut, path, map[string]any{
 		"provider": "anthropic", "model": "claude-test",
@@ -163,10 +179,19 @@ func TestAIConfigAdministration(t *testing.T) {
 }
 
 // Without a configuration the chat endpoint says so with a 409, which is a
-// state the UI can offer to fix, not a server error.
+// state the UI can offer to fix, not a server error. The status endpoint
+// answers the same question before the first message, without a secret.
 func TestAIChatRequiresAConfiguration(t *testing.T) {
 	srv, db := newAdminServer(t)
 	alice := mailUser(t, srv, db, "alice@example.com")
+
+	code, body := do(t, srv, http.MethodGet, "/api/v1/ai/status", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("status = %d %v, want 200", code, body)
+	}
+	if configured, _ := body["configured"].(bool); configured {
+		t.Errorf("status = %v, want configured false", body)
+	}
 
 	rr := postRaw(t, srv, "/api/v1/ai/chat", oneUserMessage, alice)
 	if rr.Code != http.StatusConflict {
@@ -175,6 +200,9 @@ func TestAIChatRequiresAConfiguration(t *testing.T) {
 	if code, _ := do(t, srv, http.MethodPost, "/api/v1/ai/chat",
 		map[string]any{"messages": []any{}}, nil); code != http.StatusUnauthorized {
 		t.Errorf("anonymous chat = %d, want 401", code)
+	}
+	if code, _ := do(t, srv, http.MethodGet, "/api/v1/ai/status", nil, nil); code != http.StatusUnauthorized {
+		t.Errorf("anonymous status = %d, want 401", code)
 	}
 }
 

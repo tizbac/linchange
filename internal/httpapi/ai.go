@@ -17,11 +17,13 @@ import (
 	"github.com/linchange/linchange/internal/webmail"
 )
 
-// mountAI routes the assistant chat: one authenticated endpoint that streams
-// the organization's configured provider's answer back to the browser.
+// mountAI routes the assistant: the status the composer asks before the first
+// message, and the chat endpoint that streams the organization's configured
+// provider's answer back to the browser.
 func (s *Server) mountAI(r chi.Router) {
 	r.Route("/ai", func(r chi.Router) {
 		r.Use(s.requireAuth)
+		r.Get("/status", s.handleAIStatus)
 		r.Post("/chat", s.handleAIChat)
 	})
 }
@@ -156,6 +158,30 @@ const maxAIChatBody = 1 << 20
 // maxAIMessageChars bounds one message in the conversation, so a pasted
 // novel cannot eat the model's context window in one turn.
 const maxAIMessageChars = 32768
+
+// handleAIStatus answers "is there an assistant for me to talk to": whether
+// the caller's organization configured one, and which provider and model it
+// chose. It carries no secret and no mail — the composer asks before the
+// first message so the UI can offer the personal endpoint or the waiting
+// room, rather than discovering the absence mid-conversation.
+func (s *Server) handleAIStatus(w http.ResponseWriter, r *http.Request) {
+	who := Principal(r.Context())
+	cfg, err := s.ai.ResolveForAddress(r.Context(), who.Address)
+	if errors.Is(err, store.ErrNotFound) {
+		s.writeJSON(w, http.StatusOK, map[string]any{"configured": false})
+		return
+	}
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "could not read the AI configuration")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"configured": true,
+		"provider":   cfg.Provider,
+		"model":      cfg.Model,
+		"baseUrl":    cfg.BaseURL,
+	})
+}
 
 // handleAIChat answers one assistant turn over the organization's configured
 // provider and streams the answer back as server-sent events: delta (answer
