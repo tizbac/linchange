@@ -617,6 +617,7 @@ export class MailReaderComponent implements OnDestroy {
       in_reply_to: msgId,
       references,
       reply_label: `in reply to ${(d.from ?? []).map(addressLabel).join(', ')}`,
+      message_id: d.id,
       quoted_html: quote.quoted_html,
       quoted_text: quote.quoted_text,
       mailbox: this.mailboxOwner(),
@@ -652,6 +653,10 @@ export class MailReaderComponent implements OnDestroy {
       to: [],
       subject: /^fwd:/i.test(d.subject) ? d.subject : `Fwd: ${d.subject}`,
       reply_label: 'forwarding',
+      message_id: d.id,
+      // The forwarded message is read as context from the mailbox it lives
+      // in, which for a forward is not where the sent copy is filed.
+      context_mailbox: this.mailboxOwner(),
       quoted_html: quote.quoted_html,
       quoted_text: quote.quoted_text,
     });

@@ -282,415 +282,464 @@
           <context context-type="linenumber">160,161</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-not-configured" datatype="html">
+        <source> The organization has no AI assistant yet. Members can still use their own endpoint from the composer; configuring one here gives every member of the organization the assistant. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">170,172</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-baseurl-hint" datatype="html">
+        <source> Leave empty for the provider&apos;s default endpoint, or point at your own gateway. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">191,193</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-key-set" datatype="html">
+        <source> A key is set. Typing a new one replaces it; the stored key is never shown again. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">204,205</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-key-none" datatype="html">
+        <source> No key is set yet. The key is stored sealed and can be replaced, but never read back. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">208,209</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-enabled" datatype="html">
+        <source> The assistant is enabled for the organization&apos;s members </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">215,217</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-save" datatype="html">
+        <source>Save</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">224,226</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-remove" datatype="html">
+        <source>Remove</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
+          <context context-type="linenumber">232,234</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="adminWorkgroupManage.add-member" datatype="html">
         <source>Add member</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">174,175</context>
+          <context context-type="linenumber">247,248</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.choose-an-address" datatype="html">
         <source>Choose an address</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">176,177</context>
+          <context context-type="linenumber">249,250</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.access" datatype="html">
         <source>Access</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">183,184</context>
+          <context context-type="linenumber">256,257</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">271,272</context>
+          <context context-type="linenumber">344,345</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.member" datatype="html">
         <source>Member</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">185,186</context>
+          <context context-type="linenumber">258,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.administrator" datatype="html">
         <source>Administrator</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">186,188</context>
+          <context context-type="linenumber">259,261</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.add" datatype="html">
         <source>Add</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">189,191</context>
+          <context context-type="linenumber">262,264</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.address" datatype="html">
         <source>Address</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">194,195</context>
+          <context context-type="linenumber">267,268</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.role" datatype="html">
         <source>Role</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">195,196</context>
+          <context context-type="linenumber">268,269</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.make-administrator" datatype="html">
         <source> Make administrator </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">211,212</context>
+          <context context-type="linenumber">284,285</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.remove" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">214,215</context>
+          <context context-type="linenumber">287,288</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.no-members-match" datatype="html">
         <source>No members match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">218,220</context>
+          <context context-type="linenumber">291,293</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.new-calendar" datatype="html">
         <source>New calendar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">232,233</context>
+          <context context-type="linenumber">305,306</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.name" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">234,235</context>
+          <context context-type="linenumber">307,308</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.create" datatype="html">
         <source>Create</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">235,237</context>
+          <context context-type="linenumber">308,310</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.name-2" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">240,241</context>
+          <context context-type="linenumber">313,314</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.description" datatype="html">
         <source>Description</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">241,242</context>
+          <context context-type="linenumber">314,315</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.hide-shares" datatype="html">
         <source>Hide shares</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">252</context>
+          <context context-type="linenumber">325</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.share" datatype="html">
         <source>Share</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">252,253</context>
+          <context context-type="linenumber">325,326</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">277,278</context>
+          <context context-type="linenumber">350,351</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.delete" datatype="html">
         <source>Delete</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">254,255</context>
+          <context context-type="linenumber">327,328</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.share-with" datatype="html">
         <source>Share with</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">262,263</context>
+          <context context-type="linenumber">335,336</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.choose-a-person-or-group" datatype="html">
         <source>Choose a person or group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">264,265</context>
+          <context context-type="linenumber">337,338</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.read-only" datatype="html">
         <source>Read only</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">273,274</context>
+          <context context-type="linenumber">346,347</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.read-and-write" datatype="html">
         <source>Read and write</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">274,276</context>
+          <context context-type="linenumber">347,349</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.remove-2" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">283,284</context>
+          <context context-type="linenumber">356,357</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.not-shared-yet" datatype="html">
         <source>Not shared yet.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">286,288</context>
+          <context context-type="linenumber">359,361</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.no-calendars-match" datatype="html">
         <source>No calendars match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">293,295</context>
+          <context context-type="linenumber">366,368</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.back-to-groups" datatype="html">
         <source>Back to groups</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">311,312</context>
+          <context context-type="linenumber">384,385</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.add-member-2" datatype="html">
         <source>Add member</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">315,317</context>
+          <context context-type="linenumber">388,390</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.add-2" datatype="html">
         <source>Add</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">329,331</context>
+          <context context-type="linenumber">402,404</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.address-2" datatype="html">
         <source>Address</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">338,339</context>
+          <context context-type="linenumber">411,412</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.remove-3" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">348,350</context>
+          <context context-type="linenumber">421,423</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.no-members-match-2" datatype="html">
         <source>No members match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">353,355</context>
+          <context context-type="linenumber">426,428</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.new-group" datatype="html">
         <source>New group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">370,371</context>
+          <context context-type="linenumber">443,444</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.name-3" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">372,373</context>
+          <context context-type="linenumber">445,446</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.create-2" datatype="html">
         <source>Create</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">373,375</context>
+          <context context-type="linenumber">446,448</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.name-4" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">378,379</context>
+          <context context-type="linenumber">451,452</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.members" datatype="html">
         <source>Members</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">379,380</context>
+          <context context-type="linenumber">452,453</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.everyone" datatype="html">
         <source>everyone</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">388,390</context>
+          <context context-type="linenumber">461,463</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.members-2" datatype="html">
         <source>Members</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">393,394</context>
+          <context context-type="linenumber">466,467</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.delete-2" datatype="html">
         <source>Delete</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">395,396</context>
+          <context context-type="linenumber">468,469</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.no-groups-match" datatype="html">
         <source>No groups match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">401,403</context>
+          <context context-type="linenumber">474,476</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.new-shared-book" datatype="html">
         <source>New shared book</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">416,417</context>
+          <context context-type="linenumber">489,490</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.suppliers" datatype="html">
         <source>Suppliers</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">417,419</context>
+          <context context-type="linenumber">490,492</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.create-3" datatype="html">
         <source>Create</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">419,421</context>
+          <context context-type="linenumber">492,494</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.name-5" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">424,425</context>
+          <context context-type="linenumber">497,498</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.description-2" datatype="html">
         <source>Description</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">425,426</context>
+          <context context-type="linenumber">498,499</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.export-vcard" datatype="html">
         <source> Export vCard </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">436,437</context>
+          <context context-type="linenumber">509,510</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.hide-shares-2" datatype="html">
         <source>Hide shares</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">439</context>
+          <context context-type="linenumber">512</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.share-2" datatype="html">
         <source>Share</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">439,440</context>
+          <context context-type="linenumber">512,513</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">463,464</context>
+          <context context-type="linenumber">536,537</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.share-with-2" datatype="html">
         <source>Share with</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">448,449</context>
+          <context context-type="linenumber">521,522</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.choose-a-person-or-group-2" datatype="html">
         <source>Choose a person or group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">450,451</context>
+          <context context-type="linenumber">523,524</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.access-2" datatype="html">
         <source>Access</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">457,458</context>
+          <context context-type="linenumber">530,531</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.read-only-2" datatype="html">
         <source>Read only</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">459,460</context>
+          <context context-type="linenumber">532,533</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.read-and-write-2" datatype="html">
         <source>Read and write</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">460,462</context>
+          <context context-type="linenumber">533,535</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.remove-4" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">469,470</context>
+          <context context-type="linenumber">542,543</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.not-shared-yet-2" datatype="html">
         <source>Not shared yet.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">472,474</context>
+          <context context-type="linenumber">545,547</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.no-address-books-match" datatype="html">
         <source>No address books match.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/admin/admin-workgroup-manage.component.ts</context>
-          <context context-type="linenumber">479,482</context>
+          <context context-type="linenumber">552,555</context>
         </context-group>
       </trans-unit>
       <trans-unit id="appAuth.title" datatype="html">
@@ -3591,6 +3640,160 @@
           <context context-type="linenumber">59,62</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="aiAssistant.title" datatype="html">
+        <source> AI assistant </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">68,70</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.personalBadge" datatype="html">
+        <source>Personal key</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">74,76</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.orgBadge" datatype="html">
+        <source>Organization</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">80,83</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.settingsAria" datatype="html">
+        <source>Assistant settings</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">86,87</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.closeAria" datatype="html">
+        <source>Close the assistant</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">95,96</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.about" datatype="html">
+        <source>About:</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">107,108</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.personalHint" datatype="html">
+        <source> Your own endpoint: the key stays in this browser and is never sent to the linchange server. It takes precedence over the organization&apos;s assistant. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">114,117</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.provider" datatype="html">
+        <source>Provider</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">118,120</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.providerOpenai" datatype="html">
+        <source>OpenAI-compatible</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">123,124</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.providerAnthropic" datatype="html">
+        <source>Anthropic</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">124,126</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.endpoint" datatype="html">
+        <source>Endpoint URL (optional)</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">128,130</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.model" datatype="html">
+        <source>Model</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">137,139</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.apiKey" datatype="html">
+        <source>API key</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">146,148</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.saveKey" datatype="html">
+        <source> Save </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">161,162</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.removeKey" datatype="html">
+        <source> Remove </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">170,171</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.cancel" datatype="html">
+        <source> Cancel </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">179,180</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.notConfigured" datatype="html">
+        <source> Your organization has not set up the AI assistant. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">198,200</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.usePersonal" datatype="html">
+        <source> Use my own endpoint </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">206,208</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.placeholder" datatype="html">
+        <source>Ask about your mail…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">269,270</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.send" datatype="html">
+        <source> Send </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">284,285</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.thinking" datatype="html">
+        <source>Thinking…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">314</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="aiAssistant.thought" datatype="html">
+        <source>Thought process</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
+          <context context-type="linenumber">315</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="mail.mailboxes" datatype="html">
         <source> Mailboxes </source>
         <context-group purpose="location">
@@ -3812,389 +4015,396 @@
           <context context-type="linenumber">641,642</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="mailCompose.assistant" datatype="html">
+        <source> Assistant </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
+          <context context-type="linenumber">130,132</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="mailCompose.close" datatype="html">
         <source> Close </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">119,121</context>
+          <context context-type="linenumber">136,138</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.from" datatype="html">
         <source>From</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">126,128</context>
+          <context context-type="linenumber">144,146</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.that-is-not-an-address" datatype="html">
         <source> That is not an address yet. Press Tab, comma or Enter to keep typing. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">211,213</context>
+          <context context-type="linenumber">229,231</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.that-is-not-an-address-2" datatype="html">
         <source> That is not an address yet. Press Tab, comma or Enter to keep typing. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">270,272</context>
+          <context context-type="linenumber">288,290</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.bcc" datatype="html">
         <source>Bcc</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">277,278</context>
+          <context context-type="linenumber">295,296</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.that-is-not-an-address-3" datatype="html">
         <source> That is not an address yet. Press Tab, comma or Enter to keep typing. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">329,331</context>
+          <context context-type="linenumber">347,349</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.contacts" datatype="html">
         <source>Contacts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">340,341</context>
+          <context context-type="linenumber">358,359</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.hide-contacts" datatype="html">
         <source>Hide contacts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">347</context>
+          <context context-type="linenumber">365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.address-book" datatype="html">
         <source>Address book</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">347,349</context>
+          <context context-type="linenumber">365,367</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.filter-by-name-or-address" datatype="html">
         <source>Filter by name or address</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">355,357</context>
+          <context context-type="linenumber">373,375</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.loading-contacts" datatype="html">
         <source>Loading contacts…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">360,361</context>
+          <context context-type="linenumber">378,379</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.nobody-matches-that" datatype="html">
         <source>Nobody matches that.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">362,364</context>
+          <context context-type="linenumber">380,382</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.subject" datatype="html">
         <source>Subject</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">388,390</context>
+          <context context-type="linenumber">406,408</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.message" datatype="html">
         <source>Message</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">399,400</context>
+          <context context-type="linenumber">417,418</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.hide-the-plain-text-version" datatype="html">
         <source>Hide the plain text version</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">407</context>
+          <context context-type="linenumber">425</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.preview-the-plain-text-version" datatype="html">
         <source>Preview the plain text version</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">407,410</context>
+          <context context-type="linenumber">425,428</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.rich-text" datatype="html">
         <source> Rich text </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">420,421</context>
+          <context context-type="linenumber">438,439</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.plain-text" datatype="html">
         <source> Plain text </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">431,432</context>
+          <context context-type="linenumber">449,450</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.loading-signature" datatype="html">
         <source>Loading signature…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">444,445</context>
+          <context context-type="linenumber">462,463</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.plain-text-version-as-they" datatype="html">
         <source>Plain text version, as they will see it</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">456,457</context>
+          <context context-type="linenumber">474,475</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.choose-from-files" datatype="html">
         <source> Choose from Files </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">482,484</context>
+          <context context-type="linenumber">500,502</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.insert-invite" datatype="html">
         <source> Insert invite </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">493,495</context>
+          <context context-type="linenumber">511,513</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.insert-invitation" datatype="html">
         <source>Insert invitation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">503,504</context>
+          <context context-type="linenumber">521,522</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.close-2" datatype="html">
         <source>Close</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">504,505</context>
+          <context context-type="linenumber">522,523</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.search-appointments" datatype="html">
         <source>Search appointments</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">509,510</context>
+          <context context-type="linenumber">527,528</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.create-from-scratch" datatype="html">
         <source>Create from scratch</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">512,514</context>
+          <context context-type="linenumber">530,532</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.search-upcoming-appointments-by-title" datatype="html">
         <source>Search upcoming appointments by title or date…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">520,521</context>
+          <context context-type="linenumber">538,539</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.loading-your-upcoming-events" datatype="html">
         <source>Loading your upcoming events…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">524,525</context>
+          <context context-type="linenumber">542,543</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.no-upcoming-appointment-matches-that" datatype="html">
         <source>No upcoming appointment matches that search.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">527</context>
+          <context context-type="linenumber">545</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.nothing-is-coming-up-in" datatype="html">
         <source>Nothing is coming up in the next two months. Create one with the other tab, or in your calendar.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">527,529</context>
+          <context context-type="linenumber">545,547</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.attach-an-event-as-an" datatype="html">
         <source> Attach an event as an invitation. Recipients whose mail client understands it will be able to accept. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">531,533</context>
+          <context context-type="linenumber">549,551</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.ev-attendees-length-invited" datatype="html">
         <source><x id="INTERPOLATION" equiv-text="{{ ev.attendees.length }}"/> invited</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">544,545</context>
+          <context context-type="linenumber">562,563</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.the-event-is-created-in" datatype="html">
         <source> The event is created in your default calendar and attached here as an invitation, so recipients can accept it. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">552,554</context>
+          <context context-type="linenumber">570,572</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.title" datatype="html">
         <source>Title</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">557,558</context>
+          <context context-type="linenumber">575,576</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.date" datatype="html">
         <source>Date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">563,564</context>
+          <context context-type="linenumber">581,582</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.starts" datatype="html">
         <source>Starts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">568,569</context>
+          <context context-type="linenumber">586,587</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.ends" datatype="html">
         <source>Ends</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">573,574</context>
+          <context context-type="linenumber">591,592</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.inviteAsMeeting" datatype="html">
         <source>Create as a meeting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">593,595</context>
+          <context context-type="linenumber">611,613</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.inviteAsMeetingHint" datatype="html">
         <source> Adds a joinable room with its own link. This mail carries the invitation — the server does not mail a separate one. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">596,597</context>
+          <context context-type="linenumber">614,615</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.creating" datatype="html">
         <source>Creating…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">605,606</context>
+          <context context-type="linenumber">623,624</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.createEventAndInsert" datatype="html">
         <source>Create event and insert invitation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">607,609</context>
+          <context context-type="linenumber">625,627</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.choose-a-file-from-files" datatype="html">
         <source>Choose a file from Files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">648,649</context>
+          <context context-type="linenumber">666,667</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.close-3" datatype="html">
         <source>Close</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">651,652</context>
+          <context context-type="linenumber">669,670</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.loading-files" datatype="html">
         <source>Loading files…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">658,659</context>
+          <context context-type="linenumber">676,677</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.this-folder-is-empty" datatype="html">
         <source>This folder is empty.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">661,663</context>
+          <context context-type="linenumber">679,681</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.sending" datatype="html">
         <source>Sending…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">698</context>
+          <context context-type="linenumber">716</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.send" datatype="html">
         <source>Send</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">698,699</context>
+          <context context-type="linenumber">716,717</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.saving" datatype="html">
         <source>Saving…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">706</context>
+          <context context-type="linenumber">724</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.save-draft" datatype="html">
         <source>Save draft</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">706,708</context>
+          <context context-type="linenumber">724,726</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.discard" datatype="html">
         <source> Discard </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">709,710</context>
+          <context context-type="linenumber">727,728</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.edit-signature" datatype="html">
         <source> Edit signature </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">717,719</context>
+          <context context-type="linenumber">735,737</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.draftSaved" datatype="html">
         <source>Message saved to Drafts.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">725,727</context>
+          <context context-type="linenumber">743,745</context>
         </context-group>
       </trans-unit>
       <trans-unit id="contacts.showContact" datatype="html">
         <source> Show contact </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">755,756</context>
+          <context context-type="linenumber">773,774</context>
         </context-group>
       </trans-unit>
       <trans-unit id="contacts.addToContacts" datatype="html">
         <source> Add to contacts </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">767,769</context>
+          <context context-type="linenumber">785,787</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailCompose.inviteMeetingNoRecipients" datatype="html">
         <source>Add at least one recipient in To to create a meeting.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.compose.component.ts</context>
-          <context context-type="linenumber">1661</context>
+          <context context-type="linenumber">1700</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.select-a-message-to-read" datatype="html">

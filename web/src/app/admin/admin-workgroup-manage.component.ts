@@ -163,6 +163,79 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                 }
               </div>
             </admin-panel>
+
+            <admin-panel title="AI assistant">
+              @if (!aiConfigured()) {
+                <p i18n="@@adminWorkgroupManage.ai-not-configured" class="mb-4 text-sm text-slate-500">
+                  The organization has no AI assistant yet. Members can still use their own endpoint from the composer; configuring one here gives every member of the organization the assistant.
+                </p>
+              }
+              <form class="grid gap-4 sm:grid-cols-2" (ngSubmit)="saveAI()">
+                <admin-field label="Provider">
+                  <select class="{{ inputClass }}" name="aiProvider" [(ngModel)]="ai.provider">
+                    <option value="openai">OpenAI-compatible</option>
+                    <option value="anthropic">Anthropic</option>
+                  </select>
+                </admin-field>
+                <admin-field label="Model">
+                  <input class="{{ inputClass }}" name="aiModel" [(ngModel)]="ai.model" placeholder="gpt-4o-mini" />
+                </admin-field>
+                <admin-field label="Endpoint URL (optional)" class="sm:col-span-2">
+                  <input
+                    class="{{ inputClass }}"
+                    name="aiBaseUrl"
+                    [(ngModel)]="ai.baseUrl"
+                    placeholder="https://api.openai.com/v1"
+                  />
+                  <span i18n="@@adminWorkgroupManage.ai-baseurl-hint" class="mt-1 block text-xs text-slate-500">
+                    Leave empty for the provider's default endpoint, or point at your own gateway.
+                  </span>
+                </admin-field>
+                <admin-field label="API key" class="sm:col-span-2">
+                  <input
+                    class="{{ inputClass }}"
+                    name="aiApiKey"
+                    type="password"
+                    autocomplete="new-password"
+                    [(ngModel)]="ai.apiKey"
+                  />
+                  @if (aiHasKey()) {
+                    <span i18n="@@adminWorkgroupManage.ai-key-set" class="mt-1 block text-xs text-slate-500">
+                      A key is set. Typing a new one replaces it; the stored key is never shown again.
+                    </span>
+                  } @else {
+                    <span i18n="@@adminWorkgroupManage.ai-key-none" class="mt-1 block text-xs text-slate-500">
+                      No key is set yet. The key is stored sealed and can be replaced, but never read back.
+                    </span>
+                  }
+                </admin-field>
+                <label class="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
+                  <input type="checkbox" name="aiEnabled" [(ngModel)]="ai.enabled" class="mt-0.5 h-4 w-4" />
+                  <span i18n="@@adminWorkgroupManage.ai-enabled">
+                    The assistant is enabled for the organization's members
+                  </span>
+                </label>
+                <div class="sm:col-span-2 flex items-center gap-3">
+                  <admin-button
+                    i18n="@@adminWorkgroupManage.ai-save"
+                    variant="primary"
+                    type="submit"
+                    [disabled]="busy() || !ai.model.trim()"
+                    >Save</admin-button
+                  >
+                  @if (aiConfigured()) {
+                    <admin-button
+                      i18n="@@adminWorkgroupManage.ai-remove"
+                      variant="danger"
+                      [disabled]="busy()"
+                      (pressed)="removeAI()"
+                      >Remove</admin-button
+                    >
+                  }
+                  <admin-busy [busy]="busy()" label="Saving…" />
+                </div>
+              </form>
+            </admin-panel>
           }
 
           @if (tab() === 'members') {
@@ -515,6 +588,11 @@ export class AdminWorkgroupManageComponent implements OnInit {
   protected readonly users = signal<string[]>([]);
 
   protected general = { name: '', displayName: '', description: '', openBooking: true, legacyMailAuth: false, theme: '' };
+  // The organization's AI assistant configuration. The key field is a draft:
+  // saving with it empty keeps the stored key, which the API never returns.
+  protected ai = { provider: 'openai', baseUrl: '', model: '', apiKey: '', enabled: true };
+  protected readonly aiConfigured = signal(false);
+  protected readonly aiHasKey = signal(false);
   protected attachDomainName = '';
 
   protected readonly members = signal<WorkgroupMember[]>([]);
@@ -593,7 +671,7 @@ export class AdminWorkgroupManageComponent implements OnInit {
         legacyMailAuth: wg.legacy_mail_auth,
         theme: wg.theme ?? '',
       };
-      await Promise.all([this.loadMembers(), this.loadCalendars(), this.loadGroups(), this.loadBooks(), this.loadAllGroups()]);
+      await Promise.all([this.loadMembers(), this.loadCalendars(), this.loadGroups(), this.loadBooks(), this.loadAllGroups(), this.loadAIConfig()]);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -603,6 +681,73 @@ export class AdminWorkgroupManageComponent implements OnInit {
 
   private async refreshWorkgroup(): Promise<void> {
     this.wg.set(await this.api.getWorkgroup(this.id));
+  }
+
+  // loadAIConfig reads the organization's assistant configuration. A read
+  // failure leaves the section at its defaults: the configuration is a
+  // convenience, and the form can write a fresh one anyway.
+  private async loadAIConfig(): Promise<void> {
+    try {
+      const cfg = await this.api.getAIConfig(this.id);
+      this.aiConfigured.set(cfg.configured);
+      this.aiHasKey.set(cfg.hasKey === true);
+      if (cfg.configured) {
+        this.ai = {
+          provider: cfg.provider === 'anthropic' ? 'anthropic' : 'openai',
+          baseUrl: cfg.baseUrl ?? '',
+          model: cfg.model ?? '',
+          apiKey: '',
+          enabled: cfg.enabled !== false,
+        };
+      }
+    } catch {
+      this.aiConfigured.set(false);
+      this.aiHasKey.set(false);
+    }
+  }
+
+  // saveAI writes the configuration. An empty key field keeps the stored
+  // key, so the model can be changed without re-typing the secret.
+  protected async saveAI(): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    this.ok.set('');
+    try {
+      const cfg = await this.api.setAIConfig(this.id, {
+        provider: this.ai.provider,
+        baseUrl: this.ai.baseUrl.trim(),
+        model: this.ai.model.trim(),
+        ...(this.ai.apiKey.trim() ? { apiKey: this.ai.apiKey.trim() } : {}),
+        enabled: this.ai.enabled,
+      });
+      this.aiConfigured.set(true);
+      this.aiHasKey.set(cfg.hasKey === true);
+      this.ai.apiKey = '';
+      this.ok.set('AI assistant settings saved.');
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // removeAI deletes the configuration: the organization's members fall back
+  // to their own endpoints, or to no assistant at all.
+  protected async removeAI(): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    this.ok.set('');
+    try {
+      await this.api.deleteAIConfig(this.id);
+      this.aiConfigured.set(false);
+      this.aiHasKey.set(false);
+      this.ai = { provider: 'openai', baseUrl: '', model: '', apiKey: '', enabled: true };
+      this.ok.set('AI assistant configuration removed.');
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected ownedDomains(): Domain[] {

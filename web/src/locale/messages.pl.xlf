@@ -7294,6 +7294,126 @@ carol@outside.example</source>
         <source>Subject Z-A</source>
         <target>Temat Z-A</target>
       </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-not-configured" datatype="html">
+        <source> The organization has no AI assistant yet. Members can still use their own endpoint from the composer; configuring one here gives every member of the organization the assistant. </source>
+        <target> Organizacja nie ma jeszcze asystenta AI. Członkowie mogą nadal używać własnego endpointu z kompozytora; skonfigurowanie go tutaj daje każdemu członkowi organizacji asystenta. </target>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-baseurl-hint" datatype="html">
+        <source> Leave empty for the provider&apos;s default endpoint, or point at your own gateway. </source>
+        <target> Zostaw puste, aby użyć domyślnego endpointu dostawcy, albo wskaż własną bramę. </target>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-key-set" datatype="html">
+        <source> A key is set. Typing a new one replaces it; the stored key is never shown again. </source>
+        <target> Klucz jest ustawiony. Wpisanie nowego go zastąpi; zapisany klucz nigdy więcej nie będzie pokazywany. </target>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-key-none" datatype="html">
+        <source> No key is set yet. The key is stored sealed and can be replaced, but never read back. </source>
+        <target> Nie ustawiono jeszcze klucza. Klucz jest zapisany zapieczętowany i może zostać zastąpiony, ale nigdy nie będzie odczytywany. </target>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-enabled" datatype="html">
+        <source> The assistant is enabled for the organization&apos;s members </source>
+        <target> Asystent jest włączony dla członków organizacji </target>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-save" datatype="html">
+        <source>Save</source>
+        <target>Zapisz</target>
+      </trans-unit>
+      <trans-unit id="adminWorkgroupManage.ai-remove" datatype="html">
+        <source>Remove</source>
+        <target>Usuń</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.title" datatype="html">
+        <source> AI assistant </source>
+        <target> Asystent AI </target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.personalBadge" datatype="html">
+        <source>Personal key</source>
+        <target>Klucz osobisty</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.orgBadge" datatype="html">
+        <source>Organization</source>
+        <target>Organizacja</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.settingsAria" datatype="html">
+        <source>Assistant settings</source>
+        <target>Ustawienia asystenta</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.closeAria" datatype="html">
+        <source>Close the assistant</source>
+        <target>Zamknij asystenta</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.about" datatype="html">
+        <source>About:</source>
+        <target>Dotyczy:</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.personalHint" datatype="html">
+        <source> Your own endpoint: the key stays in this browser and is never sent to the linchange server. It takes precedence over the organization&apos;s assistant. </source>
+        <target> Własny endpoint: klucz zostaje w tej przeglądarce i nigdy nie jest wysyłany do serwera linchange. Ma pierwszeństwo przed asystentem organizacji. </target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.provider" datatype="html">
+        <source>Provider</source>
+        <target>Dostawca</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.providerOpenai" datatype="html">
+        <source>OpenAI-compatible</source>
+        <target>Zgodny z OpenAI</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.providerAnthropic" datatype="html">
+        <source>Anthropic</source>
+        <target>Anthropic</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.endpoint" datatype="html">
+        <source>Endpoint URL (optional)</source>
+        <target>URL endpointu (opcjonalnie)</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.model" datatype="html">
+        <source>Model</source>
+        <target>Model</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.apiKey" datatype="html">
+        <source>API key</source>
+        <target>Klucz API</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.saveKey" datatype="html">
+        <source> Save </source>
+        <target> Zapisz </target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.removeKey" datatype="html">
+        <source> Remove </source>
+        <target> Usuń </target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.cancel" datatype="html">
+        <source> Cancel </source>
+        <target> Anuluj </target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.notConfigured" datatype="html">
+        <source> Your organization has not set up the AI assistant. </source>
+        <target> Twoja organizacja nie skonfigurowała asystenta AI. </target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.usePersonal" datatype="html">
+        <source> Use my own endpoint </source>
+        <target> Użyj własnego endpointu </target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.placeholder" datatype="html">
+        <source>Ask about your mail…</source>
+        <target>Zapytaj o swoją pocztę…</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.send" datatype="html">
+        <source> Send </source>
+        <target> Wyslij </target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.thinking" datatype="html">
+        <source>Thinking…</source>
+        <target>Myślę…</target>
+      </trans-unit>
+      <trans-unit id="aiAssistant.thought" datatype="html">
+        <source>Thought process</source>
+        <target>Proces myślenia</target>
+      </trans-unit>
+      <trans-unit id="mailCompose.assistant" datatype="html">
+        <source> Assistant </source>
+        <target> Asystent </target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

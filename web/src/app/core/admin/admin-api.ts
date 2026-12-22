@@ -24,6 +24,7 @@ import {
 import { ImportJob, ImportJobRequest } from '../mail/mail.models';
 import { CalendarShare, ShareCalendarRequest } from '../calendar/calendar.models';
 import { AddressBook, AddressBookShare } from '../contacts/contacts.models';
+import { AdminAiConfig } from '../ai/ai.models';
 
 const API = '/api/v1/admin';
 
@@ -512,6 +513,38 @@ export class AdminApi {
 
   deleteWorkgroupLogo(id: number): Promise<Workgroup> {
     return firstValueFrom(this.http.delete<Workgroup>(`${API}/workgroups/${id}/logo`));
+  }
+
+  // --- workgroup AI assistant ---
+
+  // getAIConfig returns the organization's assistant configuration: the
+  // provider, the endpoint, the model and whether a key is set. The key
+  // itself is never returned — it is write-only by design, so an admin can
+  // replace it but never read it back.
+  getAIConfig(id: number): Promise<AdminAiConfig> {
+    return this.get(`/workgroups/${id}/ai-config`);
+  }
+
+  // setAIConfig writes the configuration. An absent or empty apiKey keeps
+  // the key already stored, so the model can be changed without re-typing
+  // the secret; a configuration with no key at all is refused by the server.
+  setAIConfig(
+    id: number,
+    body: {
+      provider: string;
+      baseUrl?: string;
+      model: string;
+      apiKey?: string;
+      enabled?: boolean;
+    },
+  ): Promise<AdminAiConfig> {
+    return this.request('put', `/workgroups/${id}/ai-config`, body) as Promise<AdminAiConfig>;
+  }
+
+  // deleteAIConfig removes the configuration; the organization's members
+  // then fall back to whatever else the assistant can use.
+  deleteAIConfig(id: number): Promise<void> {
+    return this.request('delete', `/workgroups/${id}/ai-config`, null) as Promise<void>;
   }
 
   // --- custom themes ---

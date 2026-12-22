@@ -11,6 +11,14 @@ export interface ComposePrefill {
   in_reply_to?: string;
   references?: string[];
   reply_label?: string;
+  // message_id is the message this composer was opened from — the mail the
+  // assistant is tied to by default. Absent for a plain new message.
+  message_id?: number;
+  // context_mailbox names the mailbox the tied message lives in when it is
+  // not the one the sent copy is filed in (a forward from a shared mailbox,
+  // for one). It scopes the assistant's tools and its context read, and
+  // nothing about sending.
+  context_mailbox?: string;
   // quoted_html and quoted_text are the original message, cited in the body so
   // the recipient can read what is being answered. quoted_html goes in the
   // rich-text editor and quoted_text in the plain-text one; both carry the

@@ -29,6 +29,7 @@ import { formatDateTime } from '../core/calendar/ui';
 import { ContactsApi } from '../core/contacts/contacts-api';
 import { Contact, Suggestion } from '../core/contacts/contacts.models';
 import { ContactDialogComponent } from '../contacts/contact-dialog.component';
+import { AiAssistantComponent } from './ai-assistant.component';
 
 // escapeHtml turns the characters that are markup into text, for wrapping a
 // plain-text body as HTML.
@@ -107,17 +108,34 @@ function inviteFileName(summary: string): string {
 @Component({
   selector: 'app-mail-compose',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, MailIcon, RichTextEditorComponent, ContactDialogComponent],
+  imports: [FormsModule, MailIcon, RichTextEditorComponent, ContactDialogComponent, AiAssistantComponent],
   template: `
     <main class="mx-auto max-w-4xl px-6 py-8">
       <div class="flex items-center justify-between gap-3">
         <h1 class="text-lg font-semibold text-slate-900">{{ replyLabel() || 'New message' }}</h1>
-        <button i18n="@@mailCompose.close"
-          class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-          (click)="cancel()"
-        >
-          Close
-        </button>
+        <div class="flex items-center gap-2">
+          <button
+            i18n="@@mailCompose.assistant"
+            type="button"
+            class="rounded-lg border px-3 py-1.5 text-sm font-medium transition"
+            [class.border-slate-300]="!showAssistant()"
+            [class.text-slate-700]="!showAssistant()"
+            [class.hover:bg-slate-100]="!showAssistant()"
+            [class.border-brand-600]="showAssistant()"
+            [class.text-brand-700]="showAssistant()"
+            [class.bg-brand-50]="showAssistant()"
+            data-testid="compose-assistant"
+            (click)="showAssistant.update((open) => !open)"
+          >
+            Assistant
+          </button>
+          <button i18n="@@mailCompose.close"
+            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+            (click)="cancel()"
+          >
+            Close
+          </button>
+        </div>
       </div>
 
       <form class="mt-4 rounded-xl border border-slate-200 bg-white p-5" (ngSubmit)="send()">
@@ -780,6 +798,17 @@ function inviteFileName(summary: string): string {
           (closed)="contactDialog.set(null)"
         />
       }
+
+      @if (showAssistant()) {
+        <!-- The assistant is tied by default to the message this composer was
+             opened from: the reply or forward source, when there is one. -->
+        <app-ai-assistant
+          [contextMessageId]="assistantMessageId"
+          [contextMailbox]="assistantMailbox"
+          [contextLabel]="replyLabel() || subject"
+          (closed)="showAssistant.set(false)"
+        />
+      }
     </main>
   `,
 })
@@ -841,6 +870,14 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   readonly error = signal('');
   readonly replyLabel = signal('');
 
+  // The AI assistant panel and the message it is tied to. The tie is the mail
+  // this composer was opened from — the reply or forward source — captured
+  // when the prefill is read, because the prefill is cleared right after and
+  // the assistant needs the tie for as long as the composer is open.
+  protected readonly showAssistant = signal(false);
+  protected assistantMessageId: number | undefined;
+  protected assistantMailbox: string | undefined;
+
   // Signature loaded from the server and shown above the message body as a
   // preview. It is appended to the HTML body by the server on send, not here.
   readonly signatureHtml = signal('');
@@ -883,6 +920,8 @@ export class MailComposeComponent implements OnInit, OnDestroy {
       this.inReplyTo = pre.in_reply_to ?? '';
       this.references = pre.references ?? [];
       this.replyLabel.set(pre.reply_label ?? '');
+      this.assistantMessageId = pre.message_id;
+      this.assistantMailbox = pre.mailbox ?? pre.context_mailbox;
       // Seed the citation of the original message, so a reply opens with the
       // text it answers already in the body rather than an empty editor.
       if (pre.quoted_html) this.bodyHtml.set(pre.quoted_html);
