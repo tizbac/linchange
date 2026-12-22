@@ -30,6 +30,19 @@ import { AiChatService } from '../core/ai/ai-chat.service';
         </p>
       }
 
+      @if (chat.personalInsecure()) {
+        <p
+          class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800"
+          data-testid="ai-insecure-warning"
+          i18n="@@aiAssistant.insecureWarning"
+        >
+          This endpoint is beyond your local network and not encrypted: your
+          conversation, and the mail, events and contacts the assistant reads
+          for it, travel in the clear. Prefer an endpoint on your own network,
+          or an https:// address.
+        </p>
+      }
+
       <div #msgList class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
         @for (turn of chat.turns(); track $index) {
           @if (turn.role === 'user') {

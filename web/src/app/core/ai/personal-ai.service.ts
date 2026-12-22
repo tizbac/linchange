@@ -8,6 +8,49 @@ import { AiSettings } from './ai.models';
 // answers null and the assistant asks for it again.
 const STORAGE_KEY = 'linchange.ai.personal.v1';
 
+// isInsecureEndpoint reports whether a configured endpoint would carry the
+// conversation in the clear to somewhere beyond the local network: plain HTTP
+// to an address that is not in the IANA private ranges and not this machine.
+// The local set is the private ranges — 10/8, 172.16/12, 192.168/16, and
+// their IPv6 counterpart fc00::/7 — plus the loopback block and localhost.
+// Nagging about a server on the user's own network would nag about the
+// feature's main use; an https address, or no address at all (the provider's
+// default), is never this. A name the address cannot be placed by warns: it
+// may point anywhere.
+export function isInsecureEndpoint(url: string): boolean {
+  const trimmed = (url || '').trim().toLowerCase();
+  if (!trimmed.startsWith('http://')) return false;
+  let rest = trimmed.slice('http://'.length);
+  // Credentials, if anyone puts them here, end before the host.
+  const at = rest.lastIndexOf('@');
+  if (at >= 0) rest = rest.slice(at + 1);
+  // host[:port][/path]; IPv6 hosts travel in brackets.
+  let host: string;
+  let ipv6 = false;
+  if (rest.startsWith('[')) {
+    const end = rest.indexOf(']');
+    host = end < 0 ? '' : rest.slice(1, end);
+    ipv6 = true;
+  } else {
+    host = rest.split(/[/:?#]/)[0];
+  }
+  if (host === 'localhost' || host.endsWith('.localhost')) return false;
+  if (ipv6) {
+    // The loopback address, and the unique-local range fc00::/7.
+    if (host === '::1') return false;
+    return !/^f[cd]/.test(host);
+  }
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return true; // a name, not an address: it may point anywhere
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (a === 127) return false; // the loopback block
+  if (a === 10) return false; // private
+  if (a === 172 && b >= 16 && b <= 31) return false; // private
+  if (a === 192 && b === 168) return false; // private
+  return true;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PersonalAiService {
   // get returns the stored configuration, or null when there is none or the

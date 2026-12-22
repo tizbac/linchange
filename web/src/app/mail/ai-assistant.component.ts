@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PersonalAiService } from '../core/ai/personal-ai.service';
+import { PersonalAiService, isInsecureEndpoint } from '../core/ai/personal-ai.service';
 import { AiChatService } from '../core/ai/ai-chat.service';
 import { AiChatPanelComponent } from '../ai/ai-chat-panel.component';
 import { AiProvider, AiSettings } from '../core/ai/ai.models';
@@ -101,6 +101,18 @@ import { AiProvider, AiSettings } from '../core/ai/ai.models';
               [(ngModel)]="formBaseUrl"
             />
           </label>
+          @if (insecureEndpoint()) {
+            <p
+              class="text-xs text-amber-700"
+              data-testid="ai-insecure-endpoint"
+              i18n="@@aiAssistant.insecureWarning"
+            >
+              This endpoint is beyond your local network and not encrypted: your
+              conversation, and the mail, events and contacts the assistant reads
+              for it, travel in the clear. Prefer an endpoint on your own network,
+              or an https:// address.
+            </p>
+          }
           <label class="block text-xs font-medium text-slate-600">
             <span i18n="@@aiAssistant.model">Model</span>
             <input
@@ -197,6 +209,12 @@ export class AiAssistantComponent implements OnInit {
   protected formBaseUrl = '';
   protected formModel = '';
   protected formApiKey = '';
+
+  // The endpoint being typed: the warning shows as soon as it is plain HTTP
+  // beyond the local network — before it is saved, not after.
+  protected insecureEndpoint(): boolean {
+    return isInsecureEndpoint(this.formBaseUrl);
+  }
 
   ngOnInit(): void {
     const saved = this.personalAi.get();

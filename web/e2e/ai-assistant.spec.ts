@@ -34,21 +34,34 @@ test('the composer opens the assistant and takes a personal endpoint', async ({ 
   // browser: the server is never asked about it.
   await page.locator('input[placeholder="gpt-4o-mini"]').fill('gpt-4o-mini');
   await page.locator('input[type="password"]').fill('sk-e2e-test');
+  // A plain-HTTP address beyond the local network warns while it is typed —
+  // the conversation would travel in the clear, and the user says so before
+  // saving, not after.
+  await panel
+    .locator('input[placeholder="https://api.openai.com/v1"]')
+    .fill('http://203.0.113.9/v1');
+  await expect(page.getByTestId('ai-insecure-endpoint')).toBeVisible();
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
   await expect(panel.getByText('Personal key')).toBeVisible();
   await expect(page.getByTestId('ai-settings')).toHaveCount(0);
+
+  // The warning rides with the endpoint: the conversation panel carries it
+  // while the insecure endpoint is the one in use.
+  await expect(panel.getByTestId('ai-insecure-warning')).toBeVisible();
 
   // The key is the browser's: it is in localStorage, and the assistant still
   // answers "not configured" for the organization part of the status.
   const stored = await page.evaluate(() => localStorage.getItem('linchange.ai.personal.v1'));
   expect(stored).toContain('sk-e2e-test');
 
-  // Removing it returns the panel to the waiting room.
+  // Removing it returns the panel to the waiting room, and the warning goes
+  // with the endpoint it belonged to.
   await page.getByRole('button', { name: 'Assistant settings' }).click();
   await page.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(
     page.getByText('Your organization has not set up the AI assistant.'),
   ).toBeVisible();
+  await expect(page.getByTestId('ai-insecure-warning')).toHaveCount(0);
 });
 
 // The AI section: the user's stored conversations in one place, and a fresh

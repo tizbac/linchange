@@ -8,6 +8,7 @@ import { CalendarShare } from '../core/calendar/calendar.models';
 import { AddressBook, AddressBookShare } from '../core/contacts/contacts.models';
 import { AuthService } from '../core/auth/auth.service';
 import { errorMessage } from '../core/http-error';
+import { isInsecureEndpoint } from '../core/ai/personal-ai.service';
 import { AdminListFooter, AdminSearch } from '../core/admin/admin-list';
 import {
   AdminButton,
@@ -202,6 +203,18 @@ type Tab = 'general' | 'members' | 'calendars' | 'groups' | 'addressbooks';
                     Leave empty for the provider's default endpoint, or point at your own gateway.
                   </span>
                 </admin-field>
+                @if (insecureEndpoint()) {
+                  <p
+                    class="sm:col-span-2 text-xs text-amber-700"
+                    data-testid="ai-insecure-endpoint"
+                    i18n="@@aiAssistant.insecureWarning"
+                  >
+                    This endpoint is beyond your local network and not encrypted: your
+                    conversation, and the mail, events and contacts the assistant reads
+                    for it, travel in the clear. Prefer an endpoint on your own network,
+                    or an https:// address.
+                  </p>
+                }
                 <admin-field label="API key" class="sm:col-span-2">
                   <input
                     class="{{ inputClass }}"
@@ -606,6 +619,13 @@ export class AdminWorkgroupManageComponent implements OnInit {
   protected ai = { provider: 'openai', baseUrl: '', model: '', apiKey: '', embeddingModel: '', enabled: true };
   protected readonly aiConfigured = signal(false);
   protected readonly aiHasKey = signal(false);
+
+  // The endpoint being typed: the warning shows as soon as it is plain HTTP
+  // beyond the local network, before the configuration is saved.
+  protected insecureEndpoint(): boolean {
+    return isInsecureEndpoint(this.ai.baseUrl);
+  }
+
   protected attachDomainName = '';
 
   protected readonly members = signal<WorkgroupMember[]>([]);

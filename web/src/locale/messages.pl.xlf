@@ -7366,6 +7366,10 @@ carol@outside.example</source>
         <source>Endpoint URL (optional)</source>
         <target>URL endpointu (opcjonalnie)</target>
       </trans-unit>
+      <trans-unit id="aiAssistant.insecureWarning" datatype="html">
+        <source> This endpoint is beyond your local network and not encrypted: your conversation, and the mail, events and contacts the assistant reads for it, travel in the clear. Prefer an endpoint on your own network, or an https:// address. </source>
+        <target> Ten endpoint znajduje się poza siecią lokalną i nie jest szyfrowany: rozmowa oraz poczta, wydarzenia i kontakty, które asystent dla niej odczytuje, przesyłane są otwartym tekstem. Preferuj endpoint w swojej sieci albo adres https://. </target>
+      </trans-unit>
       <trans-unit id="aiAssistant.model" datatype="html">
         <source>Model</source>
         <target>Model</target>

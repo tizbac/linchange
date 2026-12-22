@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { AiApi } from './ai-api';
-import { PersonalAiService } from './personal-ai.service';
+import { PersonalAiService, isInsecureEndpoint } from './personal-ai.service';
 import { ClientTools } from './client-tools';
 import {
   AiAuthError,
@@ -63,6 +63,9 @@ export class AiChatService {
   // assistant when it configured one, or none.
   readonly mode = signal<'loading' | 'personal' | 'org' | 'none'>('loading');
   readonly status = signal<OrgAiStatus | null>(null);
+  // Whether the endpoint in use would carry the conversation in the clear
+  // beyond the local network: the banner the panel shows when it would.
+  readonly personalInsecure = signal(false);
   readonly turns = signal<ChatTurn[]>([]);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -157,8 +160,10 @@ export class AiChatService {
     const saved = this.personalAi.get();
     if (saved) {
       this.mode.set('personal');
+      this.personalInsecure.set(isInsecureEndpoint(saved.baseUrl ?? ''));
       return;
     }
+    this.personalInsecure.set(false);
     try {
       const status = await this.aiApi.status();
       this.status.set(status);

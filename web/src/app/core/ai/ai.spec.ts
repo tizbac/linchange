@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { parseEventBlock, AiApi } from './ai-api';
 import { AiChatService } from './ai-chat.service';
-import { PersonalAiService } from './personal-ai.service';
+import { PersonalAiService, isInsecureEndpoint } from './personal-ai.service';
 import { ClientTools } from './client-tools';
 import { MailApi } from '../mail/mail-api';
 import { AuthService } from '../auth/auth.service';
@@ -71,6 +71,44 @@ describe('PersonalAiService', () => {
       model: 'm',
       apiKey: '',
     });
+  });
+});
+
+// The warning the assistant shows for an endpoint that would carry the
+// conversation in the clear beyond the local network: the IANA private ranges
+// and the local machine stay quiet, anything else that is plain HTTP does not.
+describe('isInsecureEndpoint', () => {
+  it('warns for plain HTTP beyond the local network', () => {
+    expect(isInsecureEndpoint('http://203.0.113.5/v1')).toBe(true);
+    expect(isInsecureEndpoint('http://gateway.example.com/v1')).toBe(true);
+    expect(isInsecureEndpoint('HTTP://203.0.113.5:8080/v1')).toBe(true);
+  });
+
+  it('stays quiet for the private ranges and the local machine', () => {
+    expect(isInsecureEndpoint('http://10.254.251.168/v1')).toBe(false);
+    expect(isInsecureEndpoint('http://192.168.1.10:8080/v1')).toBe(false);
+    expect(isInsecureEndpoint('http://172.16.0.5/v1')).toBe(false);
+    expect(isInsecureEndpoint('http://172.31.255.1/v1')).toBe(false);
+    expect(isInsecureEndpoint('http://127.0.0.1:8191/v1')).toBe(false);
+    expect(isInsecureEndpoint('http://localhost:8080/v1')).toBe(false);
+    expect(isInsecureEndpoint('http://[::1]:8080/v1')).toBe(false);
+    expect(isInsecureEndpoint('http://[fd00::5]:8080/v1')).toBe(false);
+  });
+
+  it('never warns for https or for no endpoint at all', () => {
+    expect(isInsecureEndpoint('https://203.0.113.5/v1')).toBe(false);
+    expect(isInsecureEndpoint('')).toBe(false);
+    expect(isInsecureEndpoint('   ')).toBe(false);
+  });
+
+  it('does not exempt the neighbours of the private ranges', () => {
+    expect(isInsecureEndpoint('http://9.255.255.255/v1')).toBe(true);
+    expect(isInsecureEndpoint('http://11.0.0.1/v1')).toBe(true);
+    expect(isInsecureEndpoint('http://172.15.0.1/v1')).toBe(true);
+    expect(isInsecureEndpoint('http://172.32.0.1/v1')).toBe(true);
+    // Link-local and shared space are not the private-use ranges.
+    expect(isInsecureEndpoint('http://169.254.1.1/v1')).toBe(true);
+    expect(isInsecureEndpoint('http://100.64.0.1/v1')).toBe(true);
   });
 });
 
