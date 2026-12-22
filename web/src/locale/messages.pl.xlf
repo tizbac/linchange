@@ -3608,6 +3608,34 @@ carol@outside.example</source>
         <source>Version history</source>
         <target>Historia wersji</target>
       </trans-unit>
+      <trans-unit id="files.conflict.title" datatype="html">
+        <source> This file changed while you were editing </source>
+        <target> Ten plik zmienił się, gdy go edytowałeś </target>
+      </trans-unit>
+      <trans-unit id="files.conflict.body" datatype="html">
+        <source> A newer version of this file is stored on the server. Your changes are not lost — choose what to do with them. </source>
+        <target> Na serwerze zapisana jest nowsza wersja tego pliku. Twoje zmiany nie są utracone — wybierz, co z nimi zrobić. </target>
+      </trans-unit>
+      <trans-unit id="files.conflict.storedAt" datatype="html">
+        <source>Stored version saved</source>
+        <target>Zapisana wersja zapisana</target>
+      </trans-unit>
+      <trans-unit id="files.conflict.nameLabel" datatype="html">
+        <source> Save your version as </source>
+        <target> Zapisz swoją wersję jako </target>
+      </trans-unit>
+      <trans-unit id="files.conflict.discard" datatype="html">
+        <source> Discard my changes </source>
+        <target> Odrzuć moje zmiany </target>
+      </trans-unit>
+      <trans-unit id="files.conflict.overwrite" datatype="html">
+        <source> Overwrite </source>
+        <target> Zastąp </target>
+      </trans-unit>
+      <trans-unit id="files.conflict.saveAs" datatype="html">
+        <source> Save under another name </source>
+        <target> Zapisz pod inną nazwą </target>
+      </trans-unit>
       <trans-unit id="files.versionDescription" datatype="html">
         <source><x id="INTERPOLATION" equiv-text="{{ vf.name }}"/> · only replaced copies are shown; the current file is always available.</source>
         <target><x id="INTERPOLATION"/> · pokazywane są tylko zastąpione kopie; bieżący plik jest zawsze dostępny.</target>

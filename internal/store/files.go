@@ -279,6 +279,24 @@ func (f *DriveFiles) Get(ctx context.Context, q Querier, id int64) (DriveFile, e
 	return out, nil
 }
 
+// LockGet returns one file by id and holds the row locked until the
+// transaction ends. It is how a save checks the revision it started from
+// against the stored one atomically: two savers on the same file serialise
+// here, so the second one sees the first one's bytes and its revision
+// check fails instead of overwriting silently.
+func (f *DriveFiles) LockGet(ctx context.Context, q Querier, id int64) (DriveFile, error) {
+	var out DriveFile
+	err := q.GetContext(ctx, &out, `
+		SELECT `+driveFileColumns+` FROM drive_files WHERE id = $1 FOR UPDATE`, id)
+	if IsNotFound(err) {
+		return DriveFile{}, ErrNotFound
+	}
+	if err != nil {
+		return DriveFile{}, fmt.Errorf("store: locking a drive file: %w", err)
+	}
+	return out, nil
+}
+
 // GetByName returns a file by its folder and name, which is how the WebDAV
 // path and upload overwrite find an existing entry.
 func (f *DriveFiles) GetByName(ctx context.Context, q Querier, folderID int64, name string) (DriveFile, error) {

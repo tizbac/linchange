@@ -460,7 +460,7 @@ func TestDriveVersionsKeepAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}
-	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(400)); err != nil {
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(400), nil); err != nil {
 		t.Fatalf("replace 1: %v", err)
 	}
 	// Move the first version outside the coalescing window so the second save
@@ -470,7 +470,7 @@ func TestDriveVersionsKeepAndRestore(t *testing.T) {
 		UPDATE drive_file_versions SET created_at = now() - interval '1 hour'`); err != nil {
 		t.Fatalf("backdating versions: %v", err)
 	}
-	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(500)); err != nil {
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(500), nil); err != nil {
 		t.Fatalf("replace 2: %v", err)
 	}
 	current, versions, err := svc.Versions(ctx, "alice@example.com", file.ID)
@@ -533,7 +533,7 @@ func TestDriveVersionsPruneAboveMediumSize(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}
-	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "", bytesOf(21<<20)); err != nil {
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "", bytesOf(21<<20), nil); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
 	_, versions, err := svc.Versions(ctx, "alice@example.com", file.ID)
@@ -610,7 +610,7 @@ func TestDriveFileLinkAndMailAttachment(t *testing.T) {
 	if mailFile.Name != "report.pdf" || mailLink.Token == "" {
 		t.Fatalf("mail attachment = %+v link %+v", mailFile, mailLink)
 	}
-	if _, err := svc.Replace(ctx, "alice@example.com", mailFile.ID, "", bytesOf(100)); err != nil {
+	if _, err := svc.Replace(ctx, "alice@example.com", mailFile.ID, "", bytesOf(100), nil); err != nil {
 		t.Fatalf("replace mail attachment: %v", err)
 	}
 	if err := svc.Delete(ctx, "alice@example.com", mailFile.ID); err != nil {
@@ -708,10 +708,10 @@ func TestDriveVersionsCoalesce(t *testing.T) {
 		t.Fatalf("upload: %v", err)
 	}
 	// Two saves inside the ten-minute window collapse into one version.
-	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(20)); err != nil {
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(20), nil); err != nil {
 		t.Fatalf("replace 1: %v", err)
 	}
-	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(30)); err != nil {
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(30), nil); err != nil {
 		t.Fatalf("replace 2: %v", err)
 	}
 	_, versions, err := svc.Versions(ctx, "alice@example.com", file.ID)
@@ -730,7 +730,7 @@ func TestDriveVersionsCoalesce(t *testing.T) {
 		UPDATE drive_file_versions SET created_at = now() - interval '1 hour' WHERE id = $1`, versions[0].ID); err != nil {
 		t.Fatalf("backdating version: %v", err)
 	}
-	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(40)); err != nil {
+	if _, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(40), nil); err != nil {
 		t.Fatalf("replace after window: %v", err)
 	}
 	_, versions, err = svc.Versions(ctx, "alice@example.com", file.ID)
@@ -739,5 +739,78 @@ func TestDriveVersionsCoalesce(t *testing.T) {
 	}
 	if len(versions) != 2 {
 		t.Fatalf("versions after window = %d, want 2", len(versions))
+	}
+}
+
+// The revision check makes a save conditional on the file not having changed
+// since the caller read it: the check happens inside the save transaction
+// against the locked row, so a stale save is refused with ErrPrecondition and
+// the stored answer survives, while a save that names the current revision —
+// or none at all — goes through.
+func TestDriveReplaceRevisionConflict(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	svc := newService(t, db, 0)
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := svc.Upload(ctx, "alice@example.com", root.ID, "notes.txt", "text/plain", bytesOf(100))
+	if err != nil {
+		t.Fatalf("upload: %v", err)
+	}
+	base := append([]byte(nil), file.BlobSHA256...)
+
+	// Somebody else saves first: the file moves to a new revision.
+	second, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(200), base)
+	if err != nil {
+		t.Fatalf("first replace: %v", err)
+	}
+
+	// A save that started from the old revision is refused, and the stored
+	// bytes are untouched — the other saver's answer stands. The refusal also
+	// leaves the history alone: the transaction rolled back before any version
+	// was written.
+	_, versionsBefore, err := svc.Versions(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(300), base)
+	if !errors.Is(err, files.ErrPrecondition) {
+		t.Fatalf("stale replace = %v, want ErrPrecondition", err)
+	}
+	current, _, err := svc.Get(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.Size != 200 {
+		t.Errorf("size after refused save = %d, want 200", current.Size)
+	}
+	_, versionsAfter, err := svc.Versions(ctx, "alice@example.com", file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(versionsAfter) != len(versionsBefore) {
+		t.Errorf("refused save added a version: %d before, %d after", len(versionsBefore), len(versionsAfter))
+	}
+
+	// The same save against the revision that is actually stored goes through.
+	third, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(300), second.BlobSHA256)
+	if err != nil {
+		t.Fatalf("current-revision replace: %v", err)
+	}
+	if third.Size != 300 {
+		t.Errorf("size = %d, want 300", third.Size)
+	}
+
+	// An unconditional save (no revision named) still goes through: the old
+	// last-writer-wins behaviour is preserved for callers that ask for nothing.
+	fourth, err := svc.Replace(ctx, "alice@example.com", file.ID, "text/plain", bytesOf(400), nil)
+	if err != nil {
+		t.Fatalf("unconditional replace: %v", err)
+	}
+	if fourth.Size != 400 {
+		t.Errorf("size = %d, want 400", fourth.Size)
 	}
 }

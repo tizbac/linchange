@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,6 +51,7 @@ func (s *Server) mountFiles(r chi.Router) {
 		r.Delete("/folders/{id}/favorite", s.handleUnfavoriteFolder)
 		r.Put("/files/{id}/favorite", s.handleFavoriteFile)
 		r.Delete("/files/{id}/favorite", s.handleUnfavoriteFile)
+		r.Get("/files/{id}", s.handleGetDriveFile)
 		r.Get("/files/{id}/download", s.handleDownloadDriveFile)
 		r.Post("/files/{id}/craft-link", s.handleCraftDriveLink)
 		r.Post("/files/{id}/stream-link", s.handleMediaStreamLink)
@@ -107,6 +109,10 @@ type driveFileView struct {
 	UpdatedAt   string `json:"updated_at"`
 	TrashedAt   string `json:"trashed_at,omitempty"`
 	DownloadURL string `json:"download_url"`
+	// SHA256 is the file's revision: the hex digest of its bytes. An editor
+	// carries it back as If-Match on save, and the server refuses a save whose
+	// revision has gone stale with 412 instead of overwriting silently.
+	SHA256 string `json:"sha256"`
 	// CraftApp names the StoryTold app that edits this file, and CraftURL its
 	// configured base address. Both are empty when the file is not a craft
 	// document or the app is not configured.
@@ -190,6 +196,7 @@ func (s *Server) viewDriveFile(r *http.Request, f store.DriveFile) driveFileView
 		CreatedAt:   f.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:   f.UpdatedAt.UTC().Format(time.RFC3339),
 		DownloadURL: "/api/v1/files/files/" + strconv.FormatInt(f.ID, 10) + "/download",
+		SHA256:      hex.EncodeToString(f.BlobSHA256),
 		CraftApp:    app, CraftURL: url,
 		CraftAvailable: s.craftAvailable(app),
 	}
@@ -707,6 +714,23 @@ func (s *Server) handleMediaStream(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, file.Name, file.UpdatedAt, f)
 }
 
+// handleGetDriveFile answers with one file's view — its revision included —
+// without its bytes. An editor polls it to notice a change underneath a clean
+// document and refresh silently, before a save would ever collide.
+func (s *Server) handleGetDriveFile(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	file, err := s.drive.Meta(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.Header().Set("ETag", `"`+hex.EncodeToString(file.BlobSHA256)+`"`)
+	s.writeJSON(w, http.StatusOK, s.viewDriveFile(r, file))
+}
+
 func (s *Server) handleDownloadDriveFile(w http.ResponseWriter, r *http.Request) {
 	id, ok := driveID(w, r, "id")
 	if !ok {
@@ -717,6 +741,9 @@ func (s *Server) handleDownloadDriveFile(w http.ResponseWriter, r *http.Request)
 		s.writeFileError(w, err)
 		return
 	}
+	// The download carries the revision it serves, so a client can hold on to
+	// it and send it back as If-Match when it saves.
+	w.Header().Set("ETag", `"`+hex.EncodeToString(file.BlobSHA256)+`"`)
 	serveDownload(w, file.MIME, file.Name, data)
 }
 
@@ -735,13 +762,65 @@ func (s *Server) handleReplaceDriveFile(w http.ResponseWriter, r *http.Request) 
 		s.writeError(w, http.StatusRequestEntityTooLarge, "the file is too large")
 		return
 	}
+	// The standard conditional write: If-Match names the revision the caller
+	// started from, and a save against a file that has moved on is refused
+	// with 412 rather than overwriting somebody else's answer. An absent
+	// header asks nothing — the save proceeds, as before.
+	expected, serr := parseIfMatch(r.Header.Get("If-Match"))
+	if serr != nil {
+		s.writeError(w, http.StatusBadRequest, serr.Error())
+		return
+	}
 	file, err := s.drive.Replace(r.Context(), Principal(r.Context()).Address, id,
-		r.Header.Get("Content-Type"), data)
+		r.Header.Get("Content-Type"), data, expected)
 	if err != nil {
+		if errors.Is(err, files.ErrPrecondition) {
+			s.writeConflict(w, r, id)
+			return
+		}
 		s.writeFileError(w, err)
 		return
 	}
 	s.writeJSON(w, http.StatusOK, s.viewDriveFile(r, file))
+}
+
+// parseIfMatch reads an If-Match header into the digest it names. The value is
+// a quoted or bare entity tag — the hex sha256 the file view carries — or "*"
+// for "any revision". An empty header is no precondition at all.
+func parseIfMatch(header string) ([]byte, error) {
+	h := strings.TrimSpace(header)
+	if h == "" || h == "*" {
+		return nil, nil
+	}
+	// A comma-separated list of tags is allowed by the RFC; a client that
+	// sends one has not said which revision it means, so judge the first.
+	if i := strings.Index(h, ","); i >= 0 {
+		h = strings.TrimSpace(h[:i])
+	}
+	h = strings.TrimPrefix(h, "W/")
+	h = strings.Trim(h, `"`)
+	digest, err := hex.DecodeString(h)
+	if err != nil || len(digest) != 32 {
+		return nil, errors.New("the If-Match header is not an entity tag of this server")
+	}
+	return digest, nil
+}
+
+// writeConflict answers a refused conditional save: 412 with the file's
+// current state, so the editor can offer the user the choice — save under
+// another name, overwrite, or discard — instead of guessing.
+func (s *Server) writeConflict(w http.ResponseWriter, r *http.Request, id int64) {
+	file, _, err := s.drive.Get(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeError(w, http.StatusConflict, "the file changed while you were editing it")
+		return
+	}
+	w.Header().Set("ETag", `"`+hex.EncodeToString(file.BlobSHA256)+`"`)
+	s.writeJSON(w, http.StatusPreconditionFailed, map[string]any{
+		"error":      "the file changed while you were editing it",
+		"conflict":   true,
+		"current":    s.viewDriveFile(r, file),
+	})
 }
 
 func (s *Server) handleUpdateDriveFile(w http.ResponseWriter, r *http.Request) {

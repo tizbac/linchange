@@ -157,3 +157,76 @@ func TestWebDAVDrive(t *testing.T) {
 		t.Fatalf("GET moved file = %d %q", code, got)
 	}
 }
+
+// davReq issues a request with extra headers, the way a sync client sends a
+// conditional PUT, and returns the status and the ETag the answer carries.
+func davReq(t *testing.T, srv *httptest.Server, method, path, body string, headers map[string]string) (int, string, string) {
+	t.Helper()
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	req, err := http.NewRequest(method, srv.URL+path, reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.SetBasicAuth("alice@example.com", webdavPassword)
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(raw), resp.Header.Get("ETag")
+}
+
+// The standard conditional PUT: a client that read the file's ETag sends it
+// back as If-Match, and a write whose revision has gone stale is refused with
+// 412 instead of overwriting the stored answer silently.
+func TestWebDAVConditionalPut(t *testing.T) {
+	srv, _ := setup(t)
+
+	code, _, etag := davReq(t, srv, "PUT", "/webdav/plan.txt", "first", nil)
+	if code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("PUT = %d", code)
+	}
+	if etag == "" {
+		t.Fatal("the create carried no ETag")
+	}
+
+	// A write against the revision that is stored goes through.
+	code, _, _ = davReq(t, srv, "PUT", "/webdav/plan.txt", "second",
+		map[string]string{"If-Match": etag})
+	if code != http.StatusNoContent && code != http.StatusCreated {
+		t.Fatalf("conditional PUT = %d, want 204/201", code)
+	}
+
+	// The ETag moved: the old one is stale, and a write naming it is refused.
+	code, _, _ = davReq(t, srv, "PUT", "/webdav/plan.txt", "third",
+		map[string]string{"If-Match": etag})
+	if code != http.StatusPreconditionFailed {
+		t.Fatalf("stale conditional PUT = %d, want 412", code)
+	}
+	code, got, _ := davReq(t, srv, "GET", "/webdav/plan.txt", "", nil)
+	if code != http.StatusOK || got != "second" {
+		t.Fatalf("bytes after refused write = %d %q, want the stored answer", code, got)
+	}
+
+	// If-Match on a file that does not exist: there is no revision to match,
+	// so the write is refused rather than creating one.
+	code, _, _ = davReq(t, srv, "PUT", "/webdav/never.txt", "x",
+		map[string]string{"If-Match": `"0000000000000000000000000000000000000000000000000000000000000000"`})
+	if code != http.StatusPreconditionFailed {
+		t.Fatalf("If-Match on missing file = %d, want 412", code)
+	}
+
+	// If-None-Match: * still means bare create, and an existing file is a 412.
+	code, _, _ = davReq(t, srv, "PUT", "/webdav/plan.txt", "fourth",
+		map[string]string{"If-None-Match": "*"})
+	if code != http.StatusPreconditionFailed {
+		t.Fatalf("If-None-Match:* on existing = %d, want 412", code)
+	}
+}

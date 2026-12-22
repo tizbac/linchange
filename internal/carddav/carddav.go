@@ -338,12 +338,27 @@ func (b *backend) QueryAddressObjects(ctx context.Context, reqPath string, query
 	return out, nil
 }
 
-func (b *backend) PutAddressObject(ctx context.Context, reqPath string, card vcard.Card, _ *webdavcarddav.PutAddressObjectOptions) (*webdavcarddav.AddressObject, error) {
+func (b *backend) PutAddressObject(ctx context.Context, reqPath string, card vcard.Card, opts *webdavcarddav.PutAddressObjectOptions) (*webdavcarddav.AddressObject, error) {
 	book, uid, err := b.resolveObject(ctx, reqPath)
 	if err != nil {
 		return nil, err
 	}
 	address, _ := b.principal(ctx)
+	// The standard conditional write, as CalDAV does it: If-None-Match: * is a
+	// bare create and refuses a card that is already there; If-Match proceeds
+	// only against the revision the client read, or against any card when it
+	// says "*". The stored card's etag is its update instant, so the check
+	// reads the row first — the same window CalDAV's check works in.
+	existing, gerr := b.contacts.GetCardByUID(ctx, address, book.ID, uid)
+	isNew := gerr != nil
+	if gerr != nil && !errors.Is(gerr, contacts.ErrNotFound) {
+		return nil, b.httpError(gerr)
+	}
+	if opts != nil {
+		if derr := checkPutConditions(opts, existing, isNew); derr != nil {
+			return nil, derr
+		}
+	}
 	entry, err := b.contacts.PutCard(ctx, address, book.ID, uid, card)
 	if err != nil {
 		return nil, b.httpError(err)
@@ -359,6 +374,46 @@ func (b *backend) PutAddressObject(ctx context.Context, reqPath string, card vca
 		ContentLength: int64(len(entry.VCard)),
 		ETag:          etag(entry.UpdatedAt),
 	}, nil
+}
+
+// checkPutConditions applies the If-None-Match and If-Match headers of a card
+// PUT. An absent header asks nothing, so the write proceeds: a client that
+// never sends one has asked for last-writer-wins.
+func checkPutConditions(opts *webdavcarddav.PutAddressObjectOptions, existing store.AddressContact, isNew bool) error {
+	precondition := func(detail string) error {
+		return webdav.NewHTTPError(http.StatusPreconditionFailed, errors.New(detail))
+	}
+	if opts.IfNoneMatch.IsSet() {
+		if opts.IfNoneMatch.IsWildcard() {
+			if !isNew {
+				return precondition("carddav: there is already a card at that URL")
+			}
+			return nil
+		}
+		// A specific tag is the other way round: refuse when the stored card
+		// already carries the revision named here.
+		if !isNew && matchETags(opts.IfNoneMatch, existing) {
+			return precondition("carddav: the card already has the revision this request names")
+		}
+	}
+	if opts.IfMatch.IsSet() {
+		if isNew {
+			return precondition("carddav: If-Match names a revision, and there is no card here to have one")
+		}
+		if !opts.IfMatch.IsWildcard() && !matchETags(opts.IfMatch, existing) {
+			return precondition("carddav: the card has changed since it was read")
+		}
+	}
+	return nil
+}
+
+// matchETags reports whether a conditional header names the stored card's
+// revision. The etag is the update instant; the header's tags are compared
+// weakly, so a W/ marker does not change the answer.
+func matchETags(match webdav.ConditionalMatch, existing store.AddressContact) bool {
+	tag := strconv.FormatInt(existing.UpdatedAt.UnixNano(), 10)
+	ok, err := match.MatchETag(tag)
+	return err == nil && ok
 }
 
 func (b *backend) DeleteAddressObject(ctx context.Context, reqPath string) error {
@@ -457,8 +512,13 @@ func decode(raw string) (vcard.Card, error) {
 	return card, nil
 }
 
+// etag is the card's revision as the backend reports it: the raw update
+// instant, unquoted. The protocol layer puts the quotes on — the library
+// marshals and headers both wrap the tag once — so quoting here would land
+// the tag on the wire doubly quoted, and a client sending it back as If-Match
+// would never match.
 func etag(updatedAt interface{ UnixNano() int64 }) string {
-	return fmt.Sprintf("\"%d\"", updatedAt.UnixNano())
+	return strconv.FormatInt(updatedAt.UnixNano(), 10)
 }
 
 // cardMatches applies the parts of an addressbook-query that clients actually

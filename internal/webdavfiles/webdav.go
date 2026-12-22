@@ -409,7 +409,30 @@ func (fs *fileSystem) Create(ctx context.Context, name string, body io.ReadClose
 	if opts != nil && opts.IfNoneMatch.IsSet() && opts.IfNoneMatch.IsWildcard() {
 		overwrite = false
 	}
-	file, created, err := fs.svc.UploadPath(ctx, owner, parent.ID, leaf, data, overwrite)
+	// If-Match is the standard conditional PUT: proceed only while the stored
+	// file still carries the revision the client read. The digest is judged
+	// again inside the save transaction, so the answer cannot go stale between
+	// the check here and the write there.
+	var expected []byte
+	if opts != nil && opts.IfMatch.IsSet() {
+		existing, gerr := fs.svc.LookupByName(ctx, parent.ID, leaf)
+		if gerr != nil {
+			return nil, false, webdav.NewHTTPError(http.StatusPreconditionFailed,
+				errors.New("webdav: If-Match names a revision, and there is no file here to have one"))
+		}
+		if !opts.IfMatch.IsWildcard() {
+			ok, merr := opts.IfMatch.MatchETag(digestETag(existing.BlobSHA256))
+			if merr != nil {
+				return nil, false, webdav.NewHTTPError(http.StatusBadRequest, merr)
+			}
+			if !ok {
+				return nil, false, webdav.NewHTTPError(http.StatusPreconditionFailed,
+					errors.New("webdav: the file has changed since it was read"))
+			}
+		}
+		expected = existing.BlobSHA256
+	}
+	file, created, err := fs.svc.UploadPath(ctx, owner, parent.ID, leaf, data, overwrite, expected)
 	if err != nil {
 		return nil, false, createError(err)
 	}
@@ -420,14 +443,14 @@ func (fs *fileSystem) Create(ctx context.Context, name string, body io.ReadClose
 }
 
 // createError maps a files-service error onto the WebDAV status a client
-// expects: a request the caller can fix is a 400, and a clash with
-// If-None-Match is a 412. Answering either with 500 tells a syncing client the
-// server broke when the request was the problem.
+// expects: a request the caller can fix is a 400, a clash with If-None-Match
+// or a stale If-Match is a 412. Answering either with 500 tells a syncing
+// client the server broke when the request was the problem.
 func createError(err error) error {
 	switch {
 	case errors.Is(err, files.ErrInvalid):
 		return webdav.NewHTTPError(http.StatusBadRequest, err)
-	case errors.Is(err, files.ErrConflict):
+	case errors.Is(err, files.ErrPrecondition), errors.Is(err, files.ErrConflict):
 		return webdav.NewHTTPError(http.StatusPreconditionFailed, err)
 	default:
 		return err
@@ -488,7 +511,7 @@ func (fs *fileSystem) Copy(ctx context.Context, name, dest string, opts *webdav.
 		if err != nil {
 			return false, err
 		}
-		if _, _, err := fs.svc.UploadPath(ctx, owner, destParent.ID, destName, data, false); err != nil {
+		if _, _, err := fs.svc.UploadPath(ctx, owner, destParent.ID, destName, data, false, nil); err != nil {
 			return false, err
 		}
 		_ = file
@@ -525,7 +548,7 @@ func (fs *fileSystem) copyTree(ctx context.Context, owner string, folderID, dest
 		if err != nil {
 			return false, err
 		}
-		if _, _, err := fs.svc.UploadPath(ctx, owner, dest.ID, f.Name, data, false); err != nil {
+		if _, _, err := fs.svc.UploadPath(ctx, owner, dest.ID, f.Name, data, false, nil); err != nil {
 			return false, err
 		}
 	}

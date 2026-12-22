@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { AiCoverage } from '../ai/ai.models';
@@ -46,6 +46,10 @@ export interface DriveFile {
   size: number;
   created_at: string;
   updated_at: string;
+  // The file's revision: the hex digest of its bytes. An editor carries it
+  // back as If-Match on save, so a write whose revision has gone stale is
+  // refused instead of overwriting somebody else's answer silently.
+  sha256: string;
   // Set while the file sits in the trash.
   trashed_at?: string;
   download_url: string;
@@ -55,6 +59,18 @@ export interface DriveFile {
   craft_available?: boolean;
   // True when the account has starred this file.
   favorite?: boolean;
+}
+
+// FileConflictError is the server's refusal of a conditional save: the file
+// changed since the editor read it, so the save would have overwritten an
+// answer the user never saw. The editor offers the user the choice — save
+// under another name (the default), overwrite, or discard — and `current` is
+// the stored file the choice is made against.
+export class FileConflictError extends Error {
+  constructor(readonly current: DriveFile) {
+    super('the file changed while you were editing it');
+    this.name = 'FileConflictError';
+  }
 }
 
 export interface DriveQuota {
@@ -205,6 +221,14 @@ export class FilesApi {
     );
   }
 
+  // fileMeta answers with one file's current view — revision included — and
+  // none of its bytes. An open editor polls it to notice that a clean
+  // document changed on the server, so it can refresh silently instead of
+  // colliding at save time.
+  fileMeta(fileID: number): Promise<DriveFile> {
+    return this.get(`/files/files/${fileID}`);
+  }
+
   renameFile(id: number, name: string): Promise<DriveFile> {
     return this.patch(`/files/files/${id}`, { name });
   }
@@ -213,12 +237,28 @@ export class FilesApi {
     return this.patch(`/files/files/${id}`, { folder_id: folderID });
   }
 
-  replace(id: number, data: Blob): Promise<DriveFile> {
+  // replace writes the file's new bytes. The expected revision — the sha256
+  // the editor opened the file at — rides as If-Match: when the stored file
+  // has moved on since, the server refuses with 412 and the editor is handed
+  // the stored file to offer the user a choice. An absent expected revision
+  // writes unconditionally, the old last-writer-wins behaviour.
+  replace(id: number, data: Blob, expectedSha?: string): Promise<DriveFile> {
+    const headers: Record<string, string> = {
+      'Content-Type': data.type || 'application/octet-stream',
+    };
+    if (expectedSha) headers['If-Match'] = `"${expectedSha}"`;
     return firstValueFrom(
-      this.http.put<DriveFile>(`${API}/files/files/${id}/content`, data, {
-        headers: { 'Content-Type': data.type || 'application/octet-stream' },
-      }),
-    );
+      this.http.put<DriveFile>(`${API}/files/files/${id}/content`, data, { headers }),
+    ).catch((err: unknown) => {
+      if (
+        err instanceof HttpErrorResponse &&
+        err.status === 412 &&
+        (err.error as { conflict?: boolean } | null)?.conflict === true
+      ) {
+        throw new FileConflictError((err.error as { current: DriveFile }).current);
+      }
+      throw err;
+    });
   }
 
   deleteFile(id: number): Promise<void> {

@@ -5,7 +5,8 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth/auth.service';
 import { errorMessage } from '../core/http-error';
-import { DriveFile, DriveFolder, DriveShare, DriveView, DriveVersion, DriveVersions, DriveTrash, FilesApi } from '../core/files/files-api';
+import { DriveFile, DriveFolder, DriveShare, DriveView, DriveVersion, DriveVersions, DriveTrash, FilesApi, FileConflictError } from '../core/files/files-api';
+import { FileConflictDialogComponent } from '../core/files/file-conflict-dialog.component';
 import { AiApi } from '../core/ai/ai-api';
 import { AiCoverage } from '../core/ai/ai.models';
 import { OrganizationApi, OrganizationGroup } from '../core/organization/organization-api';
@@ -65,6 +66,15 @@ interface CraftEditor {
   fresh: boolean;
 }
 
+// A save refused because the stored file changed meanwhile: the user's bytes
+// and the stored revision, waiting on the modal decision.
+interface ConflictSave {
+  ed: CraftEditor;
+  blob: Blob;
+  storedName: string;
+  current: DriveFile;
+}
+
 interface ContextMenu {
   x: number;
   y: number;
@@ -83,7 +93,7 @@ interface DroppedNode {
 @Component({
   selector: 'app-files',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, VideoPlayerComponent],
+  imports: [FormsModule, VideoPlayerComponent, FileConflictDialogComponent],
   template: `
     <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -762,6 +772,14 @@ interface DroppedNode {
           ></iframe>
         </div>
       }
+      @if (conflict(); as c) {
+        <app-file-conflict-dialog
+          [suggestedName]="suggestConflictName(c.storedName)"
+          (saveAs)="resolveConflictSaveAs($event)"
+          (overwrite)="resolveConflictOverwrite()"
+          (discard)="resolveConflictDiscard()"
+        />
+      }
     </main>
   `,
   styles: [`
@@ -831,6 +849,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly shareOpen = signal(false);
   protected readonly previewFile = signal<FilePreview | null>(null);
   protected readonly editor = signal<CraftEditor | null>(null);
+  protected readonly conflict = signal<ConflictSave | null>(null);
   protected readonly contextMenu = signal<ContextMenu | null>(null);
   protected readonly viewMode = signal<'list' | 'grid'>('list');
   protected readonly filesTotal = signal(0);
@@ -875,6 +894,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected searchText = '';
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private autosaveTimer: ReturnType<typeof setInterval> | null = null;
+  private refreshWatchTimer: ReturnType<typeof setInterval> | null = null;
   private solidSaveTimer: ReturnType<typeof setInterval> | null = null;
 
   private routeSub?: Subscription;
@@ -1223,6 +1243,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         craft_app: app,
         craft_url: availability.url,
         craft_available: true,
+        sha256: '',
       };
       await this.openCraft(file, true);
     } catch (err) {
@@ -1714,6 +1735,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private startAutosave(): void {
     this.stopAutosave();
+    this.startRefreshWatch();
     // The craft app's own control channel saves the active document; the host
     // bridge then writes the bytes back into the drive. SolidCraft is polled
     // separately: its control API reports `dirty`, and a save is triggered on
@@ -1743,6 +1765,44 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.solidSaveTimer) {
       clearInterval(this.solidSaveTimer);
       this.solidSaveTimer = null;
+    }
+    this.stopRefreshWatch();
+  }
+
+  // The silent refresh: while the editor holds a saved copy, the server is
+  // asked every 20 seconds whether the file's revision moved. When it did,
+  // the stored version is loaded into the editor without asking — far fewer
+  // conflicts, because the editor's base stays current until the user edits.
+  private startRefreshWatch(): void {
+    this.stopRefreshWatch();
+    this.refreshWatchTimer = setInterval(() => void this.checkRemoteChange(), 20_000);
+    window.addEventListener('focus', this.onRefreshWatchFocus);
+  }
+
+  private stopRefreshWatch(): void {
+    if (this.refreshWatchTimer) {
+      clearInterval(this.refreshWatchTimer);
+      this.refreshWatchTimer = null;
+    }
+    window.removeEventListener('focus', this.onRefreshWatchFocus);
+  }
+
+  private readonly onRefreshWatchFocus = (): void => {
+    void this.checkRemoteChange();
+  };
+
+  // checkRemoteChange compares the stored revision with the editor's base.
+  // Only a clean editor refreshes silently: unsaved work is left alone and
+  // the next save surfaces the conflict dialog instead.
+  private async checkRemoteChange(): Promise<void> {
+    const ed = this.editor();
+    if (!ed || ed.dirty || ed.file.id === 0 || this.conflict()) return;
+    try {
+      const meta = await this.api.fileMeta(ed.file.id);
+      if (!meta || meta.sha256 === ed.file.sha256) return;
+      await this.reloadEditorFromServer(meta);
+    } catch {
+      // A failed poll is silent: the conditional save is the safety net.
     }
   }
 
@@ -1970,6 +2030,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   // saveFromEditor writes a file the craft app saved. The same folder is the
   // destination: a Save replaces the document opened, and a Save As with a new
   // name creates a new file rather than overwriting the old one.
+  //
+  // A Save carries the revision the editor opened the file at, so a document
+  // that changed on the server meanwhile is refused with a conflict the user
+  // resolves — never overwritten silently.
   private async saveFromEditor(ed: CraftEditor, data: Record<string, unknown>): Promise<void> {
     const name = String(data?.['name'] ?? ed.file.name);
     const bytes = data?.['bytes'] as ArrayBuffer | undefined;
@@ -1991,8 +2055,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         const file = new File([blob], storedName, { type: blob.type });
         saved = await this.api.upload(ed.file.folder_id, file);
       } else if (!saveAs && storedName.toLowerCase() === ed.file.name.toLowerCase()) {
-        saved = await this.api.replace(ed.file.id, blob);
+        saved = await this.api.replace(ed.file.id, blob, ed.file.sha256 || undefined);
       } else if (sameName) {
+        // Save As onto an existing name: an explicit choice of target, so the
+        // write goes through as the user asked.
         saved = await this.api.replace(sameName.id, blob);
       } else {
         const file = new File([blob], name, { type: blob.type });
@@ -2003,9 +2069,109 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       this.setOk(`“${saved.name}” saved to the drive.`);
       await this.refresh();
     } catch (err) {
+      if (err instanceof FileConflictError) {
+        this.conflict.set({ ed, blob, storedName, current: err.current });
+        return;
+      }
       this.error.set(errorMessage(err));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  // --- conflicts --------------------------------------------------------------
+
+  // The three ways out of a refused save, offered as a modal while the user's
+  // bytes wait in the signal. Saving under another name is the default the
+  // dialog focuses; overwriting is the user's call to make knowingly;
+  // discarding reloads the stored version into the editor.
+  protected async resolveConflictSaveAs(name: string): Promise<void> {
+    const c = this.conflict();
+    if (!c) return;
+    this.conflict.set(null);
+    this.busy.set(true);
+    try {
+      const file = new File([c.blob], name, { type: c.blob.type });
+      const saved = await this.api.upload(c.ed.file.folder_id, file);
+      const updated = this.editor();
+      if (updated) this.editor.set({ ...updated, file: saved, dirty: false });
+      this.setOk(`“${saved.name}” saved to the drive.`);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async resolveConflictOverwrite(): Promise<void> {
+    const c = this.conflict();
+    if (!c) return;
+    this.conflict.set(null);
+    this.busy.set(true);
+    try {
+      // No revision named: the user chose to overwrite the stored version.
+      const saved = await this.api.replace(c.ed.file.id, c.blob);
+      const updated = this.editor();
+      if (updated) this.editor.set({ ...updated, file: saved, dirty: false });
+      this.setOk(`“${saved.name}” saved to the drive.`);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async resolveConflictDiscard(): Promise<void> {
+    const c = this.conflict();
+    if (!c) return;
+    this.conflict.set(null);
+    // The local bytes are dropped; the stored version is loaded into the
+    // editor in their place.
+    await this.reloadEditorFromServer(c.current);
+  }
+
+  // A name for the user's version when they choose to save it aside: the
+  // document's own name with a marker, made unique against the folder.
+  private suggestConflictName(storedName: string): string {
+    const taken = new Set((this.view()?.files ?? []).map((f) => f.name.toLowerCase()));
+    const dot = storedName.lastIndexOf('.');
+    const base = dot > 0 ? storedName.slice(0, dot) : storedName;
+    const ext = dot > 0 ? storedName.slice(dot) : '';
+    for (let i = 1; i <= 1000; i++) {
+      const candidate =
+        i === 1 ? `${base} (conflicted copy)${ext}` : `${base} (conflicted copy ${i})${ext}`;
+      if (!taken.has(candidate.toLowerCase())) return candidate;
+    }
+    return `${base} (conflicted copy ${Date.now()})${ext}`;
+  }
+
+  // reloadEditorFromServer puts a stored version into the open editor: the
+  // bytes are fetched and handed to the craft app again, and the editor's
+  // notion of the file — its revision included — moves to the stored one.
+  private async reloadEditorFromServer(file: DriveFile): Promise<void> {
+    const ed = this.editor();
+    if (!ed) return;
+    if (ed.app === 'solidcraft') {
+      // SolidCraft has no host bridge: re-opening rebuilds its open link and
+      // reloads the frame onto the stored document.
+      await this.openCraft(file);
+      return;
+    }
+    const frame = this.craftFrame()?.nativeElement;
+    if (!frame?.contentWindow) return;
+    try {
+      const blob = await this.api.download(file.id);
+      const bytes = await blob.arrayBuffer();
+      frame.contentWindow.postMessage(
+        { type: `${ed.app}:open`, name: file.name, bytes },
+        window.location.origin,
+        [bytes],
+      );
+      this.editor.set({ ...ed, file, dirty: false });
+    } catch (err) {
+      this.error.set(errorMessage(err));
     }
   }
 

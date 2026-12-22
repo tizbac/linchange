@@ -3608,6 +3608,34 @@ carol@outside.example</source>
         <source>Version history</source>
         <target>Versionsverlauf</target>
       </trans-unit>
+      <trans-unit id="files.conflict.title" datatype="html">
+        <source> This file changed while you were editing </source>
+        <target> Diese Datei hat sich geändert, während du sie bearbeitet hast </target>
+      </trans-unit>
+      <trans-unit id="files.conflict.body" datatype="html">
+        <source> A newer version of this file is stored on the server. Your changes are not lost — choose what to do with them. </source>
+        <target> Auf dem Server ist eine neuere Version dieser Datei gespeichert. Deine Änderungen sind nicht verloren — wähle, was damit geschehen soll. </target>
+      </trans-unit>
+      <trans-unit id="files.conflict.storedAt" datatype="html">
+        <source>Stored version saved</source>
+        <target>Gespeicherte Version gespeichert</target>
+      </trans-unit>
+      <trans-unit id="files.conflict.nameLabel" datatype="html">
+        <source> Save your version as </source>
+        <target> Deine Version speichern als </target>
+      </trans-unit>
+      <trans-unit id="files.conflict.discard" datatype="html">
+        <source> Discard my changes </source>
+        <target> Meine Änderungen verwerfen </target>
+      </trans-unit>
+      <trans-unit id="files.conflict.overwrite" datatype="html">
+        <source> Overwrite </source>
+        <target> Überschreiben </target>
+      </trans-unit>
+      <trans-unit id="files.conflict.saveAs" datatype="html">
+        <source> Save under another name </source>
+        <target> Unter anderem Name speichern </target>
+      </trans-unit>
       <trans-unit id="files.versionDescription" datatype="html">
         <source><x id="INTERPOLATION" equiv-text="{{ vf.name }}"/> · only replaced copies are shown; the current file is always available.</source>
         <target><x id="INTERPOLATION"/> · nur ersetzte Kopien werden angezeigt; die aktuelle Datei ist immer verfügbar.</target>

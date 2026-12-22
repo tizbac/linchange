@@ -9,6 +9,7 @@ package files
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -46,6 +47,11 @@ var (
 	ErrQuota = errors.New("files: quota exceeded")
 	// ErrConflict means a folder or file of that name already exists.
 	ErrConflict = errors.New("files: already exists")
+	// ErrPrecondition means the save named a revision — the digest the caller
+	// read when it opened the file — and the stored file has moved on since:
+	// somebody else saved in between. The caller must not overwrite blindly;
+	// it re-reads and decides (save under another name, overwrite, discard).
+	ErrPrecondition = errors.New("files: the file changed since it was read")
 )
 
 // ErrZipTooLarge means a folder archive would exceed the streaming bound.
@@ -687,9 +693,48 @@ func (s *Service) Upload(ctx context.Context, owner string, folderID int64, name
 	return out, nil
 }
 
+// LookupByName returns the file a folder holds under a name, or ErrNotFound.
+// It is how the WebDAV path judges an If-Match before writing: the caller has
+// already resolved the folder and its grants, so this only reads the row.
+func (s *Service) LookupByName(ctx context.Context, folderID int64, name string) (store.DriveFile, error) {
+	f, err := s.files.GetByName(ctx, s.db, folderID, name)
+	if err != nil {
+		return store.DriveFile{}, translate(err)
+	}
+	return f, nil
+}
+
+// Meta returns one file's row — its revision and state, without the bytes —
+// if the caller may read its folder. An editor polls it to notice that the
+// file it holds clean has changed on the server, so it can refresh silently
+// instead of colliding at save time.
+func (s *Service) Meta(ctx context.Context, owner string, fileID int64) (store.DriveFile, error) {
+	file, err := s.files.Get(ctx, s.db, fileID)
+	if err != nil {
+		return store.DriveFile{}, translate(err)
+	}
+	if file.TrashedAt != nil {
+		return store.DriveFile{}, ErrNotFound
+	}
+	if _, err := s.level(ctx, owner, file.FolderID); err != nil {
+		if errors.Is(err, ErrDenied) || errors.Is(err, store.ErrNotFound) {
+			return store.DriveFile{}, ErrDenied
+		}
+		return store.DriveFile{}, err
+	}
+	return file, nil
+}
+
 // Replace overwrites a file's bytes. The quota is moved by the size difference,
 // so a replacement either charges the difference or releases it.
-func (s *Service) Replace(ctx context.Context, owner string, fileID int64, mime string, data []byte) (store.DriveFile, error) {
+//
+// expected is the revision the caller started from — the digest it read when it
+// opened the file — or nil for an unconditional save. When it is set, the check
+// happens inside the save transaction against the row locked for update: two
+// savers on one file serialise there, so the second one's revision is stale and
+// the save is refused with ErrPrecondition instead of silently overwriting the
+// first one's answer.
+func (s *Service) Replace(ctx context.Context, owner string, fileID int64, mime string, data []byte, expected []byte) (store.DriveFile, error) {
 	file, err := s.files.Get(ctx, s.db, fileID)
 	if err != nil {
 		return store.DriveFile{}, translate(err)
@@ -718,9 +763,23 @@ func (s *Service) Replace(ctx context.Context, owner string, fileID int64, mime 
 	if err != nil {
 		return store.DriveFile{}, fmt.Errorf("files: storing the file: %w", err)
 	}
-	delta := size - file.Size
 	var keep int
 	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
+		// The row is locked here so the revision check and the swap are one
+		// step: a second saver on the same file waits for this transaction,
+		// then finds its expected digest stale and is refused rather than
+		// overwriting this answer silently.
+		cur, err := s.files.LockGet(ctx, tx, fileID)
+		if err != nil {
+			return err
+		}
+		if cur.TrashedAt != nil {
+			return ErrNotFound
+		}
+		if expected != nil && !bytes.Equal(cur.BlobSHA256, expected) {
+			return ErrPrecondition
+		}
+		delta := size - cur.Size
 		if delta > 0 {
 			if err := s.checkQuota(ctx, tx, folder.Owner, delta); err != nil {
 				return err
@@ -733,14 +792,14 @@ func (s *Service) Replace(ctx context.Context, owner string, fileID int64, mime 
 		// of stacking another, so a burst of edits leaves one restore point.
 		latest, latestErr := s.versions.LatestVersion(ctx, tx, fileID)
 		if latestErr == nil && time.Since(latest.CreatedAt) < s.versionCoalesceWindow() {
-			if err := s.versions.UpdateVersionBytes(ctx, tx, latest.ID, file.MIME, file.Size, file.BlobSHA256, owner); err != nil {
+			if err := s.versions.UpdateVersionBytes(ctx, tx, latest.ID, cur.MIME, cur.Size, cur.BlobSHA256, owner); err != nil {
 				return err
 			}
 		} else if err := s.versions.AddVersion(ctx, tx, store.DriveFileVersion{
 			FileID:     fileID,
-			MIME:       file.MIME,
-			Size:       file.Size,
-			BlobSHA256: file.BlobSHA256,
+			MIME:       cur.MIME,
+			Size:       cur.Size,
+			BlobSHA256: cur.BlobSHA256,
 			CreatedBy:  owner,
 		}); err != nil {
 			return err
@@ -1219,14 +1278,14 @@ func (s *Service) Mkdir(ctx context.Context, owner string, parentID int64, name 
 }
 
 // UploadPath stores a file by folder and name, overwriting an existing file.
-func (s *Service) UploadPath(ctx context.Context, owner string, folderID int64, name string, data []byte, overwrite bool) (store.DriveFile, bool, error) {
+func (s *Service) UploadPath(ctx context.Context, owner string, folderID int64, name string, data []byte, overwrite bool, expected []byte) (store.DriveFile, bool, error) {
 	existing, err := s.files.GetByName(ctx, s.db, folderID, name)
 	switch {
 	case err == nil:
 		if !overwrite {
 			return store.DriveFile{}, false, ErrConflict
 		}
-		updated, err := s.Replace(ctx, owner, existing.ID, "", data)
+		updated, err := s.Replace(ctx, owner, existing.ID, "", data, expected)
 		return updated, false, err
 	case errors.Is(err, store.ErrNotFound):
 	default:
@@ -1970,7 +2029,9 @@ func (s *Service) RestoreVersion(ctx context.Context, owner string, fileID, vers
 	if err != nil {
 		return store.DriveFile{}, err
 	}
-	return s.Replace(ctx, owner, fileID, version.MIME, data)
+	// A restore is an explicit decision to make the file's bytes that version:
+	// unconditional, no revision to honour.
+	return s.Replace(ctx, owner, fileID, version.MIME, data, nil)
 }
 
 // ---------------------------------------------------------------------------

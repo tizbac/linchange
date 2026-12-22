@@ -265,3 +265,106 @@ func mustCard(t *testing.T) vcard.Card {
 	}
 	return decoded
 }
+
+// callH issues a request with extra headers and returns the status, body and
+// the ETag the answer carries — the conditional-write tests need both.
+func callH(t *testing.T, client *http.Client, base, method, path, body string, user string, headers map[string]string) (int, string, string) {
+	t.Helper()
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	req, err := http.NewRequest(method, base+path, reader)
+	if err != nil {
+		t.Fatalf("building %s %s: %v", method, path, err)
+	}
+	req.SetBasicAuth(user, passwordText)
+	req.Header.Set("Content-Type", "text/vcard; charset=utf-8")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(raw), resp.Header.Get("ETag")
+}
+
+// The standard conditional card write, as CalDAV already does it: a client
+// that read the card's ETag sends it back as If-Match, and a write whose
+// revision has gone stale is refused with 412 instead of clobbering the
+// stored card. If-None-Match: * remains a bare create.
+func TestCardDAVConditionalWrite(t *testing.T) {
+	db := testdb.Migrated(t)
+	seedUser(t, db, "alice@example.com")
+	svc := contacts.New(db, nil)
+	verifier := mailauth.New(db, nil, nil)
+	srv := carddav.NewServer("/carddav", svc, db, verifier)
+	httpSrv := httptest.NewServer(srv.Handler())
+	defer httpSrv.Close()
+	client := &http.Client{Timeout: 10 * time.Second}
+	const path = "/carddav/alice@example.com/contacts/personal/cond.vcf"
+
+	// A bare create carries an ETag, quoted exactly once: the tag on the wire
+	// is what a client sends back, and doubly-quoted tags never match.
+	code, _, etag := callH(t, client, httpSrv.URL, "PUT", path, card, "alice@example.com", nil)
+	if code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("PUT = %d", code)
+	}
+	if etag != `"`+digitsOf(etag)+`"` || strings.Contains(etag, `\`) {
+		t.Fatalf("ETag on the wire = %s, want a singly quoted tag", etag)
+	}
+
+	// A write against the revision that is stored goes through.
+	updated := strings.Replace(card, "Bob Example", "Bob Example Jr", 1)
+	code, _, _ = callH(t, client, httpSrv.URL, "PUT", path, updated, "alice@example.com",
+		map[string]string{"If-Match": etag})
+	if code != http.StatusNoContent && code != http.StatusCreated {
+		t.Fatalf("conditional PUT = %d, want 204/201", code)
+	}
+
+	// The old tag is stale: the write is refused and the stored card stands.
+	code, _, _ = callH(t, client, httpSrv.URL, "PUT", path, card, "alice@example.com",
+		map[string]string{"If-Match": etag})
+	if code != http.StatusPreconditionFailed {
+		t.Fatalf("stale conditional PUT = %d, want 412", code)
+	}
+	code, body, _ := callH(t, client, httpSrv.URL, "GET", path, "", "alice@example.com", nil)
+	if code != http.StatusOK || !strings.Contains(body, "Bob Example Jr") {
+		t.Fatalf("card after refused write = %d %q", code, body)
+	}
+
+	// If-Match on a card that does not exist: there is no revision to match.
+	code, _, _ = callH(t, client, httpSrv.URL, "PUT",
+		"/carddav/alice@example.com/contacts/personal/never.vcf", card, "alice@example.com",
+		map[string]string{"If-Match": `"123"`})
+	if code != http.StatusPreconditionFailed {
+		t.Fatalf("If-Match on missing card = %d, want 412", code)
+	}
+
+	// If-None-Match: * is still a bare create, and an existing card refuses.
+	code, _, _ = callH(t, client, httpSrv.URL, "PUT", path, card, "alice@example.com",
+		map[string]string{"If-None-Match": "*"})
+	if code != http.StatusPreconditionFailed {
+		t.Fatalf("If-None-Match:* on existing = %d, want 412", code)
+	}
+	code, _, _ = callH(t, client, httpSrv.URL, "PUT",
+		"/carddav/alice@example.com/contacts/personal/fresh.vcf", card, "alice@example.com",
+		map[string]string{"If-None-Match": "*"})
+	if code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("If-None-Match:* on missing = %d, want 201/204", code)
+	}
+}
+
+// digitsOf keeps the numeric part of a tag, for the wire-form assertion.
+func digitsOf(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}

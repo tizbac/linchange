@@ -232,3 +232,105 @@ func TestDriveHTTPFlow(t *testing.T) {
 		t.Fatalf("public zip = %d", rr.Code)
 	}
 }
+
+// withHeader copies a header set and adds one header, so a test can name both
+// the caller and the conditional header without repeating the token dance.
+func withHeader(base map[string]string, k, v string) map[string]string {
+	out := make(map[string]string, len(base)+1)
+	for key, val := range base {
+		out[key] = val
+	}
+	out[k] = v
+	return out
+}
+
+// putContent issues a raw content replacement, the way the editor does, with
+// whatever headers the test names.
+func putContent(t *testing.T, srv *httpapi.Server, fileID int64, content string, headers map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPut,
+		"/api/v1/files/files/"+itoa(fileID)+"/content", strings.NewReader(content))
+	req.Header.Set("Content-Type", "text/plain")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	rr := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rr, req)
+	return rr
+}
+
+// The conditional save: the editor carries the revision it opened the file at,
+// and a save whose revision has gone stale is refused with 412 and the
+// file's current state — never a silent overwrite of somebody else's answer.
+func TestDriveConditionalSave(t *testing.T) {
+	db := testMigratedDB(t)
+	srv := newServer(t, db)
+	alice := mailUser(t, srv, db, "alice@example.com")
+
+	code, home := do(t, srv, http.MethodGet, "/api/v1/files/", nil, alice)
+	if code != http.StatusOK {
+		t.Fatalf("drive home = %d %v", code, home)
+	}
+	rootID := int64(num(home["folder"].(map[string]any), "id"))
+
+	code, uploaded := uploadDrive(t, srv, rootID, "notes.txt", "first", alice)
+	if code != http.StatusCreated {
+		t.Fatalf("upload = %d %v", code, uploaded)
+	}
+	fileID := int64(num(uploaded, "id"))
+	baseSHA := str(uploaded, "sha256")
+	if baseSHA == "" {
+		t.Fatalf("the file view carries no revision: %v", uploaded)
+	}
+
+	// The download carries the same revision as an ETag, so a client that only
+	// downloads can still hold on to it.
+	rr := rawRequest(t, srv, "/api/v1/files/files/"+itoa(fileID)+"/download", alice)
+	if got := rr.Header().Get("ETag"); got != `"`+baseSHA+`"` {
+		t.Errorf("download ETag = %q, want the file's revision %q", got, baseSHA)
+	}
+
+	// Somebody else saves: the revision moves on.
+	if rr = putContent(t, srv, fileID, "second", alice); rr.Code != http.StatusOK {
+		t.Fatalf("unconditional save = %d %s", rr.Code, rr.Body.String())
+	}
+
+	// A save from the old revision is refused: 412, a conflict the body names,
+	// and the stored bytes of the other saver.
+	rr = putContent(t, srv, fileID, "third", withHeader(alice, "If-Match", `"`+baseSHA+`"`))
+	if rr.Code != http.StatusPreconditionFailed {
+		t.Fatalf("stale save = %d %s, want 412", rr.Code, rr.Body.String())
+	}
+	var conflict map[string]any
+	if err := json.Unmarshal(rr.Body.Bytes(), &conflict); err != nil {
+		t.Fatalf("decoding the conflict body: %v", err)
+	}
+	if conflict["conflict"] != true {
+		t.Errorf("conflict body = %v, want conflict: true", conflict)
+	}
+	current, _ := conflict["current"].(map[string]any)
+	if current == nil || str(current, "sha256") == baseSHA || str(current, "sha256") == "" {
+		t.Errorf("conflict body carries no current revision: %v", conflict)
+	}
+	rr = rawRequest(t, srv, "/api/v1/files/files/"+itoa(fileID)+"/download", alice)
+	if rr.Body.String() != "second" {
+		t.Errorf("bytes after refused save = %q, want %q", rr.Body.String(), "second")
+	}
+
+	// The same save against the revision that is stored goes through.
+	rr = putContent(t, srv, fileID, "third", withHeader(alice, "If-Match", `"`+str(current, "sha256")+`"`))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("current-revision save = %d %s", rr.Code, rr.Body.String())
+	}
+	rr = rawRequest(t, srv, "/api/v1/files/files/"+itoa(fileID)+"/download", alice)
+	if rr.Body.String() != "third" {
+		t.Errorf("bytes = %q, want %q", rr.Body.String(), "third")
+	}
+
+	// A malformed If-Match is the caller's mistake, said so with a 400 — not a
+	// refusal of the revision and not a silent pass.
+	rr = putContent(t, srv, fileID, "fourth", withHeader(alice, "If-Match", `"not-a-digest"`))
+	if rr.Code != http.StatusBadRequest {
+		t.Errorf("malformed If-Match = %d, want 400", rr.Code)
+	}
+}

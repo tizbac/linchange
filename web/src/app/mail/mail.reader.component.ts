@@ -14,7 +14,8 @@ import { AuthService } from '../core/auth/auth.service';
 import { MailApi } from '../core/mail/mail-api';
 import { ComposeTarget } from '../core/mail/compose-target';
 import { Address, Attachment, Folder, MessageDetail } from '../core/mail/mail.models';
-import { DriveFile, FilesApi } from '../core/files/files-api';
+import { DriveFile, FilesApi, FileConflictError } from '../core/files/files-api';
+import { FileConflictDialogComponent } from '../core/files/file-conflict-dialog.component';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { errorMessage } from '../core/http-error';
 import {
@@ -53,10 +54,18 @@ interface MailCraftEditor {
   dirty: boolean;
 }
 
+// A save of the mail attachment copy refused because the stored file changed
+// meanwhile (another window or device saved it): the user's bytes wait on the
+// modal decision.
+interface MailConflictSave {
+  editor: MailCraftEditor;
+  blob: Blob;
+}
+
 @Component({
   selector: 'app-mail-reader',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MailIcon],
+  imports: [CommonModule, MailIcon, FileConflictDialogComponent],
   // The host is the flex item in the three-pane row. Without this it is an
   // inline element, so the section inside can grow but the pane itself does
   // not, and the empty state only fills its own content.
@@ -266,6 +275,14 @@ interface MailCraftEditor {
           <iframe data-mail-craft [src]="ed.srcTrusted" title="{{ ed.file.name }}" class="min-h-0 w-full flex-1 border-0"></iframe>
         </div>
       }
+      @if (conflict(); as c) {
+        <app-file-conflict-dialog
+          [suggestedName]="suggestMailConflictName(c.editor.file.name)"
+          (saveAs)="resolveMailConflictSaveAs($event)"
+          (overwrite)="resolveMailConflictOverwrite()"
+          (discard)="resolveMailConflictDiscard()"
+        />
+      }
     </section>
   `,
   styles: [
@@ -341,6 +358,7 @@ export class MailReaderComponent implements OnDestroy {
   protected readonly attachmentMenu = signal<AttachmentMenu | null>(null);
   protected readonly craftEditor = signal<MailCraftEditor | null>(null);
   protected readonly craftMessage = signal('');
+  protected readonly conflict = signal<MailConflictSave | null>(null);
 
   protected readonly addressLabel = addressLabel;
   protected readonly formatDate = formatDate;
@@ -474,14 +492,91 @@ export class MailReaderComponent implements OnDestroy {
     this.busy.set(true);
     try {
       const blob = new Blob([bytes], { type: editor.file.mime || 'application/octet-stream' });
-      await this.files.replace(editor.file.id, blob);
-      this.craftEditor.set({ ...editor, dirty: false });
+      // The save carries the revision the copy was opened at, so a copy that
+      // changed meanwhile is refused instead of silently overwritten.
+      const saved = await this.files.replace(editor.file.id, blob, editor.file.sha256 || undefined);
+      this.craftEditor.set({ ...editor, file: saved, dirty: false });
+      this.craftMessage.set('Saved to the copy in Files.');
+    } catch (err) {
+      if (err instanceof FileConflictError) {
+        this.conflict.set({
+          editor: { ...editor, file: err.current },
+          blob: new Blob([bytes], { type: editor.file.mime || 'application/octet-stream' }),
+        });
+        return;
+      }
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // --- attachment-copy conflicts ---------------------------------------------
+
+  // Save under another name: the user's version goes into the same folder as
+  // a new file and the editor follows it, so further saves stay conditional.
+  protected async resolveMailConflictSaveAs(name: string): Promise<void> {
+    const c = this.conflict();
+    if (!c) return;
+    this.conflict.set(null);
+    this.busy.set(true);
+    try {
+      const file = new File([c.blob], name, { type: c.blob.type });
+      const saved = await this.files.upload(c.editor.file.folder_id, file);
+      this.craftEditor.set({ ...c.editor, file: saved, dirty: false });
+      this.craftMessage.set(`Saved “${saved.name}” to Files.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async resolveMailConflictOverwrite(): Promise<void> {
+    const c = this.conflict();
+    if (!c) return;
+    this.conflict.set(null);
+    this.busy.set(true);
+    try {
+      // No revision named: the user chose to overwrite the stored copy.
+      const saved = await this.files.replace(c.editor.file.id, c.blob);
+      this.craftEditor.set({ ...c.editor, file: saved, dirty: false });
       this.craftMessage.set('Saved to the copy in Files.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
       this.busy.set(false);
     }
+  }
+
+  // Discard: the local bytes are dropped and the stored version is loaded
+  // back into the editor, so what the user sees is what the server holds.
+  protected async resolveMailConflictDiscard(): Promise<void> {
+    const c = this.conflict();
+    if (!c) return;
+    this.conflict.set(null);
+    const frame = document.querySelector<HTMLIFrameElement>('iframe[data-mail-craft]');
+    if (!frame?.contentWindow) return;
+    try {
+      const blob = await this.files.download(c.editor.file.id);
+      const bytes = await blob.arrayBuffer();
+      frame.contentWindow.postMessage(
+        { type: `${c.editor.app}:open`, name: c.editor.file.name, bytes },
+        window.location.origin,
+        [bytes],
+      );
+      this.craftEditor.set({ ...c.editor, dirty: false });
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    }
+  }
+
+  // A name for the user's version when they choose to save it aside.
+  protected suggestMailConflictName(storedName: string): string {
+    const dot = storedName.lastIndexOf('.');
+    const base = dot > 0 ? storedName.slice(0, dot) : storedName;
+    const ext = dot > 0 ? storedName.slice(dot) : '';
+    return `${base} (conflicted copy)${ext}`;
   }
 
   protected hasSeen(): boolean {
