@@ -4790,98 +4790,154 @@
         <source>Select a message to read it.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">83,86</context>
+          <context context-type="linenumber">86,89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.conversation" datatype="html">
         <source>Conversation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">90,91</context>
+          <context context-type="linenumber">93,94</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.loading" datatype="html">
         <source> Loading… </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">121,123</context>
+          <context context-type="linenumber">124,126</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.move-to" datatype="html">
         <source>Move to…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">141,142</context>
+          <context context-type="linenumber">144,145</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.unread" datatype="html">
         <source>Unread</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">154</context>
+          <context context-type="linenumber">157</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.read" datatype="html">
         <source>Read</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">154,155</context>
+          <context context-type="linenumber">157,158</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.unflag" datatype="html">
         <source>Unflag</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">157</context>
+          <context context-type="linenumber">160</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.flag" datatype="html">
         <source>Flag</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">157,158</context>
+          <context context-type="linenumber">160,161</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.this-message-has-no-readable" datatype="html">
         <source>This message has no readable body.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">205,209</context>
+          <context context-type="linenumber">208,212</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.attachments" datatype="html">
         <source> Attachments </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">212,213</context>
+          <context context-type="linenumber">215,216</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.details" datatype="html">
         <source>Details</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">238,239</context>
+          <context context-type="linenumber">241,242</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.download" datatype="html">
         <source>Download</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">257,258</context>
+          <context context-type="linenumber">260,261</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files" datatype="html">
+        <source>Save to Files</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">262,263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.open-in-craft-label" datatype="html">
         <source>Open in <x id="INTERPOLATION" equiv-text="{{ craft.label }}"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">260,261</context>
+          <context context-type="linenumber">265,266</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files-title" datatype="html">
+        <source>Save to Files</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">276,277</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailReader.close-2" datatype="html">
+        <source>Close</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">279,281</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files-loading" datatype="html">
+        <source>Loading folders…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">286,287</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files-no-folders" datatype="html">
+        <source>No folders here — save to this one, or go up and make one in Files.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">289,291</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailReader.cancel" datatype="html">
+        <source>Cancel</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">302,303</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files-saving" datatype="html">
+        <source>Saving…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">305</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files-here" datatype="html">
+        <source>Save here</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
+          <context context-type="linenumber">305,307</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailReader.close" datatype="html">
         <source>Close</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.reader.component.ts</context>
-          <context context-type="linenumber">273,275</context>
+          <context context-type="linenumber">320,322</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mailRules.rules" datatype="html">

@@ -6348,6 +6348,38 @@ carol@outside.example</source>
         </context-group>
       
       <target>Verschieben nach…</target></trans-unit>
+    <trans-unit id="mailReader.save-to-files" datatype="html">
+        <source>Save to Files</source>
+        <target>In Files speichern</target>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files-title" datatype="html">
+        <source>Save to Files</source>
+        <target>In Files speichern</target>
+      </trans-unit>
+      <trans-unit id="mailReader.close-2" datatype="html">
+        <source>Close</source>
+        <target>Schließen</target>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files-loading" datatype="html">
+        <source>Loading folders…</source>
+        <target>Ordner werden geladen…</target>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files-no-folders" datatype="html">
+        <source>No folders here — save to this one, or go up and make one in Files.</source>
+        <target>Keine Ordner hier — speichere in diesen, oder gehe eine Ebene höher und lege einen in Files an.</target>
+      </trans-unit>
+      <trans-unit id="mailReader.cancel" datatype="html">
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files-saving" datatype="html">
+        <source>Saving…</source>
+        <target>Wird gespeichert…</target>
+      </trans-unit>
+      <trans-unit id="mailReader.save-to-files-here" datatype="html">
+        <source>Save here</source>
+        <target>Hier speichern</target>
+      </trans-unit>
     <trans-unit id="mailReader.open-in-craft-label" datatype="html">
         <source>Open in <x id="INTERPOLATION" equiv-text="{{ craft.label }}"/></source>
         <context-group purpose="location">

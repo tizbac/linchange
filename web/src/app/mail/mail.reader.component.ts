@@ -14,7 +14,7 @@ import { AuthService } from '../core/auth/auth.service';
 import { MailApi } from '../core/mail/mail-api';
 import { ComposeTarget } from '../core/mail/compose-target';
 import { Address, Attachment, Folder, MessageDetail } from '../core/mail/mail.models';
-import { DriveFile, FilesApi, FileConflictError } from '../core/files/files-api';
+import { DriveFile, DriveView, FilesApi, FileConflictError } from '../core/files/files-api';
 import { FileConflictDialogComponent } from '../core/files/file-conflict-dialog.component';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { errorMessage } from '../core/http-error';
@@ -74,6 +74,9 @@ interface MailConflictSave {
     <section class="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
       @if (error()) {
         <p class="border-b border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-800">{{ error() }}</p>
+      }
+      @if (savedMsg()) {
+        <p class="border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">{{ savedMsg() }}</p>
       }
       @switch (mode()) {
         @case ('none') {
@@ -255,9 +258,53 @@ interface MailConflictSave {
             [style.left.px]="m.x" [style.top.px]="m.y" (click)="$event.stopPropagation()">
             <button i18n="@@mailReader.download" type="button" (click)="closeAttachmentMenu(); downloadAttachment(m.attachment)"
               class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Download</button>
+            <button i18n="@@mailReader.save-to-files" type="button" (click)="openSaveToFiles(m.attachment)"
+              class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Save to Files</button>
             @if (craftForAttachment(m.attachment.filename); as craft) {
               <button i18n="@@mailReader.open-in-craft-label" type="button" (click)="openAttachmentWithCraft(m.attachment)"
                 class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craft.label }}</button>
+            }
+          </div>
+        </div>
+      }
+
+      @if (saveToFilesOpen()) {
+        <div class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" (click)="closeSaveToFiles()">
+          <div class="max-h-[80vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-4 shadow-xl" (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h2 i18n="@@mailReader.save-to-files-title" class="text-base font-semibold text-slate-900">Save to Files</h2>
+                <p class="mt-0.5 truncate text-xs text-slate-500">{{ saveToFilesAttachment()?.filename }}</p>
+              </div>
+              <button i18n="@@mailReader.close-2" type="button" (click)="closeSaveToFiles()" class="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2 text-sm text-slate-600">
+              <button type="button" (click)="saveToFilesUp()" class="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50">⬆️ Up</button>
+              @if (saveToFilesView(); as view) { <span class="font-medium text-slate-900">{{ view.folder.name }}</span> }
+            </div>
+            @if (saveToFilesLoading()) {
+              <p i18n="@@mailReader.save-to-files-loading" class="py-6 text-center text-sm text-slate-500">Loading folders…</p>
+            } @else if (saveToFilesView(); as view) {
+              @if (view.folders.length === 0) {
+                <p i18n="@@mailReader.save-to-files-no-folders" class="py-4 text-center text-sm text-slate-400">No folders here — save to this one, or go up and make one in Files.</p>
+              } @else {
+                <ul class="mt-1">
+                  @for (folder of view.folders; track folder.id) {
+                    <li>
+                      <button type="button" (click)="saveToFilesOpenFolder(folder.id)" class="flex w-full items-center gap-2 rounded py-2 pl-1 pr-2 text-left text-sm text-slate-700 hover:bg-slate-50">
+                        <span aria-hidden="true">📁</span><span class="truncate">{{ folder.name }}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+              <div class="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                <button type="button" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50" (click)="closeSaveToFiles()" i18n="@@mailReader.cancel">Cancel</button>
+                <button type="button" class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  [disabled]="saveToFilesBusy() || view.level !== 'write'" (click)="saveToFilesHere()">
+                  @if (saveToFilesBusy()) { <span i18n="@@mailReader.save-to-files-saving">Saving…</span> } @else { <span i18n="@@mailReader.save-to-files-here">Save here</span> }
+                </button>
+              </div>
             }
           </div>
         </div>
@@ -356,8 +403,19 @@ export class MailReaderComponent implements OnDestroy {
   protected readonly error = signal('');
   protected readonly moveTarget = signal('');
   protected readonly attachmentMenu = signal<AttachmentMenu | null>(null);
+  // The "Save to Files" folder picker: the attachment being saved, the folder
+  // currently being browsed, and the two busy flags (loading a folder, writing
+  // the file).
+  protected readonly saveToFilesOpen = signal(false);
+  protected readonly saveToFilesLoading = signal(false);
+  protected readonly saveToFilesBusy = signal(false);
+  protected readonly saveToFilesView = signal<DriveView | null>(null);
+  protected readonly saveToFilesAttachment = signal<Attachment | null>(null);
   protected readonly craftEditor = signal<MailCraftEditor | null>(null);
   protected readonly craftMessage = signal('');
+  // savedMsg is the reader's transient success line (an attachment saved to
+  // Files), shown as a banner above the message.
+  protected readonly savedMsg = signal('');
   protected readonly conflict = signal<MailConflictSave | null>(null);
 
   protected readonly addressLabel = addressLabel;
@@ -399,6 +457,74 @@ export class MailReaderComponent implements OnDestroy {
 
   protected closeAttachmentMenu(): void {
     this.attachmentMenu.set(null);
+  }
+
+  // --- save an attachment to Files --------------------------------------------
+
+  // openSaveToFiles opens the folder picker on the drive's top level. The
+  // attachment is kept so the save knows what to write once a folder is chosen.
+  protected openSaveToFiles(attachment: Attachment): void {
+    this.closeAttachmentMenu();
+    this.saveToFilesAttachment.set(attachment);
+    this.saveToFilesOpen.set(true);
+    this.saveToFilesLoading.set(true);
+    this.error.set('');
+    this.files
+      .home(0, 200)
+      .then((view) => this.saveToFilesView.set(view))
+      .catch((err) => this.error.set(errorMessage(err)))
+      .finally(() => this.saveToFilesLoading.set(false));
+  }
+
+  protected closeSaveToFiles(): void {
+    this.saveToFilesOpen.set(false);
+    this.saveToFilesView.set(null);
+    this.saveToFilesAttachment.set(null);
+  }
+
+  protected saveToFilesOpenFolder(id: number): void {
+    this.saveToFilesLoading.set(true);
+    this.files
+      .browsePage(id, 0, 200)
+      .then((view) => this.saveToFilesView.set(view))
+      .catch((err) => this.error.set(errorMessage(err)))
+      .finally(() => this.saveToFilesLoading.set(false));
+  }
+
+  protected saveToFilesUp(): void {
+    const view = this.saveToFilesView();
+    const crumbs = view?.breadcrumb ?? [];
+    if (crumbs.length > 1) {
+      this.saveToFilesOpenFolder(crumbs[crumbs.length - 2].id);
+      return;
+    }
+    this.closeSaveToFiles();
+  }
+
+  // saveToFilesHere writes the attachment into the folder being browsed: the
+  // bytes are fetched from the mail server and uploaded to the drive as a new
+  // file, named after the attachment. A folder without write access cannot be
+  // chosen, so the upload is only offered where it can succeed.
+  protected async saveToFilesHere(): Promise<void> {
+    const attachment = this.saveToFilesAttachment();
+    const view = this.saveToFilesView();
+    const detail = this.detail();
+    if (!attachment || !view || !detail) return;
+    this.saveToFilesBusy.set(true);
+    this.error.set('');
+    try {
+      const blob = await this.api.attachment(detail.id, attachment.index, this.mailboxOwner());
+      const file = new File([blob], attachment.filename || 'attachment', {
+        type: attachment.mime_type || blob.type || 'application/octet-stream',
+      });
+      const saved = await this.files.upload(view.folder.id, file);
+      this.closeSaveToFiles();
+      this.savedMsg.set(`“${saved.name}” saved to Files.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.saveToFilesBusy.set(false);
+    }
   }
 
   protected async openAttachmentWithCraft(attachment: Attachment): Promise<void> {
@@ -592,6 +718,7 @@ export class MailReaderComponent implements OnDestroy {
   private async load(sel: MailSelection): Promise<void> {
     const seq = ++this.loadSeq;
     this.loading.set(true);
+    this.savedMsg.set('');
     try {
       if (sel.kind === 'message') {
         const d = await this.api.get(sel.id, this.mailboxOwner());
