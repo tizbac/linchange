@@ -73,6 +73,8 @@ const ICONS: Record<string, string[]> = {
   // nothing, which is how a chevron used to show up as a second folder.
   chevron_right: ['M9 18l6-6-6-6'],
   chevron_down: ['M6 9l6 6 6-6'],
+  // A pencil, for "edit as new message".
+  edit: ['M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'],
 };
 
 // MailIcon renders one icon from the closed set above.

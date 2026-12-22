@@ -134,6 +134,9 @@ interface MailConflictSave {
               <button class="mail-btn" (click)="forward()">
                 <app-mail-icon i18n="@@mailReader.forward" name="arrow" /> Forward
               </button>
+              <button class="mail-btn" (click)="editAsNew()" [disabled]="busy()">
+                <app-mail-icon name="edit" /> <span i18n="@@mailReader.edit-as-new">Edit as new</span>
+              </button>
               <span class="mx-1 h-5 w-px bg-slate-200"></span>
               <select
                 class="mail-select"
@@ -881,6 +884,27 @@ export class MailReaderComponent implements OnDestroy {
       context_mailbox: this.mailboxOwner(),
       quoted_html: quote.quoted_html,
       quoted_text: quote.quoted_text,
+    });
+    void this.router.navigate(['/mail/compose']);
+  }
+
+  // editAsNew opens the message's own content — recipients, subject and body —
+  // as an editable message, without the attribution line a reply or forward
+  // adds. A draft is edited in place (its id carried over, so saving replaces
+  // it); any other message starts a fresh one and leaves the original alone.
+  protected editAsNew(): void {
+    const d = this.detail();
+    if (!d) return;
+    const isDraft = (d.flags ?? []).includes('\\Draft');
+    this.composeTarget.set({
+      to: d.to ?? [],
+      cc: d.cc ?? [],
+      subject: d.subject,
+      quoted_html: d.html_body ?? '',
+      quoted_text: d.text_body ?? '',
+      draft_id: isDraft ? d.id : undefined,
+      message_id: d.id,
+      mailbox: d.from?.[0]?.address || this.mailboxOwner(),
     });
     void this.router.navigate(['/mail/compose']);
   }

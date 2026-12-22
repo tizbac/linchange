@@ -436,79 +436,8 @@ function flattenFolders(folders: Folder[]): Folder[] {
           }
         </form>
 
-        @if (selectedIds().length > 0) {
-          <div
-            class="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-2 py-1.5"
-          >
-            <span class="px-1 text-xs font-medium text-slate-600"
-              >{{ selectedIds().length }} selected</span
-            >
-            <select
-              class="mail-select"
-              aria-label="Move selected to folder"
-              (change)="onBatchMove($event)"
-            >
-              <option i18n="@@mail.move-to" value="">Move to…</option>
-              @for (f of moveTargets(); track f.id) {
-                <option [value]="f.id">{{ f.name }}</option>
-              }
-            </select>
-            <button
-              class="mail-btn"
-              (click)="batch('archive')"
-              [disabled]="batchBusy()"
-              title="Archive"
-            >
-              <app-mail-icon name="archive" />
-            </button>
-            <button
-              class="mail-btn"
-              (click)="batch('trash')"
-              [disabled]="batchBusy()"
-              title="Trash"
-            >
-              <app-mail-icon name="trash" />
-            </button>
-            <button
-              class="mail-btn mail-btn-danger"
-              (click)="batch('delete')"
-              [disabled]="batchBusy()"
-              title="Delete forever"
-            >
-              <app-mail-icon name="x" />
-            </button>
-            <button
-              class="mail-btn"
-              (click)="batchRead(true)"
-              [disabled]="batchBusy()"
-              title="Mark read"
-            >
-              <app-mail-icon name="check" />
-            </button>
-            <button
-              class="mail-btn"
-              (click)="batchRead(false)"
-              [disabled]="batchBusy()"
-              title="Mark unread"
-            >
-              <app-mail-icon name="inbox" />
-            </button>
-            <button
-              class="mail-btn"
-              (click)="batchFlag(true)"
-              [disabled]="batchBusy()"
-              title="Flag"
-            >
-              <app-mail-icon name="flag" />
-            </button>
-            <button class="mail-btn ml-auto" (click)="selectedIds.set([])" title="Clear selection">
-              <app-mail-icon name="x" />
-            </button>
-          </div>
-        }
-
         <div
-          class="min-h-0 flex-1 overflow-y-auto"
+          class="min-h-0 flex-1 select-none overflow-y-auto"
           (scroll)="onListScroll($event)"
           (mousedown)="onListMouseDown($event)"
         >
@@ -567,13 +496,6 @@ function flattenFolders(folders: Folder[]): Folder[] {
                   (click)="onRowClick(m, $event)"
                   (contextmenu)="onRowContext($event, m)"
                 >
-                  <input
-                    type="checkbox"
-                    class="mt-1"
-                    [checked]="isSelected(m.id)"
-                    (click)="$event.stopPropagation()"
-                    (change)="toggleSelect(m, $event)"
-                  />
                   <div class="min-w-0 flex-1">
                     <div class="flex items-baseline justify-between gap-2">
                       <span
@@ -647,6 +569,7 @@ function flattenFolders(folders: Folder[]): Folder[] {
           >
             @if (menu.message) {
               <button type="button" role="menuitem" (click)="openMessage(menu.message); closeContextMenu()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.open">Open</button>
+              <button type="button" role="menuitem" (click)="editAsNewFromMenu()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.edit-as-new">Edit as new message</button>
             }
             @if (selectedIds().length > 1) {
               <button type="button" role="menuitem" (click)="exportSelected()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.save-selected-zip">Save selected as .zip</button>
@@ -659,6 +582,11 @@ function flattenFolders(folders: Folder[]): Folder[] {
               @for (f of moveTargets(); track f.id) {
                 <button type="button" role="menuitem" (click)="moveSelectedFromMenu(f.id)" class="block w-full truncate px-3 py-1.5 text-left text-sm hover:bg-slate-50">{{ f.name }}</button>
               }
+              <div class="my-1 border-t border-slate-100"></div>
+              <button type="button" role="menuitem" (click)="batch('archive'); closeContextMenu()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.archive-selected">Archive</button>
+              <button type="button" role="menuitem" (click)="batchRead(true); closeContextMenu()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.mark-read">Mark read</button>
+              <button type="button" role="menuitem" (click)="batchRead(false); closeContextMenu()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.mark-unread">Mark unread</button>
+              <button type="button" role="menuitem" (click)="batchFlag(true); closeContextMenu()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.flag-selected">Flag</button>
               <div class="my-1 border-t border-slate-100"></div>
               <button type="button" role="menuitem" (click)="batch('trash'); closeContextMenu()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@mail.move-selected-trash">Move selected to trash</button>
               <button type="button" role="menuitem" (click)="batch('delete'); closeContextMenu()" class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50" i18n="@@mail.delete-selected">Delete selected</button>
@@ -1227,6 +1155,12 @@ export class MailComponent implements OnInit, OnDestroy {
   }
 
   protected openMessage(m: MessageSummary): void {
+    // A draft is a message still being written, so opening it means editing it,
+    // not reading a frozen copy. Anything else opens in the reader.
+    if ((m.flags ?? []).includes('\\Draft')) {
+      void this.openComposerFrom(m);
+      return;
+    }
     this.selection.set({ kind: 'message', id: m.id });
   }
 
@@ -1469,12 +1403,6 @@ export class MailComponent implements OnInit, OnDestroy {
     return this.selectedIds().includes(id);
   }
 
-  protected toggleSelect(m: MessageSummary, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    const cur = this.selectedIds();
-    this.selectedIds.set(checked ? [...cur, m.id] : cur.filter((x) => x !== m.id));
-  }
-
   // --- multi-selection and the row menu ---------------------------------------
 
   // A plain click opens the message; ctrl/cmd adds or removes it from the
@@ -1649,6 +1577,41 @@ export class MailComponent implements OnInit, OnDestroy {
     void this.moveSelected(folderId);
   }
 
+  // editAsNewFromMenu opens the right-clicked message as an editable message.
+  // A draft is edited in place; anything else starts a fresh copy of its
+  // content. The list only holds summaries, so the full message is fetched
+  // first.
+  protected async editAsNewFromMenu(): Promise<void> {
+    const m = this.contextMenu()?.message;
+    if (!m) return;
+    this.closeContextMenu();
+    await this.openComposerFrom(m);
+  }
+
+  // openComposerFrom fills the composer with a message's recipients, subject
+  // and body. Drafts keep their id so saving replaces them; other messages
+  // open as new ones.
+  private async openComposerFrom(m: MessageSummary): Promise<void> {
+    this.error.set('');
+    try {
+      const d = await this.api.get(m.id, this.currentOwner());
+      const isDraft = (d.flags ?? []).includes('\\Draft');
+      this.composeTarget.set({
+        to: d.to ?? [],
+        cc: d.cc ?? [],
+        subject: d.subject,
+        quoted_html: d.html_body ?? '',
+        quoted_text: d.text_body ?? '',
+        draft_id: isDraft ? d.id : undefined,
+        message_id: d.id,
+        mailbox: d.from?.[0]?.address || this.currentOwner(),
+      });
+      void this.router.navigate(['/mail/compose']);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    }
+  }
+
   protected async quickFlag(m: MessageSummary, event: Event): Promise<void> {
     event.stopPropagation();
     const set = !hasFlag(m.flags, FLAG_FLAGGED);
@@ -1668,11 +1631,6 @@ export class MailComponent implements OnInit, OnDestroy {
     } catch (err) {
       this.error.set(errorMessage(err));
     }
-  }
-
-  protected onBatchMove(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    void this.moveSelected(value ? Number(value) : 0);
   }
 
   private async moveSelected(folderId: number): Promise<void> {

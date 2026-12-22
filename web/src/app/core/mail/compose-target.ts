@@ -29,6 +29,10 @@ export interface ComposePrefill {
   // composer uses it as the From address and as the mailbox the sent copy is
   // filed in, so a reply to a team address comes back from the team address.
   mailbox?: string;
+  // draft_id ties the composer to an existing draft: editing a draft in place
+  // replaces that draft on save instead of creating a second copy. Absent for a
+  // brand-new message or an "edit as new message" that starts fresh.
+  draft_id?: number;
 }
 
 @Injectable({ providedIn: 'root' })

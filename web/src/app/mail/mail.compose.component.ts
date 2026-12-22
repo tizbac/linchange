@@ -1094,6 +1094,10 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   // one new window so a stale message cannot land in the wrong composer.
   private detachChannel: BroadcastChannel | null = null;
   private detachTimer: ReturnType<typeof setTimeout> | null = null;
+  // receivedDetach marks the window the message was detached INTO. It is a
+  // script-opened popup, so closing it means window.close(), not a navigation
+  // that would strand the user on a bare composer with no shell to leave by.
+  private receivedDetach = false;
   readonly draftToast = signal(false);
 
   protected readonly formatBytes = formatBytes;
@@ -1122,6 +1126,12 @@ export class MailComposeComponent implements OnInit, OnDestroy {
       if (pre.mailbox) {
         this.mailbox = pre.mailbox;
         this.from = pre.mailbox;
+      }
+      // Editing a draft in place: hold on to its id so the autosave replaces
+      // that draft rather than leaving a second copy behind.
+      if (pre.draft_id) {
+        this.draftID = pre.draft_id;
+        this.savedRevision = this.draftRevision;
       }
       this.composeTarget.set(null);
     }
@@ -2267,7 +2277,15 @@ export class MailComposeComponent implements OnInit, OnDestroy {
       this.error.set('This browser cannot move the message to another window.');
       return;
     }
-    const win = window.open(`${window.location.origin}/mail/compose?detach=${nonce}`, '_blank');
+    // The features string is what makes the browser open a real window rather
+    // than a tab: without it, _blank is treated as "new tab". Naming a size is
+    // the reliable trigger, and _blank means every detach gets its own window
+    // instead of reusing a named one.
+    const win = window.open(
+      `${window.location.origin}/mail/compose?detach=${nonce}`,
+      '_blank',
+      'width=1100,height=800',
+    );
     if (!win) {
       this.error.set(
         'The browser blocked the new window. Allow pop-ups for this site, then try detaching again.',
@@ -2355,6 +2373,7 @@ export class MailComposeComponent implements OnInit, OnDestroy {
   // opened to continue. The sender lists, signature and settings it loads on
   // its own are left to finish around it; only the message's own fields are set.
   private applyDetachedState(state: DetachedComposeState): void {
+    this.receivedDetach = true;
     this.from = state.from || this.from;
     this.mailbox = state.mailbox;
     this.to.set(state.to ?? []);
@@ -2393,6 +2412,13 @@ export class MailComposeComponent implements OnInit, OnDestroy {
 
   protected cancel(): void {
     this.finished = true;
+    // The window the message was detached into is a popup this app opened, so
+    // closing it is a real close. A navigation here would leave the user on a
+    // bare composer with the shell hidden and no way back.
+    if (this.receivedDetach) {
+      window.close();
+      return;
+    }
     void this.router.navigate(['/mail']);
   }
 

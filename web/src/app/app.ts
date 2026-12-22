@@ -8,6 +8,21 @@ import { setUILocale } from './core/calendar/ui';
 // this list: a value here is a directory the server can serve.
 const SUPPORTED_LANGUAGES = new Set(['en', 'it', 'de', 'pl']);
 
+// isFullScreen says whether the current URL is a page that owns the whole
+// viewport and must render without the shell header.
+//
+// The meeting room is one: a call should not sit under a navigation bar. The
+// detached composer is the other — it is a popup opened by the Detach button,
+// so it shows the message and nothing else. Its ?detach= parameter is stripped
+// by the composer after the handshake, but that is a replaceState, which does
+// not re-fire a navigation, so the latch set on the initial load holds for the
+// window's lifetime.
+function isFullScreen(url: string): boolean {
+  const [path, query] = url.split('?');
+  if (/\/meetings\/[^/]+\/room$/.test(path)) return true;
+  return /\/mail\/compose$/.test(path) && /(^|&)detach=/.test(query ?? '');
+}
+
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
@@ -18,9 +33,10 @@ export class App implements OnInit {
   private readonly router = inject(Router);
   protected readonly ready = signal(false);
   protected readonly menuOpen = signal(false);
-  // The call room owns the whole viewport. The shell header is hidden there so
-  // the room is not pushed down and does not scroll the page.
-  protected readonly fullScreen = signal(/\/meetings\/[^/]+\/room$/.test(window.location.pathname));
+  // The call room and the detached composer own the whole viewport. The shell
+  // header is hidden for both, so neither is pushed down by the navigation bar
+  // and the page does not scroll behind it.
+  protected readonly fullScreen = signal(isFullScreen(window.location.href));
   // The locale the app was built for. Angular's i18n is compile-time, so
   // switching means loading the other build rather than swapping strings.
   protected readonly locale = inject(LOCALE_ID);
@@ -37,7 +53,7 @@ export class App implements OnInit {
     this.auth.applyTheme();
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) {
-        this.fullScreen.set(/\/meetings\/[^/]+\/room$/.test(event.urlAfterRedirects.split('?')[0]));
+        this.fullScreen.set(isFullScreen(event.urlAfterRedirects));
       }
     });
     // Wait for a prior session to be restored (or ruled out) before letting the

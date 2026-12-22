@@ -4785,6 +4785,26 @@ carol@esterno.example</target></trans-unit>
         <source>Save as .eml</source>
         <target>Salva come .eml</target>
       </trans-unit>
+      <trans-unit id="mail.edit-as-new" datatype="html">
+        <source>Edit as new message</source>
+        <target>Modifica come nuovo messaggio</target>
+      </trans-unit>
+      <trans-unit id="mail.archive-selected" datatype="html">
+        <source>Archive</source>
+        <target>Archivia</target>
+      </trans-unit>
+      <trans-unit id="mail.mark-read" datatype="html">
+        <source>Mark read</source>
+        <target>Segna come letto</target>
+      </trans-unit>
+      <trans-unit id="mail.mark-unread" datatype="html">
+        <source>Mark unread</source>
+        <target>Segna come non letto</target>
+      </trans-unit>
+      <trans-unit id="mail.flag-selected" datatype="html">
+        <source>Flag</source>
+        <target>Contrassegna</target>
+      </trans-unit>
       <trans-unit id="mail.move-selected-to" datatype="html">
         <source>Move selected to</source>
         <target>Sposta la selezione in</target>
@@ -5264,6 +5284,10 @@ carol@esterno.example</target></trans-unit>
       <trans-unit id="mailReader.save-to-files-saving" datatype="html">
         <source>Saving…</source>
         <target>Salvataggio…</target>
+      </trans-unit>
+      <trans-unit id="mailReader.edit-as-new" datatype="html">
+        <source>Edit as new</source>
+        <target>Modifica come nuovo</target>
       </trans-unit>
       <trans-unit id="mailReader.save-to-files-here" datatype="html">
         <source>Save here</source>
