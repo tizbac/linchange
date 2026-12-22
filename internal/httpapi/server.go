@@ -96,6 +96,12 @@ type Server struct {
 	// aiChats stores the conversations: the chats and their messages, per
 	// signed-in address, written incrementally as answers stream.
 	aiChats *ai.Chats
+	// aiProxyHosts is the deployment's allowlist of provider destinations: the
+	// hosts and networks the personal mode's completions may be forwarded to.
+	aiProxyHosts *ai.ProxyHosts
+	// aiProxyClient forwards those completions: the guarded dial, no redirects,
+	// the allowlist riding the request context.
+	aiProxyClient *http.Client
 	// embeddings is the index behind AI search: message and file vectors in
 	// PostgreSQL with pgvector, built by a background queue that never runs on
 	// a request's goroutine. It is off unless the deployment says otherwise.
@@ -678,6 +684,8 @@ If you did not ask for this, you can ignore this message.
 		mail:                    mailService,
 		ai:                      aiRepo,
 		aiChats:                 ai.NewChats(opts.DB),
+		aiProxyHosts:            ai.NewProxyHosts(opts.DB),
+		aiProxyClient:           ai.NewProxyClient(),
 		embeddings:              embeddingsService,
 		calendar:                calService,
 		caldav:                  caldavServer,
@@ -1131,17 +1139,10 @@ func (s *Server) requirePasswordChanged(next http.Handler) http.Handler {
 // inline style allowance is required by Angular component styles and the rich
 // text editor, while scripts come only from this origin. Attachment and theme
 // handlers overwrite the CSP with their own sandbox policy.
-//
-// connect-src reaches beyond this origin on purpose: the assistant's personal
-// mode talks to an endpoint the user configures in the browser — the key
-// never travels to the server, and neither does the conversation — and that
-// endpoint is an address no static policy could name. Scripts still come only
-// from here, so the allowance costs an exfiltration channel an injected script
-// would have had anyway, and buys the feature its reason to exist.
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
 		"img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; " +
-		"connect-src 'self' ws: wss: http: https:; frame-src 'self' data: blob:; worker-src 'self' blob:; " +
+		"connect-src 'self' ws: wss:; frame-src 'self' data: blob:; worker-src 'self' blob:; " +
 		"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

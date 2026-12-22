@@ -27,6 +27,10 @@ func (s *Server) mountAI(r chi.Router) {
 		r.Use(s.requireAuth)
 		r.Get("/status", s.handleAIStatus)
 		r.Post("/chat", s.handleAIChat)
+		// The forward to a provider the user configured in the browser: the
+		// personal mode's endpoint, which the browser cannot reach itself.
+		// Authentication rides with it, and so does the deployment's allowlist.
+		r.Post("/proxy", s.handleAIProxy)
 		r.Get("/chats", s.handleListAIChats)
 		r.Post("/chats", s.handleCreateAIChat)
 		r.Route("/chats/{id}", func(r chi.Router) {

@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AdminApi } from '../core/admin/admin-api';
 import { HealthStatus } from '../core/admin/admin.models';
-import { AdminEmbeddingsStatus } from '../core/ai/ai.models';
+import { AdminAIProxyHost, AdminEmbeddingsStatus } from '../core/ai/ai.models';
 import { errorMessage } from '../core/http-error';
 import {
   AdminButton,
@@ -52,6 +52,11 @@ export class AdminHealthComponent implements OnInit, OnDestroy {
   // the installation's operations view, and the index is an installation's
   // facility — off, on, and the queue behind it.
   protected readonly embeddings = signal<AdminEmbeddingsStatus | null>(null);
+  // The AI proxy's allowed destinations: null until read, an empty list once
+  // read. Administrators add the self-hosted endpoints their users run here.
+  protected readonly proxyHosts = signal<AdminAIProxyHost[] | null>(null);
+  protected readonly newProxyHost = signal('');
+  protected readonly proxyHostError = signal('');
 
   // retrying says the first round has not completed yet and the page is
   // coming back on its own; retries gives up after a few minutes so a broken
@@ -64,6 +69,7 @@ export class AdminHealthComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     void this.load();
     void this.loadEmbeddings();
+    void this.loadProxyHosts();
   }
 
   ngOnDestroy(): void {
@@ -77,6 +83,45 @@ export class AdminHealthComponent implements OnInit, OnDestroy {
       this.embeddings.set(await this.api.embeddingsStatus());
     } catch {
       this.embeddings.set(null);
+    }
+  }
+
+  // loadProxyHosts reads the deployment's allowed provider hosts.
+  private async loadProxyHosts(): Promise<void> {
+    try {
+      this.proxyHosts.set((await this.api.listAIProxyHosts()).hosts ?? []);
+    } catch {
+      this.proxyHosts.set(null);
+    }
+  }
+
+  // addProxyHost allows one destination: a hostname, an address, or a network.
+  // The server's validation says what is refused, and its word is shown.
+  protected async addProxyHost(event: Event): Promise<void> {
+    event.preventDefault();
+    const entry = this.newProxyHost().trim();
+    if (!entry) return;
+    this.proxyHostError.set('');
+    try {
+      const added = await this.api.addAIProxyHost(entry);
+      const current = this.proxyHosts() ?? [];
+      this.proxyHosts.set([...current.filter((h) => h.id !== added.id), added].sort((a, b) =>
+        a.entry.localeCompare(b.entry),
+      ));
+      this.newProxyHost.set('');
+    } catch (err) {
+      this.proxyHostError.set(errorMessage(err));
+    }
+  }
+
+  // removeProxyHost withdraws one allowed destination.
+  protected async removeProxyHost(host: AdminAIProxyHost): Promise<void> {
+    this.proxyHostError.set('');
+    try {
+      await this.api.removeAIProxyHost(host.id);
+      this.proxyHosts.set((this.proxyHosts() ?? []).filter((h) => h.id !== host.id));
+    } catch (err) {
+      this.proxyHostError.set(errorMessage(err));
     }
   }
 

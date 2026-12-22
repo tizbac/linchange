@@ -134,3 +134,12 @@ export interface AdminEmbeddingsStatus {
   counts?: { pending?: number; processing?: number; ready?: number; failed?: number };
   last_error?: string;
 }
+
+// AdminAIProxyHost is one allowed destination of the assistant's forwarded
+// completions: a hostname, an address, or a network, as the deployment's
+// allowlist holds it.
+export interface AdminAIProxyHost {
+  id: number;
+  entry: string;
+  created_at: string;
+}

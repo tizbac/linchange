@@ -232,5 +232,51 @@
         <p class="text-sm text-slate-500">The index's state could not be read.</p>
       }
     </admin-panel>
+
+    <admin-panel
+      title="AI provider hosts"
+      hint="Where the assistant's forwarded completions may go: the hosts and networks
+        users' personal endpoints may live on. The major providers are allowed by
+        default; add the self-hosted endpoints your users run. The server's own
+        machine and the cloud metadata addresses are never reachable, whatever is
+        listed here."
+    >
+      @if (proxyHosts() !== null) {
+        <form
+          class="flex flex-wrap items-center gap-2"
+          data-testid="proxy-host-add"
+          (submit)="addProxyHost($event)"
+        >
+          <input
+            type="text"
+            name="entry"
+            [value]="newProxyHost()"
+            (input)="newProxyHost.set($any($event.target).value)"
+            placeholder="hostname, address or network — e.g. 10.254.0.0/16"
+            class="w-72 rounded-md border border-slate-300 px-2 py-1 text-sm"
+          />
+          <admin-button type="submit" [disabled]="!newProxyHost().trim()">Allow host</admin-button>
+        </form>
+        @if (proxyHostError()) {
+          <p class="mt-2 text-sm text-rose-700" data-testid="proxy-host-error">{{ proxyHostError() }}</p>
+        }
+        <ul class="mt-3 divide-y divide-slate-100 text-sm" data-testid="proxy-host-list">
+          @for (h of proxyHosts(); track h.id) {
+            <li class="flex items-center justify-between gap-2 py-1.5">
+              <span class="font-medium text-slate-900">{{ h.entry }}</span>
+              <button
+                type="button"
+                class="text-xs text-rose-600 hover:text-rose-800"
+                (click)="removeProxyHost(h)"
+              >
+                Remove
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="text-sm text-slate-500">The allowed provider hosts could not be read.</p>
+      }
+    </admin-panel>
   </div>
 </admin-page>

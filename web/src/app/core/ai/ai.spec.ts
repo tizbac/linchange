@@ -134,7 +134,7 @@ describe('runPersonalTurn', () => {
     apiKey: 'sk-test',
   };
 
-  it('runs a tool round against the OpenAI dialect', async () => {
+  it('runs a tool round through the server forward', async () => {
     const requests: Array<{ url: string; body: any }> = [];
     vi.stubGlobal(
       'fetch',
@@ -167,8 +167,14 @@ describe('runPersonalTurn', () => {
       run: async (name: string, args: Record<string, unknown>) =>
         `ran ${name} ${JSON.stringify(args)}`,
     };
-    await runPersonalTurn(settings, 'system', [], 'find invoices', runner, (ev) =>
-      events.push(ev),
+    await runPersonalTurn(
+      settings,
+      'system',
+      [],
+      'find invoices',
+      runner,
+      (ev) => events.push(ev),
+      'session-token',
     );
 
     // Each provider round opens a leg; the tool call streams, the browser's
@@ -185,23 +191,31 @@ describe('runPersonalTurn', () => {
     expect(result?.type === 'tool_result' && result.result).toContain('search_mail');
     expect(result?.type === 'tool_result' && result.result).toContain('invoice');
 
-    // The second request carries the tool result under the call's id, so the
+    // Everything goes to the server's forward, which carries the endpoint the
+    // user configured, the key for this request, and the completion itself.
+    expect(requests[0].url).toBe('/api/v1/ai/proxy');
+    expect(requests[0].body).toMatchObject({
+      provider: 'openai',
+      baseUrl: 'https://fake.test/v1',
+      apiKey: 'sk-test',
+    });
+
+    // The second forward carries the tool result under the call's id, so the
     // model sees what the mailbox answered. The first message is the system
     // prompt: user, the assistant's tool call, then the tool's answer.
-    const second = requests[1].body.messages as Array<Record<string, unknown>>;
+    const second = requests[1].body.request.messages as Array<Record<string, unknown>>;
     expect(second.length).toBe(4);
     expect(second[1]).toMatchObject({ role: 'user' });
     expect(second[2]).toMatchObject({ role: 'assistant' });
     expect(second[3]).toMatchObject({ role: 'tool', tool_call_id: 'c1' });
-    expect(requests[0].url).toBe('https://fake.test/v1/chat/completions');
   });
 
   it('streams the Anthropic dialect', async () => {
-    const urls: string[] = [];
+    const bodies: Array<Record<string, unknown>> = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) => {
-        urls.push(url);
+      vi.fn(async (_url: string, init: any) => {
+        bodies.push(JSON.parse(init.body));
         return {
           ok: true,
           status: 200,
@@ -225,10 +239,20 @@ describe('runPersonalTurn', () => {
       'hi',
       { run: async () => '' },
       (ev) => events.push(ev),
+      'session-token',
     );
     expect(events).toEqual([{ type: 'leg' }, { type: 'delta', text: 'Bonjour' }]);
-    // The default endpoint, with the version the API requires.
-    expect(urls[0]).toBe('https://api.anthropic.com/v1/messages');
+    // The default endpoint, resolved in the browser for the forward.
+    expect(bodies[0]).toMatchObject({
+      provider: 'anthropic',
+      baseUrl: 'https://api.anthropic.com',
+    });
+    // The Anthropic request shape: max_tokens, and the tools under their
+    // input_schema.
+    expect((bodies[0]['request'] as any).max_tokens).toBe(4096);
+    expect((bodies[0]['request'] as any).tools[0]).toMatchObject({
+      input_schema: expect.any(Object),
+    });
   });
 
   it('raises AiAuthError when the provider rejects the key', async () => {
@@ -241,7 +265,15 @@ describe('runPersonalTurn', () => {
       })),
     );
     await expect(
-      runPersonalTurn(settings, 'system', [], 'hi', { run: async () => '' }, () => {}),
+      runPersonalTurn(
+        settings,
+        'system',
+        [],
+        'hi',
+        { run: async () => '' },
+        () => {},
+        'session-token',
+      ),
     ).rejects.toBeInstanceOf(AiAuthError);
   });
 });
@@ -427,7 +459,7 @@ describe('AiChatService personal mode', () => {
     await svc.send('thanks');
     expect(svc.error()).toBe('');
 
-    const messages = requests[0]['messages'] as Array<Record<string, unknown>>;
+    const messages = (requests[0]['request'] as Record<string, unknown>)['messages'] as Array<Record<string, unknown>>;
     // The system prompt, the stored exchange — the user's question, the call,
     // and the answer beside it — then the new question.
     expect(messages.map((m) => m['role'])).toEqual([

@@ -58,8 +58,9 @@ export class AiChatService {
   private readonly mailApi = inject(MailApi);
   private readonly auth = inject(AuthService);
 
-  // The endpoint in use: the caller's own key when the browser holds one —
-  // it takes precedence and never leaves the browser — the organization's
+  // The endpoint in use: the caller's own when the browser holds one — it
+  // takes precedence, and its completions travel through the server's
+  // forward, which stores neither the settings nor the key — the organization's
   // assistant when it configured one, or none.
   readonly mode = signal<'loading' | 'personal' | 'org' | 'none'>('loading');
   readonly status = signal<OrgAiStatus | null>(null);
@@ -307,7 +308,13 @@ export class AiChatService {
     };
 
     try {
-      await runPersonalTurn(settings, system, history, prompt, this.tools, async (ev) => {
+      await runPersonalTurn(
+        settings,
+        system,
+        history,
+        prompt,
+        this.tools,
+        async (ev) => {
         switch (ev.type) {
           case 'leg': {
             // A new provider round: the round before it is complete and its
@@ -351,7 +358,9 @@ export class AiChatService {
             pendingThinking += ev.text ?? '';
             return;
         }
-      });
+        },
+        this.auth.state()?.accessToken ?? '',
+      );
     } finally {
       // Whatever the run reached — the answer, or the half of it — is stored.
       // The last row is opened before the flush runs, so the answer always

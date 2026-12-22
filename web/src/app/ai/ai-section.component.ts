@@ -114,9 +114,11 @@ import { Subscription } from 'rxjs';
           @if (showSettings()) {
             <div class="space-y-2 border-t border-slate-200 bg-slate-50 px-6 py-4" data-testid="ai-settings">
               <p class="text-xs text-slate-600" i18n="@@aiAssistant.personalHint">
-                Your own endpoint: the key stays in this browser and is never sent to the
-                linchange server. It takes precedence over the organization's assistant.
-                Leave the key empty for an endpoint that needs none.
+                Your own endpoint: completions are forwarded to the provider by
+                the linchange server, and your key is used for that request
+                alone — the server never stores it. It takes precedence over
+                the organization's assistant. Leave the key empty for an
+                endpoint that needs none.
               </p>
               <label class="block text-xs font-medium text-slate-600">
                 <span i18n="@@aiAssistant.provider">Provider</span>

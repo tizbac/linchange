@@ -17,9 +17,10 @@ import { AiProvider, AiSettings } from '../core/ai/ai.models';
 // default to the message the composer was opened from. The conversation lives
 // in AiChatService — stored server-side, resumable, and shared with the /ai
 // section — and the tools run in this browser, against the signed-in user's
-// own session, whichever endpoint answers: the caller's own key when the
-// browser holds one, which takes precedence, and the organization's assistant
-// otherwise. The personal key never leaves the browser.
+// own session, whichever endpoint answers: the caller's own when the browser
+// holds one, which takes precedence, and the organization's assistant
+// otherwise. The personal completions are forwarded by the server, which
+// stores neither the endpoint's settings nor the key.
 @Component({
   selector: 'app-ai-assistant',
   standalone: true,
@@ -78,9 +79,11 @@ import { AiProvider, AiSettings } from '../core/ai/ai.models';
       @if (showSettings()) {
         <div class="space-y-2 border-b border-slate-200 bg-slate-50 px-4 py-3" data-testid="ai-settings">
           <p class="text-xs text-slate-600" i18n="@@aiAssistant.personalHint">
-            Your own endpoint: the key stays in this browser and is never sent to the
-            linchange server. It takes precedence over the organization's assistant.
-            Leave the key empty for an endpoint that needs none.
+            Your own endpoint: completions are forwarded to the provider by
+            the linchange server, and your key is used for that request
+            alone — the server never stores it. It takes precedence over
+            the organization's assistant. Leave the key empty for an
+            endpoint that needs none.
           </p>
           <label class="block text-xs font-medium text-slate-600">
             <span i18n="@@aiAssistant.provider">Provider</span>

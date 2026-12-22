@@ -7348,7 +7348,7 @@ carol@outside.example</source>
       </trans-unit>
       <trans-unit id="aiAssistant.personalHint" datatype="html">
         <source> Your own endpoint: the key stays in this browser and is never sent to the linchange server. It takes precedence over the organization&apos;s assistant. Leave the key empty for an endpoint that needs none. </source>
-        <target> Eigener Endpunkt: Der Schlüssel bleibt in diesem Browser und wird nie an den linchange-Server gesendet. Er hat Vorrang vor dem Organisationsassistenten. Lass den Schlüssel leer für einen Endpunkt, der keinen benötigt. </target>
+        <target> Eigener Endpunkt: Die Anfragen werden vom linchange-Server an den Anbieter weitergeleitet, und Ihr Schlüssel wird nur für diese Anfrage verwendet — der Server speichert ihn nie. Er hat Vorrang vor dem Organisationsassistenten. Lass den Schlüssel leer für einen Endpunkt, der keinen benötigt. </target>
       </trans-unit>
       <trans-unit id="aiAssistant.provider" datatype="html">
         <source>Provider</source>

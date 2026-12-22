@@ -1,8 +1,8 @@
 import { Page, expect, test } from '@playwright/test';
 
 // The composer's assistant panel: the waiting room when no endpoint is
-// configured, and the personal endpoint — the browser's own key, saved in the
-// browser and never sent to the server — when the user sets one.
+// configured, and the personal endpoint — the browser's own configuration,
+// saved in the browser and forwarded by the server — when the user sets one.
 const USER = process.env.E2E_USER ?? 'e2e-user@example.com';
 const PASS = process.env.E2E_PASSWORD ?? 'correct horse battery staple';
 
@@ -30,8 +30,8 @@ test('the composer opens the assistant and takes a personal endpoint', async ({ 
   await page.getByRole('button', { name: 'Use my own endpoint' }).click();
   await expect(page.getByTestId('ai-settings')).toBeVisible();
 
-  // Saving a key switches the panel to personal mode. The key stays in the
-  // browser: the server is never asked about it.
+  // Saving a key switches the panel to personal mode. The configuration is
+  // the browser's: the server is asked about completions, not about the key.
   await page.locator('input[placeholder="gpt-4o-mini"]').fill('gpt-4o-mini');
   await page.locator('input[type="password"]').fill('sk-e2e-test');
   // A plain-HTTP address beyond the local network warns while it is typed —
@@ -266,5 +266,144 @@ test('the assistant chats through a keyless OpenAI-compatible endpoint', async (
         });
       }
     });
+  }
+});
+
+// The personal mode's whole path, through the server's forward: the user's own
+// endpoint — a self-hosted address a browser could not reach directly — is
+// allowed by the deployment's list (added here through the admin API, the way
+// an administrator would), the configuration lives in the browser, and the
+// answer comes back through the server and is stored like any other.
+test('the personal endpoint chats through the server forward', async ({ page }) => {
+  test.setTimeout(330_000);
+  let host = '';
+  try {
+    const probe = await fetch(`${CHAT_URL}/models`, { signal: AbortSignal.timeout(10_000) });
+    if (!probe.ok) throw new Error(`status ${probe.status}`);
+    host = new URL(CHAT_URL).hostname;
+  } catch {
+    test.skip(true, `${CHAT_URL} is not reachable`);
+    return;
+  }
+
+  await signIn(page);
+
+  // The endpoint must be on the deployment's allowed provider hosts before the
+  // forward will reach it — the allowlist is the SSRF boundary. The e2e user
+  // administers the domain, so it can add it, and removes it afterwards.
+  const allowed = await page.evaluate(async ({ host, chatUrl, model }) => {
+    const rt = localStorage.getItem('linchange.refresh') ?? '';
+    const refreshed = await fetch('/api/v1/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: rt }),
+    });
+    const auth = (await refreshed.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+    };
+    if (auth.refresh_token) localStorage.setItem('linchange.refresh', auth.refresh_token);
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${auth.access_token ?? ''}`,
+    };
+
+    const added = await fetch('/api/v1/admin/ai/proxy-hosts', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ entry: host }),
+    });
+    if (!added.ok) return `proxy-hosts: ${added.status} ${await added.text()}`;
+
+    // The personal configuration is the browser's own: it lives in
+    // localStorage, exactly as the settings form would leave it — keyless,
+    // because the endpoint on a private network needs no key.
+    localStorage.setItem(
+      'linchange.ai.personal.v1',
+      JSON.stringify({ provider: 'openai', baseUrl: chatUrl, model, apiKey: '' }),
+    );
+    return '';
+  }, { host, chatUrl: CHAT_URL, model: CHAT_MODEL });
+  expect(allowed).toBe('');
+
+  try {
+    // The personal mode picks the configuration up and the forward carries the
+    // completion; the answer is stored, so the test polls the chat for it.
+    await page.goto('/ai');
+    await expect(page.getByTestId('ai-section')).toBeVisible();
+    await page.getByTestId('ai-input').fill('Reply with exactly one word: pong');
+    await page.getByTestId('ai-send').click();
+    await expect(page.locator('[data-testid="ai-error"]')).toHaveCount(0);
+
+    const token = await page.evaluate(async () => {
+      const rt = localStorage.getItem('linchange.refresh') ?? '';
+      const refreshed = await fetch('/api/v1/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: rt }),
+      });
+      const auth = (await refreshed.json()) as {
+        access_token?: string;
+        refresh_token?: string;
+      };
+      if (auth.refresh_token) localStorage.setItem('linchange.refresh', auth.refresh_token);
+      return auth.access_token ?? '';
+    });
+    await expect
+      .poll(
+        async () => {
+          return page.evaluate(async (tok) => {
+            const headers: Record<string, string> = { Authorization: `Bearer ${tok}` };
+            const list = (await (await fetch('/api/v1/ai/chats', { headers })).json()) as {
+              chats?: Array<{ id: number }>;
+            };
+            const id = list.chats?.[0]?.id ?? 0;
+            if (!id) return '';
+            const detail = (await (
+              await fetch(`/api/v1/ai/chats/${id}`, { headers })
+            ).json()) as { messages?: Array<{ role: string; content?: string }> };
+            return (detail.messages ?? [])
+              .filter((m) => m.role === 'assistant')
+              .map((m) => m.content ?? '')
+              .join(' ');
+          }, token);
+        },
+        { timeout: 300_000, intervals: [2000] },
+      )
+      .toMatch(/pong/i);
+  } finally {
+    // The test's own traces go: the allowlist entry it added, the
+    // configuration it stored, the conversations it started.
+    await page.evaluate(async ({ host }) => {
+      localStorage.removeItem('linchange.ai.personal.v1');
+      const rt = localStorage.getItem('linchange.refresh') ?? '';
+      const refreshed = await fetch('/api/v1/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: rt }),
+      });
+      const auth = (await refreshed.json()) as {
+        access_token?: string;
+        refresh_token?: string;
+      };
+      if (auth.refresh_token) localStorage.setItem('linchange.refresh', auth.refresh_token);
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${auth.access_token ?? ''}`,
+      };
+      const list = (await (
+        await fetch('/api/v1/admin/ai/proxy-hosts', { headers })
+      ).json()) as { hosts?: Array<{ id: number; entry: string }> };
+      for (const h of list.hosts ?? []) {
+        if (h.entry === host) {
+          await fetch(`/api/v1/admin/ai/proxy-hosts/${h.id}`, { method: 'DELETE', headers });
+        }
+      }
+      const chats = (await (await fetch('/api/v1/ai/chats', { headers })).json()) as {
+        chats?: Array<{ id: number }>;
+      };
+      for (const chat of chats.chats ?? []) {
+        await fetch(`/api/v1/ai/chats/${chat.id}`, { method: 'DELETE', headers });
+      }
+    }, { host });
   }
 });

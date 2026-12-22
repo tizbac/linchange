@@ -1,11 +1,12 @@
 import { Injectable } from '@angular/core';
 import { AiSettings } from './ai.models';
 
-// The personal endpoint lives in the browser and nowhere else. The key is
-// typed once, stored here, and sent to the provider the browser names — it
-// never reaches the linchange server, in any form. When the browser holds
-// none — a fresh device, cleared storage, a key the user removed — get()
-// answers null and the assistant asks for it again.
+// The personal endpoint lives in the browser and nowhere else as a setting.
+// The key is typed once and stored here, and travels with each completion to
+// the server's forward, which uses it for that request alone — it is never
+// stored, logged, or sent anywhere but the endpoint it belongs to. When the
+// browser holds none — a fresh device, cleared storage, a key the user
+// removed — get() answers null and the assistant asks for it again.
 const STORAGE_KEY = 'linchange.ai.personal.v1';
 
 // isInsecureEndpoint reports whether a configured endpoint would carry the

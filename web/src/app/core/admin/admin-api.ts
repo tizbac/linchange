@@ -24,7 +24,7 @@ import {
 import { ImportJob, ImportJobRequest } from '../mail/mail.models';
 import { CalendarShare, ShareCalendarRequest } from '../calendar/calendar.models';
 import { AddressBook, AddressBookShare } from '../contacts/contacts.models';
-import { AdminAiConfig, AdminEmbeddingsStatus } from '../ai/ai.models';
+import { AdminAiConfig, AdminEmbeddingsStatus, AdminAIProxyHost } from '../ai/ai.models';
 
 const API = '/api/v1/admin';
 
@@ -552,6 +552,25 @@ export class AdminApi {
   // it is on and can run, what it runs with, and the queue's standing.
   embeddingsStatus(): Promise<AdminEmbeddingsStatus> {
     return this.get(`/ai/embeddings`);
+  }
+
+  // --- the AI proxy's allowed destinations ---
+
+  // listAIProxyHosts answers with the deployment's allowed provider hosts and
+  // networks: where the assistant's forwarded completions may go.
+  listAIProxyHosts(): Promise<{ hosts: AdminAIProxyHost[] }> {
+    return this.get(`/ai/proxy-hosts`);
+  }
+
+  // addAIProxyHost allows one destination server-wide: a hostname, an
+  // address, or a network.
+  addAIProxyHost(entry: string): Promise<AdminAIProxyHost> {
+    return this.request('post', `/ai/proxy-hosts`, { entry }) as Promise<AdminAIProxyHost>;
+  }
+
+  // removeAIProxyHost withdraws one allowed destination.
+  removeAIProxyHost(id: number): Promise<void> {
+    return this.request('delete', `/ai/proxy-hosts/${id}`, null) as Promise<void>;
   }
 
   // --- custom themes ---

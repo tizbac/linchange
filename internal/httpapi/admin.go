@@ -328,6 +328,14 @@ func mountAdminRoutes(r chi.Router, s *Server) {
 	// The AI search index: whether it is on and can run, what it runs with,
 	// and where the queue stands. It carries no key and no mail.
 	r.Get("/ai/embeddings", s.handleAdminEmbeddingsStatus)
+
+	// The AI proxy's allowed destinations: the hosts and networks completions
+	// may be forwarded to, seeded with the major providers and extended here.
+	r.Route("/ai/proxy-hosts", func(r chi.Router) {
+		r.Get("/", s.handleListAIPProxyHosts)
+		r.Post("/", s.handleAddAIPProxyHost)
+		r.Delete("/{id}", s.handleRemoveAIPProxyHost)
+	})
 }
 
 // --- domains ---

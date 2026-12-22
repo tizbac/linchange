@@ -315,11 +315,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">146,149</context>
+          <context context-type="linenumber">148,151</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">110,113</context>
+          <context context-type="linenumber">113,116</context>
         </context-group>
       </trans-unit>
       <trans-unit id="adminWorkgroupManage.ai-key-set" datatype="html">
@@ -790,7 +790,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">205</context>
+          <context context-type="linenumber">208</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.thought" datatype="html">
@@ -843,7 +843,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">169,171</context>
+          <context context-type="linenumber">172,174</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.usePersonal" datatype="html">
@@ -854,113 +854,113 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">177,179</context>
+          <context context-type="linenumber">180,182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.personalHint" datatype="html">
-        <source> Your own endpoint: the key stays in this browser and is never sent to the linchange server. It takes precedence over the organization&apos;s assistant. Leave the key empty for an endpoint that needs none. </source>
+        <source> Your own endpoint: completions are forwarded to the provider by the linchange server, and your key is used for that request alone — the server never stores it. It takes precedence over the organization&apos;s assistant. Leave the key empty for an endpoint that needs none. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">117,119</context>
+          <context context-type="linenumber">117,121</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">81,84</context>
+          <context context-type="linenumber">82,86</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.provider" datatype="html">
         <source>Provider</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">122,124</context>
+          <context context-type="linenumber">124,126</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">86,88</context>
+          <context context-type="linenumber">89,91</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.providerOpenai" datatype="html">
         <source>OpenAI-compatible</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">127,128</context>
+          <context context-type="linenumber">129,130</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">91,92</context>
+          <context context-type="linenumber">94,95</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.providerAnthropic" datatype="html">
         <source>Anthropic</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">128,130</context>
+          <context context-type="linenumber">130,132</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">92,94</context>
+          <context context-type="linenumber">95,97</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.endpoint" datatype="html">
         <source>Endpoint URL (optional)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">132,134</context>
+          <context context-type="linenumber">134,136</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">96,98</context>
+          <context context-type="linenumber">99,101</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.model" datatype="html">
         <source>Model</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">153,155</context>
+          <context context-type="linenumber">155,157</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">117,119</context>
+          <context context-type="linenumber">120,122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.apiKey" datatype="html">
         <source>API key</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">162,164</context>
+          <context context-type="linenumber">164,166</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">126,128</context>
+          <context context-type="linenumber">129,131</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.saveKey" datatype="html">
         <source> Save </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">177,178</context>
+          <context context-type="linenumber">179,180</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">141,142</context>
+          <context context-type="linenumber">144,145</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.cancel" datatype="html">
         <source> Cancel </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">185,186</context>
+          <context context-type="linenumber">187,188</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">159,160</context>
+          <context context-type="linenumber">162,163</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiSection.untitled" datatype="html">
         <source>Untitled</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/ai/ai-section.component.ts</context>
-          <context context-type="linenumber">210</context>
+          <context context-type="linenumber">212</context>
         </context-group>
       </trans-unit>
       <trans-unit id="appAuth.title" datatype="html">
@@ -3918,49 +3918,49 @@
         <source> AI assistant </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">35,37</context>
+          <context context-type="linenumber">36,38</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.personalBadge" datatype="html">
         <source>Personal key</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">41,43</context>
+          <context context-type="linenumber">42,44</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.orgBadge" datatype="html">
         <source>Organization</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">47,50</context>
+          <context context-type="linenumber">48,51</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.settingsAria" datatype="html">
         <source>Assistant settings</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">53,54</context>
+          <context context-type="linenumber">54,55</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.closeAria" datatype="html">
         <source>Close the assistant</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">62,63</context>
+          <context context-type="linenumber">63,64</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.about" datatype="html">
         <source>About:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">74,75</context>
+          <context context-type="linenumber">75,76</context>
         </context-group>
       </trans-unit>
       <trans-unit id="aiAssistant.removeKey" datatype="html">
         <source> Remove </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/ai-assistant.component.ts</context>
-          <context context-type="linenumber">150,151</context>
+          <context context-type="linenumber">153,154</context>
         </context-group>
       </trans-unit>
       <trans-unit id="mail.mailboxes" datatype="html">

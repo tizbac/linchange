@@ -1,12 +1,17 @@
 import { AiChatEvent, AiSettings } from './ai.models';
 import { CLIENT_TOOL_DEFS } from './client-tools';
 
-// The personal endpoint: the browser talks to the provider directly, with the
-// user's own key, and runs the agent loop here — the tools execute against
-// the signed-in user's own session through the ordinary APIs, and the key
-// never travels to the linchange server. The protocol handling mirrors the
-// server's provider clients, event for event, so the chat UI cannot tell
+// The personal endpoint: the user configures it in the browser, and the
+// browser asks the linchange server to forward each completion to it — the
+// endpoint itself is usually a self-hosted address on a private network, and
+// those do not answer a browser's cross-origin request. The agent loop runs
+// here: the tools execute against the signed-in user's own session through the
+// ordinary APIs, and the key travels with each forwarded request to be used
+// for it alone — the server stores none of it. The protocol handling mirrors
+// the server's provider clients, event for event, so the chat UI cannot tell
 // which path an answer came from.
+
+const PROXY_URL = '/api/v1/ai/proxy';
 
 // DirectMessage is one turn of the agent conversation in canonical form —
 // the same shape the server's loop uses.
@@ -48,13 +53,13 @@ export const MaxToolRounds = 12;
 
 const defaultOpenAIBase = 'https://api.openai.com/v1';
 const defaultAnthropicBase = 'https://api.anthropic.com';
-const anthropicVersion = '2023-06-01';
 const anthropicMaxTokens = 4096;
 
 // runPersonalTurn drives one answer against the caller's own endpoint: it
-// streams the provider's output, executes the tool calls the model asks for
-// through the runner, feeds the results back, and streams again until the
-// model answers without tools or the bound is reached.
+// streams the provider's output through the server's forward, executes the
+// tool calls the model asks for through the runner, feeds the results back,
+// and streams again until the model answers without tools or the bound is
+// reached. The token is the caller's session: the forward is theirs to use.
 export async function runPersonalTurn(
   settings: AiSettings,
   system: string,
@@ -62,6 +67,7 @@ export async function runPersonalTurn(
   prompt: string,
   tools: { run(name: string, args: Record<string, unknown>): Promise<string> },
   onEvent: (ev: StreamEvent) => void,
+  token: string,
 ): Promise<void> {
   const msgs: DirectMessage[] = [
     ...history,
@@ -75,7 +81,7 @@ export async function runPersonalTurn(
     }
     onEvent({ type: 'leg' });
     const calls: DirectToolCall[] = [];
-    await stream(settings, system, msgs, (ev) => {
+    await stream(settings, system, msgs, token, (ev) => {
       if (ev.type === 'tool_call' && ev.name) {
         calls.push({ id: ev.id ?? '', name: ev.name, arguments: ev.arguments ?? '' });
       }
@@ -104,13 +110,6 @@ export async function runPersonalTurn(
 
 // --- the OpenAI-compatible dialect -------------------------------------------
 
-function openAIEndpoint(base: string): string {
-  const trimmed = (base || '').trim() || defaultOpenAIBase;
-  const clean = trimmed.replace(/\/+$/, '');
-  if (clean.endsWith('/chat/completions')) return clean;
-  return clean + '/chat/completions';
-}
-
 function openAIMessages(
   system: string,
   msgs: DirectMessage[],
@@ -137,10 +136,42 @@ function openAIMessages(
   return out;
 }
 
+// postProxy sends one completion to the server's forward, which passes it to
+// the endpoint the user configured and streams the answer back in the
+// provider's own dialect. The settings ride the request and are used for it
+// alone: the server stores none of them.
+async function postProxy(
+  provider: string,
+  settings: AiSettings,
+  body: Record<string, unknown>,
+  token: string,
+): Promise<Response> {
+  // The server forwards to the address it is given; an unset one means the
+  // provider's own default, resolved here so the forward has an address.
+  const base =
+    (settings.baseUrl ?? '').trim() ||
+    (provider === 'anthropic' ? defaultAnthropicBase : defaultOpenAIBase);
+  return fetch(PROXY_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      provider,
+      baseUrl: base,
+      apiKey: settings.apiKey ?? '',
+      request: body,
+    }),
+  });
+}
+
 async function streamOpenAI(
   settings: AiSettings,
   system: string,
   msgs: DirectMessage[],
+  token: string,
   emit: (ev: StreamEvent) => void,
 ): Promise<void> {
   const body: Record<string, unknown> = {
@@ -152,14 +183,7 @@ async function streamOpenAI(
       function: { name: t.name, description: t.description, parameters: t.parameters },
     })),
   };
-  const res = await fetch(openAIEndpoint(settings.baseUrl), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${settings.apiKey}`,
-    },
-    body: JSON.stringify(body),
-  });
+  const res = await postProxy('openai', settings, body, token);
   if (!res.ok || !res.body) {
     await throwProviderError(res);
     return; // throwProviderError always throws; the return keeps the types honest
@@ -211,14 +235,6 @@ async function streamOpenAI(
 
 // --- the Anthropic dialect -----------------------------------------------------
 
-function anthropicEndpoint(base: string): string {
-  const trimmed = (base || '').trim() || defaultAnthropicBase;
-  const clean = trimmed.replace(/\/+$/, '');
-  if (clean.endsWith('/messages')) return clean;
-  if (clean.endsWith('/v1')) return clean + '/messages';
-  return clean + '/v1/messages';
-}
-
 // anthropicMessages converts the canonical conversation into the Anthropic
 // dialect: tool results are user messages carrying tool_result blocks, and
 // consecutive results merge into one message, because the API insists on
@@ -268,6 +284,7 @@ async function streamAnthropic(
   settings: AiSettings,
   system: string,
   msgs: DirectMessage[],
+  token: string,
   emit: (ev: StreamEvent) => void,
 ): Promise<void> {
   const body: Record<string, unknown> = {
@@ -282,18 +299,7 @@ async function streamAnthropic(
     })),
   };
   if (system.trim()) body['system'] = system;
-  const res = await fetch(anthropicEndpoint(settings.baseUrl), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': settings.apiKey,
-      'anthropic-version': anthropicVersion,
-      // The browser is a first-class client of the Anthropic API only with
-      // this header; without it the API refuses the cross-origin call.
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify(body),
-  });
+  const res = await postProxy('anthropic', settings, body, token);
   if (!res.ok || !res.body) {
     await throwProviderError(res);
     return; // throwProviderError always throws; the return keeps the types honest
