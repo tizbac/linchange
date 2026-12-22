@@ -80,6 +80,7 @@ import { AiProvider, AiSettings } from '../core/ai/ai.models';
           <p class="text-xs text-slate-600" i18n="@@aiAssistant.personalHint">
             Your own endpoint: the key stays in this browser and is never sent to the
             linchange server. It takes precedence over the organization's assistant.
+            Leave the key empty for an endpoint that needs none.
           </p>
           <label class="block text-xs font-medium text-slate-600">
             <span i18n="@@aiAssistant.provider">Provider</span>
@@ -227,8 +228,8 @@ export class AiAssistantComponent implements OnInit {
   protected savePersonal(): void {
     const model = this.formModel.trim();
     const apiKey = this.formApiKey.trim();
-    if (!model || !apiKey) {
-      this.chat.error.set('a model and an API key are required');
+    if (!model) {
+      this.chat.error.set('a model is required');
       return;
     }
     const settings: AiSettings = {

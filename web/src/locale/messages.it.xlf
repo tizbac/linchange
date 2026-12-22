@@ -6588,8 +6588,8 @@ carol@esterno.example</target></trans-unit>
         <target>Riguardo:</target>
       </trans-unit>
       <trans-unit id="aiAssistant.personalHint" datatype="html">
-        <source> Your own endpoint: the key stays in this browser and is never sent to the linchange server. It takes precedence over the organization&apos;s assistant. </source>
-        <target> Il tuo endpoint: la chiave resta in questo browser e non viene mai inviata al server linchange. Ha la priorità sull'assistente dell'organizzazione. </target>
+        <source> Your own endpoint: the key stays in this browser and is never sent to the linchange server. It takes precedence over the organization&apos;s assistant. Leave the key empty for an endpoint that needs none. </source>
+        <target> Il tuo endpoint: la chiave resta in questo browser e non viene mai inviata al server linchange. Ha la priorità sull'assistente dell'organizzazione. Lascia la chiave vuota per un endpoint che non ne richiede nessuna. </target>
       </trans-unit>
       <trans-unit id="aiAssistant.provider" datatype="html">
         <source>Provider</source>

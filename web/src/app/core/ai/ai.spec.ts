@@ -46,13 +46,26 @@ describe('PersonalAiService', () => {
   it('treats a corrupted or incomplete entry as absent', () => {
     localStorage.setItem('linchange.ai.personal.v1', '{oops');
     expect(new PersonalAiService().get()).toBeNull();
-    // A provider and a model but no key is not a configuration: the assistant
-    // must ask for the key again, not half-work with it.
+    // A provider and a model but no key field at all is not a configuration:
+    // the assistant must ask for the settings again, not half-work with them.
     localStorage.setItem(
       'linchange.ai.personal.v1',
       JSON.stringify({ provider: 'openai', model: 'm' }),
     );
     expect(new PersonalAiService().get()).toBeNull();
+  });
+
+  it('accepts an empty key for an endpoint that needs none', () => {
+    // A self-hosted endpoint on a private network answers without a key: an
+    // explicitly empty one is a configuration, not an incomplete entry.
+    const svc = new PersonalAiService();
+    svc.set({ provider: 'openai', baseUrl: 'http://gateway.test/v1', model: 'm', apiKey: '' });
+    expect(svc.get()).toEqual({
+      provider: 'openai',
+      baseUrl: 'http://gateway.test/v1',
+      model: 'm',
+      apiKey: '',
+    });
   });
 });
 

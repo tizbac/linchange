@@ -12,14 +12,16 @@ const STORAGE_KEY = 'linchange.ai.personal.v1';
 export class PersonalAiService {
   // get returns the stored configuration, or null when there is none or the
   // stored one is incomplete. A corrupted entry is treated as absent rather
-  // than surfacing an error over a feature that is optional by nature.
+  // than surfacing an error over a feature that is optional by nature. The
+  // key may be empty — a self-hosted endpoint on a private network answers
+  // without one — but a stored entry without the field at all is incomplete.
   get(): AiSettings | null {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<AiSettings>;
       if (parsed.provider !== 'openai' && parsed.provider !== 'anthropic') return null;
-      if (!parsed.apiKey || !parsed.model) return null;
+      if (typeof parsed.apiKey !== 'string' || !parsed.model) return null;
       return {
         provider: parsed.provider,
         baseUrl: parsed.baseUrl ?? '',
