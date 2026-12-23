@@ -10,14 +10,15 @@ import { errorMessage } from '../core/http-error';
     <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Notifications</h1>
-          <p class="mt-1 text-sm text-slate-500">New mail, poll invitations and other activity.</p>
+          <h1 class="text-2xl font-semibold tracking-tight text-slate-900" i18n="@@notifPage.title">Notifications</h1>
+          <p class="mt-1 text-sm text-slate-500" i18n="@@notifPage.subtitle">New mail, poll invitations and other activity.</p>
         </div>
         <button
           type="button"
           (click)="markAllRead()"
           [disabled]="unread() === 0"
           class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+        i18n="@@notifPage.markAllRead"
         >Mark all read</button>
       </header>
 
@@ -26,10 +27,10 @@ import { errorMessage } from '../core/http-error';
       }
 
       @if (loading()) {
-        <p class="mt-4 text-sm text-slate-500">Loading notifications…</p>
+        <p class="mt-4 text-sm text-slate-500" i18n="@@notifPage.loading">Loading notifications…</p>
       } @else if (items().length === 0) {
         <div class="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p class="text-sm text-slate-500">You are all caught up.</p>
+          <p class="text-sm text-slate-500" i18n="@@notifPage.empty">You are all caught up.</p>
         </div>
       } @else {
         <ul class="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -43,9 +44,9 @@ import { errorMessage } from '../core/http-error';
               </button>
               <div class="flex shrink-0 items-center gap-2">
                 @if (!n.read) {
-                  <button type="button" (click)="markRead(n)" class="text-xs font-medium text-brand-700 hover:underline">Mark read</button>
+                  <button type="button" (click)="markRead(n)" class="text-xs font-medium text-brand-700 hover:underline" i18n="@@notifPage.markRead">Mark read</button>
                 }
-                <button type="button" (click)="remove(n)" class="text-xs font-medium text-rose-600 hover:underline">Delete</button>
+                <button type="button" (click)="remove(n)" class="text-xs font-medium text-rose-600 hover:underline" i18n="@@notifPage.delete">Delete</button>
               </div>
             </li>
           }

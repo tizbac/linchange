@@ -108,8 +108,8 @@ function flattenFolders(folders: Folder[]): Folder[] {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, RouterLink, MailIcon, MailReaderComponent, MailComposeComponent],
   template: `
-    <div class="flex h-[calc(100vh-53px)] min-h-0 bg-slate-50">
-      <aside class="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
+    <div class="flex h-[calc(100vh-53px)] min-h-0 overflow-hidden bg-slate-50">
+      <aside class="hidden w-56 shrink-0 flex-col border-r border-slate-200 bg-white md:flex lg:w-64">
         <div class="border-b border-slate-200 p-3">
           <button
             class="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-brand-700"
@@ -295,7 +295,23 @@ function flattenFolders(folders: Folder[]): Folder[] {
         </div>
       </aside>
 
-      <section class="flex w-96 min-w-72 shrink-0 flex-col border-r border-slate-200 bg-white">
+      <section class="flex w-full min-w-0 shrink-0 flex-col border-r border-slate-200 bg-white md:w-72 lg:w-96" [class.mail-mobile-hide]="selection().kind !== 'none' || composeOpen()">
+        <div class="flex items-center gap-2 border-b border-slate-200 px-3 py-2 md:hidden">
+          <select
+            class="mail-select min-w-0 flex-1"
+            [value]="selectedFolderId() ?? ''"
+            (change)="onMobileFolderChange($event)"
+            aria-label="Mailbox"
+            i18n-aria-label="@@mail.mailbox"
+          >
+            @for (f of sortedFolders(); track f.id) {
+              <option [value]="f.id">{{ folderLabel(f) }}</option>
+            }
+          </select>
+          <button type="button" class="mail-btn shrink-0" (click)="compose()">
+            <app-mail-icon name="send" /> <span i18n="@@mail.newMessage">New message</span>
+          </button>
+        </div>
         <div class="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
           <h2 class="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
             {{ listTitle() }}
@@ -596,34 +612,36 @@ function flattenFolders(folders: Folder[]): Folder[] {
         </div>
       }
 
-      @if (composeOpen()) {
-        <!-- The composer takes the right pane; the folders and the list stay.
-             @defer keeps the composer's rich-text engine and its dependencies
-             out of the mail view's bundle until the user actually composes, and
-             the @for key recreates a clean composer when one is already open. -->
-        @defer (on immediate) {
-          @for (c of [composeNonce()]; track c) {
-            <app-mail-compose [paneMode]="true" (closed)="composeOpen.set(false)" />
+      <div class="flex min-h-0 min-w-0 flex-1" [class.mail-mobile-hide]="selection().kind === 'none' && !composeOpen()">
+        @if (composeOpen()) {
+          <!-- The composer takes the right pane; the folders and the list stay.
+               @defer keeps the composer's rich-text engine and its dependencies
+               out of the mail view's bundle until the user actually composes, and
+               the @for key recreates a clean composer when one is already open. -->
+          @defer (on immediate) {
+            @for (c of [composeNonce()]; track c) {
+              <app-mail-compose [paneMode]="true" (closed)="composeOpen.set(false)" />
+            }
+          } @placeholder {
+            <div class="flex min-h-0 min-w-0 flex-1 items-center justify-center text-sm text-slate-400">
+              <span i18n="@@mail.compose-loading">Loading composer…</span>
+            </div>
+          } @error {
+            <div class="flex min-h-0 min-w-0 flex-1 items-center justify-center text-sm text-rose-500">
+              <span i18n="@@mail.compose-load-error">The composer could not be loaded.</span>
+            </div>
           }
-        } @placeholder {
-          <div class="flex min-h-0 min-w-0 flex-1 items-center justify-center text-sm text-slate-400">
-            <span i18n="@@mail.compose-loading">Loading composer…</span>
-          </div>
-        } @error {
-          <div class="flex min-h-0 min-w-0 flex-1 items-center justify-center text-sm text-rose-500">
-            <span i18n="@@mail.compose-load-error">The composer could not be loaded.</span>
-          </div>
+        } @else {
+          <app-mail-reader
+            [selection]="selection()"
+            [folders]="moveTargets()"
+            [mailboxOwner]="owner()"
+            (changed)="refreshAll()"
+            (closed)="onReaderClosed()"
+            (compose)="openComposer($event)"
+          />
         }
-      } @else {
-        <app-mail-reader
-          [selection]="selection()"
-          [folders]="moveTargets()"
-          [mailboxOwner]="owner()"
-          (changed)="refreshAll()"
-          (closed)="onReaderClosed()"
-          (compose)="openComposer($event)"
-        />
-      }
+      </div>
 
       @if (folderFormOpen()) {
         <div
@@ -743,6 +761,11 @@ function flattenFolders(folders: Folder[]): Folder[] {
         border-color: #334155;
         background: #1e293b;
         color: #cbd5e1;
+      }
+      @media (max-width: 767px) {
+        .mail-mobile-hide {
+          display: none !important;
+        }
       }
     `,
   ],
@@ -1178,6 +1201,12 @@ export class MailComponent implements OnInit, OnDestroy {
     this.searchQuery.set(null);
     this.selectedIds.set([]);
     void this.loadList(true);
+  }
+
+  protected onMobileFolderChange(event: Event): void {
+    const id = Number((event.target as HTMLSelectElement).value);
+    const folder = this.sortedFolders().find((f) => f.id === id);
+    if (folder) this.selectFolder(folder);
   }
 
   protected openMessage(m: MessageSummary): void {

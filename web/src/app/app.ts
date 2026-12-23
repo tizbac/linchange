@@ -35,6 +35,7 @@ export class App implements OnInit {
   private readonly notificationsApi = inject(NotificationsApi);
   protected readonly ready = signal(false);
   protected readonly menuOpen = signal(false);
+  protected readonly navMenuOpen = signal(false);
   protected readonly notifications = signal<AppNotification[]>([]);
   protected readonly unread = signal(0);
   protected readonly notifOpen = signal(false);
@@ -49,6 +50,15 @@ export class App implements OnInit {
   // The locale the app was built for. Angular's i18n is compile-time, so
   // switching means loading the other build rather than swapping strings.
   protected readonly locale = inject(LOCALE_ID);
+  // The primary navigation links that collapse into a menu icon when the
+  // viewport is too narrow to show the whole row without overflowing.
+  protected readonly collapsibleNav = [
+    { key: 'mail', path: '/mail', label: $localize`:@@nav.mailMenu:Mail` },
+    { key: 'files', path: '/files', label: $localize`:@@nav.filesMenu:Files` },
+    { key: 'calendar', path: '/calendar', label: $localize`:@@nav.calendarMenu:Calendar` },
+    { key: 'contacts', path: '/contacts', label: $localize`:@@nav.contactsMenu:Contacts` },
+    { key: 'meetings', path: '/meetings', label: $localize`:@@nav.meetingsMenu:Meetings` },
+  ];
 
   constructor() {
     // The page's own locale, not the browser's, is what dates in mail and
@@ -64,6 +74,7 @@ export class App implements OnInit {
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) {
         this.fullScreen.set(isFullScreen(event.urlAfterRedirects));
+        this.navMenuOpen.set(false);
         if (this.auth.isAuthenticated()) void this.loadNotifications();
       }
     });
@@ -131,6 +142,7 @@ export class App implements OnInit {
   protected toggleNotifications(event: Event): void {
     event.stopPropagation();
     this.menuOpen.set(false);
+    this.navMenuOpen.set(false);
     this.notifOpen.update((open) => !open);
     if (this.notifOpen()) void this.loadNotifications();
   }
@@ -194,7 +206,16 @@ export class App implements OnInit {
 
   protected toggleMenu(event: Event): void {
     event.stopPropagation();
+    this.navMenuOpen.set(false);
+    this.notifOpen.set(false);
     this.menuOpen.update((open) => !open);
+  }
+
+  protected toggleNavMenu(event: Event): void {
+    event.stopPropagation();
+    this.menuOpen.set(false);
+    this.notifOpen.set(false);
+    this.navMenuOpen.update((open) => !open);
   }
 
   // A click anywhere else, or Escape, closes the account menu. The menu's own
@@ -203,12 +224,14 @@ export class App implements OnInit {
   protected closeMenu(): void {
     this.menuOpen.set(false);
     this.notifOpen.set(false);
+    this.navMenuOpen.set(false);
   }
 
   @HostListener('document:keydown.escape')
   protected closeMenuOnEscape(): void {
     this.menuOpen.set(false);
     this.notifOpen.set(false);
+    this.navMenuOpen.set(false);
   }
 
   protected initials(): string {

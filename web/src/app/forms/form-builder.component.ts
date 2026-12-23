@@ -23,9 +23,9 @@ import { errorMessage } from '../core/http-error';
     <main class="mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <a routerLink="/apps/forms" class="text-sm font-medium text-brand-700 hover:underline">← Forms</a>
+          <a routerLink="/apps/forms" class="text-sm font-medium text-brand-700 hover:underline" i18n="@@formBuilder.back">← Forms</a>
           <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-            {{ isNew() ? 'New form' : 'Edit form' }}
+            {{ pageTitle() }}
           </h1>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -33,7 +33,7 @@ import { errorMessage } from '../core/http-error';
             <a
               [routerLink]="['/apps/forms', f.id, 'fill']"
               class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >Open form</a>
+             i18n="@@formBuilder.openForm">Open form</a>
           }
           @if (canEdit()) {
             <button
@@ -42,7 +42,7 @@ import { errorMessage } from '../core/http-error';
               [disabled]="busy()"
               class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {{ busy() ? 'Saving…' : 'Save form' }}
+              {{ saveLabel() }}
             </button>
           }
         </div>
@@ -52,32 +52,33 @@ import { errorMessage } from '../core/http-error';
         <p class="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error() }}</p>
       }
       @if (saved()) {
-        <p class="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Form saved.</p>
+        <p class="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" i18n="@@formBuilder.saved">Form saved.</p>
       }
 
       @if (loading()) {
-        <p class="mt-4 text-sm text-slate-500">Loading form…</p>
+        <p class="mt-4 text-sm text-slate-500" i18n="@@formBuilder.loading">Loading form…</p>
       } @else {
         <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <label class="block text-sm font-medium text-slate-700">
-            Title
+            <span i18n="@@formBuilder.titleLabel">Title</span>
             <input
               type="text"
               [value]="title()"
               (input)="title.set($any($event.target).value)"
               [disabled]="!canEdit()"
-              placeholder="Untitled form"
+              placeholder="Untitled form" i18n-placeholder="@@formBuilder.titlePlaceholder"
               class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 disabled:bg-slate-50"
             />
           </label>
           <div class="mt-4">
-            <p class="text-sm font-medium text-slate-700">Description</p>
-            <p class="mt-0.5 text-xs text-slate-500">Rich text shown at the top of the form.</p>
+            <p class="text-sm font-medium text-slate-700" i18n="@@formBuilder.descriptionLabel">Description</p>
+            <p class="mt-0.5 text-xs text-slate-500" i18n="@@formBuilder.descriptionHint">Rich text shown at the top of the form.</p>
             <div class="mt-2 overflow-hidden rounded-xl border border-slate-200">
               @if (canEdit()) {
                 <app-rich-text-editor
                   [html]="description()"
-                  [placeholder]="'Explain what this form is for…'"
+                  placeholder="Explain what this form is for…"
+                  i18n-placeholder="@@formBuilder.descriptionPlaceholder"
                   (htmlChange)="description.set($event)"
                 />
               } @else {
@@ -90,9 +91,9 @@ import { errorMessage } from '../core/http-error';
         <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-semibold text-slate-900">Fields</h2>
+              <h2 class="text-base font-semibold text-slate-900" i18n="@@formBuilder.fields">Fields</h2>
               <p class="mt-0.5 text-xs text-slate-500">
-                Added fields become new columns; deleted fields keep their old column and existing answers.
+                <span i18n="@@formBuilder.fieldsHint">Added fields become new columns; deleted fields keep their old column and existing answers.</span>
               </p>
             </div>
             @if (canEdit()) {
@@ -101,12 +102,12 @@ import { errorMessage } from '../core/http-error';
                   type="button"
                   (click)="addField()"
                   class="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
-                >+ Add field</button>
+                 i18n="@@formBuilder.addField">+ Add field</button>
                 <button
                   type="button"
                   (click)="addSection()"
                   class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >+ Add section</button>
+                 i18n="@@formBuilder.addSection">+ Add section</button>
               </div>
             }
           </div>
@@ -117,20 +118,20 @@ import { errorMessage } from '../core/http-error';
                 <div class="flex flex-wrap items-start gap-3">
                   <div class="min-w-0 flex-1">
                     <label class="block text-xs font-medium text-slate-500">
-                      Field name
+                      <span i18n="@@formBuilder.fieldName">Field name</span>
                       <input
                         type="text"
                         [value]="f.name"
                         (input)="updateField(i, { name: $any($event.target).value })"
                         [disabled]="!canEdit()"
-                        placeholder="Question or column name"
+                        placeholder="Question or column name" i18n-placeholder="@@formBuilder.fieldNamePlaceholder"
                         class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 disabled:bg-slate-100"
                       />
                     </label>
                   </div>
                   <div class="w-48">
                     <label class="block text-xs font-medium text-slate-500">
-                      Type
+                      <span i18n="@@formBuilder.typeLabel">Type</span>
                       <select
                         [value]="f.type"
                         (change)="updateField(i, { type: $any($event.target).value })"
@@ -153,13 +154,13 @@ import { errorMessage } from '../core/http-error';
                           [disabled]="!canEdit()"
                           class="h-4 w-4 rounded border-slate-300 text-brand-600"
                         />
-                        Required
+                        <span i18n="@@formBuilder.required">Required</span>
                       </label>
                     }
                     @if (canEdit()) {
-                      <button type="button" (click)="moveField(i, -1)" [disabled]="i === 0" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600 disabled:opacity-30" title="Move up">↑</button>
-                      <button type="button" (click)="moveField(i, 1)" [disabled]="i === fields().length - 1" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600 disabled:opacity-30" title="Move down">↓</button>
-                      <button type="button" (click)="removeField(i)" class="rounded border border-rose-200 bg-white px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50">Delete</button>
+                      <button type="button" (click)="moveField(i, -1)" [disabled]="i === 0" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600 disabled:opacity-30" title="Move up" i18n-title="@@formBuilder.moveUp">↑</button>
+                      <button type="button" (click)="moveField(i, 1)" [disabled]="i === fields().length - 1" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600 disabled:opacity-30" title="Move down" i18n-title="@@formBuilder.moveDown">↓</button>
+                      <button type="button" (click)="removeField(i)" class="rounded border border-rose-200 bg-white px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50" i18n="@@formBuilder.deleteField">Delete</button>
                     }
                   </div>
                 </div>
@@ -167,7 +168,7 @@ import { errorMessage } from '../core/http-error';
                 <div class="mt-3 grid gap-3 sm:grid-cols-2">
                   @if (f.type !== 'section') {
                     <label class="block text-xs font-medium text-slate-500">
-                      Placeholder
+                      <span i18n="@@formBuilder.placeholderLabel">Placeholder</span>
                       <input
                         type="text"
                         [value]="f.placeholder"
@@ -178,7 +179,7 @@ import { errorMessage } from '../core/http-error';
                     </label>
                   }
                   <label class="block text-xs font-medium text-slate-500" [class.sm:col-span-2]="f.type === 'section'">
-                    {{ f.type === 'section' ? 'Section description' : 'Help text' }}
+                    {{ fieldHelpLabel(f) }}
                     <input
                       type="text"
                       [value]="f.helpText"
@@ -191,42 +192,42 @@ import { errorMessage } from '../core/http-error';
 
                 @if (f.type !== 'section' && canEdit() && conditionTargets(f).length > 0) {
                   <div class="mt-3 rounded-lg border border-slate-200 bg-white p-3">
-                    <p class="text-xs font-medium text-slate-500">Conditional display</p>
+                    <p class="text-xs font-medium text-slate-500" i18n="@@formBuilder.conditionalDisplay">Conditional display</p>
                     <div class="mt-2 flex flex-wrap items-end gap-2">
-                      <label class="block text-xs font-medium text-slate-500">Show this field only if
+                      <label class="block text-xs font-medium text-slate-500"><span i18n="@@formBuilder.showIf">Show this field only if</span>
                         <select
                           [value]="f.condition?.fieldId ?? 0"
                           (change)="setConditionTarget(i, +$any($event.target).value)"
                           class="mt-1 block rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
                         >
-                          <option [value]="0">Always show</option>
+                          <option [value]="0" i18n="@@formBuilder.alwaysShow">Always show</option>
                           @for (target of conditionTargets(f); track target.id) {
-                            <option [value]="target.id">{{ target.name || 'Untitled field' }}</option>
+                            <option [value]="target.id">{{ target.name || untitledField() }}</option>
                           }
                         </select>
                       </label>
                       @if (f.condition) {
                         @if (conditionTarget(f); as target) {
-                          <label class="block text-xs font-medium text-slate-500">Condition
+                          <label class="block text-xs font-medium text-slate-500"><span i18n="@@formBuilder.condition">Condition</span>
                             <select
                               [value]="f.condition.operator"
                               (change)="setConditionOperator(i, $any($event.target).value)"
                               class="mt-1 block rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
                             >
                               @if (target.type === 'checkbox') {
-                                <option value="checked">is checked</option>
-                                <option value="unchecked">is not checked</option>
+                                <option value="checked" i18n="@@formBuilder.condChecked">is checked</option>
+                                <option value="unchecked" i18n="@@formBuilder.condUnchecked">is not checked</option>
                               } @else if (target.type === 'checkboxes') {
-                                <option value="includes">includes</option>
-                                <option value="not_includes">does not include</option>
+                                <option value="includes" i18n="@@formBuilder.condIncludes">includes</option>
+                                <option value="not_includes" i18n="@@formBuilder.condNotIncludes">does not include</option>
                               } @else {
-                                <option value="equals">equals</option>
-                                <option value="not_equals">does not equal</option>
+                                <option value="equals" i18n="@@formBuilder.condEquals">equals</option>
+                                <option value="not_equals" i18n="@@formBuilder.condNotEquals">does not equal</option>
                               }
                             </select>
                           </label>
                           @if (target.type !== 'checkbox') {
-                            <label class="block text-xs font-medium text-slate-500">Option
+                            <label class="block text-xs font-medium text-slate-500"><span i18n="@@formBuilder.optionLabel">Option</span>
                               <select
                                 [value]="f.condition.value ?? ''"
                                 (change)="setConditionValue(i, $any($event.target).value)"
@@ -246,7 +247,7 @@ import { errorMessage } from '../core/http-error';
 
                 @if (isChoice(f.type)) {
                   <label class="mt-3 block text-xs font-medium text-slate-500">
-                    Options (one per line)
+                    <span i18n="@@formBuilder.optionsLabel">Options (one per line)</span>
                     <textarea
                       rows="3"
                       [value]="optionsText(f)"
@@ -259,7 +260,7 @@ import { errorMessage } from '../core/http-error';
                 @if (hasRange(f.type)) {
                   <div class="mt-3 flex flex-wrap items-end gap-3">
                     <label class="block text-xs font-medium text-slate-500">
-                      Min
+                      <span i18n="@@formBuilder.min">Min</span>
                       <input
                         type="number"
                         [value]="setting(f, 'min') ?? (f.type === 'rating' ? 1 : 1)"
@@ -269,7 +270,7 @@ import { errorMessage } from '../core/http-error';
                       />
                     </label>
                     <label class="block text-xs font-medium text-slate-500">
-                      Max
+                      <span i18n="@@formBuilder.max">Max</span>
                       <input
                         type="number"
                         [value]="setting(f, 'max') ?? (f.type === 'rating' ? 5 : 10)"
@@ -286,12 +287,12 @@ import { errorMessage } from '../core/http-error';
         </section>
 
         <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 class="text-base font-semibold text-slate-900">Sharing and responses</h2>
+          <h2 class="text-base font-semibold text-slate-900" i18n="@@formBuilder.sharingTitle">Sharing and responses</h2>
 
           @if (isNew()) {
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
               <label class="block text-sm font-medium text-slate-700">
-                Output folder in Files
+                <span i18n="@@formBuilder.outputFolder">Output folder in Files</span>
                 <select
                   [value]="targetFolderId()"
                   (change)="targetFolderId.set(+$any($event.target).value)"
@@ -303,38 +304,38 @@ import { errorMessage } from '../core/http-error';
                 </select>
               </label>
               <label class="block text-sm font-medium text-slate-700">
-                Output file name
+                <span i18n="@@formBuilder.outputFileName">Output file name</span>
                 <input
                   type="text"
                   [value]="outputName()"
                   (input)="outputName.set($any($event.target).value)"
-                  placeholder="form-responses.xlsx"
+                  placeholder="form-responses.xlsx" i18n-placeholder="@@formBuilder.outputFileNamePlaceholder"
                   class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </label>
               <label class="block text-sm font-medium text-slate-700">
-                Output format
+                <span i18n="@@formBuilder.outputFormat">Output format</span>
                 <select
                   [value]="format()"
                   (change)="format.set($any($event.target).value)"
                   class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 >
-                  <option value="xlsx">Excel workbook (.xlsx)</option>
-                  <option value="csv">CSV (.csv)</option>
+                  <option value="xlsx" i18n="@@formBuilder.formatXlsx">Excel workbook (.xlsx)</option>
+                  <option value="csv" i18n="@@formBuilder.formatCsv">CSV (.csv)</option>
                 </select>
               </label>
             </div>
           } @else if (form(); as f) {
             @if (f.accessLevel === 'owner') {
               <div class="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-sm">
-                <span class="font-medium text-slate-700">Output file:</span>
+                <span class="font-medium text-slate-700" i18n="@@formBuilder.outputFileLabel">Output file:</span>
                 @if (f.outputFileUrl) {
                   <a [href]="f.outputFileUrl" class="font-medium text-brand-700 hover:underline">{{ f.outputName }}</a>
                 } @else {
                   <span class="text-slate-500">{{ f.outputName }}</span>
                 }
                 <span class="text-xs text-slate-400">{{ (f.format ?? '').toUpperCase() }}</span>
-                <span class="text-xs text-slate-500">{{ f.submissionCount ?? 0 }} responses</span>
+                <span class="text-xs text-slate-500">{{ responseCount(f.submissionCount ?? 0) }}</span>
               </div>
             }
           }
@@ -348,13 +349,13 @@ import { errorMessage } from '../core/http-error';
                   (change)="publicEnabled.set($any($event.target).checked)"
                   class="h-4 w-4 rounded border-slate-300 text-brand-600"
                 />
-                Public link enabled (unauthenticated visitors must solve a captcha)
+                <span i18n="@@formBuilder.publicLinkEnabled">Public link enabled (unauthenticated visitors must solve a captcha)</span>
               </label>
               @if (!isNew() && form()?.publicToken) {
                 <div class="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2">
                   <code class="min-w-0 flex-1 truncate text-xs text-slate-700">{{ publicUrl() }}</code>
                   <button type="button" (click)="copy(publicUrl())" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                    {{ copied() === publicUrl() ? 'Copied' : 'Copy' }}
+                    {{ copied() === publicUrl() ? copiedLabel() : copyLabel() }}
                   </button>
                 </div>
               }
@@ -365,10 +366,10 @@ import { errorMessage } from '../core/http-error';
                   (change)="limitOnePerUser.set($any($event.target).checked)"
                   class="h-4 w-4 rounded border-slate-300 text-brand-600"
                 />
-                Limit to one submission per signed-in user (on by default)
+                <span i18n="@@formBuilder.limitOne">Limit to one submission per signed-in user (on by default)</span>
               </label>
               <label class="flex flex-wrap items-center gap-2 text-sm text-slate-700">
-                Submissions per IP for unauthenticated users
+                <span i18n="@@formBuilder.ipLimit">Submissions per IP for unauthenticated users</span>
                 <input
                   type="number"
                   min="0"
@@ -376,32 +377,32 @@ import { errorMessage } from '../core/http-error';
                   (input)="ipLimit.set(+$any($event.target).value)"
                   class="w-24 rounded-lg border border-slate-300 px-2 py-1 text-sm"
                 />
-                <span class="text-xs text-slate-400">0 = unlimited</span>
+                <span class="text-xs text-slate-400" i18n="@@formBuilder.unlimited">0 = unlimited</span>
               </label>
             </div>
           }
 
           @if (!isNew() && canManage()) {
             <div class="mt-5 border-t border-slate-100 pt-4">
-              <h3 class="text-sm font-semibold text-slate-800">Share with people and groups</h3>
+              <h3 class="text-sm font-semibold text-slate-800" i18n="@@formBuilder.shareTitle">Share with people and groups</h3>
               <p class="mt-0.5 text-xs text-slate-500">
-                Fill: view and submit · Edit: also change the form · Manage: also manage shares and read responses.
+                <span i18n="@@formBuilder.shareHint">Fill: view and submit · Edit: also change the form · Manage: also manage shares and read responses.</span>
               </p>
               <div class="mt-3 flex flex-wrap items-end gap-2">
                 <label class="block text-xs font-medium text-slate-500">
-                  Share with
+                  <span i18n="@@formBuilder.shareWith">Share with</span>
                   <select
                     [value]="shareKind()"
                     (change)="shareKind.set($any($event.target).value)"
                     class="mt-1 block rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
                   >
-                    <option value="user">Local user</option>
-                    <option value="group">Organization group</option>
+                    <option value="user" i18n="@@formBuilder.localUser">Local user</option>
+                    <option value="group" i18n="@@formBuilder.organizationGroup">Organization group</option>
                   </select>
                 </label>
                 @if (shareKind() === 'user') {
                   <label class="block min-w-52 flex-1 text-xs font-medium text-slate-500">
-                    Email address
+                    <span i18n="@@formBuilder.emailAddress">Email address</span>
                     <input
                       type="email"
                       [value]="shareAddress()"
@@ -412,13 +413,13 @@ import { errorMessage } from '../core/http-error';
                   </label>
                 } @else {
                   <label class="block min-w-52 flex-1 text-xs font-medium text-slate-500">
-                    Group
+                    <span i18n="@@formBuilder.group">Group</span>
                     <select
                       [value]="shareGroupId()"
                       (change)="shareGroupId.set(+$any($event.target).value)"
                       class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
                     >
-                      <option [value]="0">Choose a group…</option>
+                      <option [value]="0" i18n="@@formBuilder.chooseGroup">Choose a group…</option>
                       @for (g of groups(); track g.id) {
                         <option [value]="g.id">{{ g.name }}</option>
                       }
@@ -426,15 +427,15 @@ import { errorMessage } from '../core/http-error';
                   </label>
                 }
                 <label class="block text-xs font-medium text-slate-500">
-                  Permission
+                  <span i18n="@@formBuilder.permission">Permission</span>
                   <select
                     [value]="shareLevel()"
                     (change)="shareLevel.set($any($event.target).value)"
                     class="mt-1 block rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
                   >
-                    <option value="fill">Fill</option>
-                    <option value="edit">Edit</option>
-                    <option value="manage">Manage</option>
+                    <option value="fill" i18n="@@formBuilder.permissionFill">Fill</option>
+                    <option value="edit" i18n="@@formBuilder.permissionEdit">Edit</option>
+                    <option value="manage" i18n="@@formBuilder.permissionManage">Manage</option>
                   </select>
                 </label>
                 <button
@@ -442,20 +443,21 @@ import { errorMessage } from '../core/http-error';
                   (click)="addShare()"
                   [disabled]="shareBusy()"
                   class="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+                i18n="@@formBuilder.shareButton"
                 >Share</button>
               </div>
               <ul class="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
                 @for (s of shares(); track s.id) {
                   <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                     <span class="min-w-0 truncate text-slate-700">
-                      {{ s.subjectKind === 'group' ? (s.groupName || 'Group') : s.address }}
-                      <span class="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-500">{{ s.level }}</span>
+                      {{ shareSubject(s) }}
+                      <span class="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-500">{{ permissionLabel(s.level) }}</span>
                     </span>
-                    <button type="button" (click)="removeShare(s)" class="shrink-0 text-xs font-medium text-rose-600 hover:underline">Remove</button>
+                    <button type="button" (click)="removeShare(s)" class="shrink-0 text-xs font-medium text-rose-600 hover:underline" i18n="@@formBuilder.removeShare">Remove</button>
                   </li>
                 }
                 @if (shares().length === 0) {
-                  <li class="px-3 py-2 text-xs text-slate-400">Not shared with anyone yet.</li>
+                  <li class="px-3 py-2 text-xs text-slate-400" i18n="@@formBuilder.notShared">Not shared with anyone yet.</li>
                 }
               </ul>
             </div>
@@ -566,6 +568,50 @@ export class FormBuilderComponent implements OnInit {
     if (f.targetFolderId) this.targetFolderId.set(f.targetFolderId);
   }
 
+  protected pageTitle(): string {
+    return this.isNew()
+      ? $localize`:@@formBuilder.newForm:New form`
+      : $localize`:@@formBuilder.editForm:Edit form`;
+  }
+
+  protected saveLabel(): string {
+    return this.busy()
+      ? $localize`:@@formBuilder.saving:Saving…`
+      : $localize`:@@formBuilder.saveForm:Save form`;
+  }
+
+  protected fieldHelpLabel(f: FormField): string {
+    return f.type === 'section'
+      ? $localize`:@@formBuilder.sectionDescription:Section description`
+      : $localize`:@@formBuilder.helpText:Help text`;
+  }
+
+  protected untitledField(): string { return $localize`:@@formBuilder.untitledField:Untitled field`; }
+
+  protected responseCount(n: number): string {
+    return n === 1
+      ? $localize`:@@forms.oneResponse:1 response`
+      : $localize`:@@forms.nResponses:${n} responses`;
+  }
+
+  protected copyLabel(): string { return $localize`:@@formsList.copy:Copy`; }
+  protected copiedLabel(): string { return $localize`:@@formsList.copied:Copied`; }
+
+  protected shareSubject(s: FormShare): string {
+    if (s.subjectKind === 'group') {
+      return s.groupName || $localize`:@@formBuilder.groupFallback:Group`;
+    }
+    return s.address || '';
+  }
+
+  protected permissionLabel(level: string): string {
+    switch (level) {
+      case 'manage': return $localize`:@@formBuilder.permissionManageLabel:Manage`;
+      case 'edit': return $localize`:@@formBuilder.permissionEditLabel:Edit`;
+      default: return $localize`:@@formBuilder.permissionFillLabel:Fill`;
+    }
+  }
+
   protected isChoice(type: string): boolean {
     return type === 'radio' || type === 'checkboxes' || type === 'select';
   }
@@ -590,7 +636,7 @@ export class FormBuilderComponent implements OnInit {
 
   protected addSection(): void {
     const section = this.blankField('section');
-    section.name = 'Section';
+    section.name = $localize`:@@formBuilder.defaultSection:Section`;
     this.fields.update((list) => [...list, section]);
   }
 
@@ -731,7 +777,7 @@ export class FormBuilderComponent implements OnInit {
       }));
       if (this.isNew()) {
         if (!this.targetFolderId()) {
-          throw new Error('Choose a folder in Files for the output file.');
+          throw new Error($localize`:@@formBuilder.chooseFolderError:Choose a folder in Files for the output file.`);
         }
         const created = await this.api.create({
           title: this.title(),
@@ -781,10 +827,10 @@ export class FormBuilderComponent implements OnInit {
         level: this.shareLevel(),
       };
       if (this.shareKind() === 'user') {
-        if (!this.shareAddress().trim()) throw new Error('Enter an email address.');
+        if (!this.shareAddress().trim()) throw new Error($localize`:@@formBuilder.enterEmail:Enter an email address.`);
         body.address = this.shareAddress().trim();
       } else {
-        if (!this.shareGroupId()) throw new Error('Choose a group.');
+        if (!this.shareGroupId()) throw new Error($localize`:@@formBuilder.chooseGroupError:Choose a group.`);
         body.groupId = this.shareGroupId();
       }
       const updated = await this.api.addShare(this.id, body);

@@ -7738,6 +7738,1442 @@ carol@outside.example</source>
         <source>Licence texts</source>
         <target>Lizenztexte</target>
       </trans-unit>
+      <trans-unit id="about.back" datatype="html">
+        <source>← Back</source>
+        <target>← Zurück</target>
+      </trans-unit>
+      <trans-unit id="about.subtitle" datatype="html">
+        <source> Self-hosted mail and groupware in one process, with its contributors, licence and third-party open-source notices. </source>
+        <target>Selbstgehostete E-Mail und Groupware in einem Prozess, mit Mitwirkenden, Lizenz und Open-Source-Hinweisen Dritter.</target>
+      </trans-unit>
+      <trans-unit id="about.description" datatype="html">
+        <source> linchange is a self-hosted mail server, webmail, calendar, contacts, meetings, chat and document apps in one Go binary with PostgreSQL. </source>
+        <target>linchange ist ein selbstgehosteter Mailserver, Webmail, Kalender, Kontakte, Meetings, Chat und Dokument-Apps in einer Go-Binary mit PostgreSQL.</target>
+      </trans-unit>
+      <trans-unit id="about.licenceLabel" datatype="html">
+        <source>Licence</source>
+        <target>Lizenz</target>
+      </trans-unit>
+      <trans-unit id="about.copyrightLabel" datatype="html">
+        <source>Copyright</source>
+        <target>Urheberrecht</target>
+      </trans-unit>
+      <trans-unit id="about.sourceCodeLabel" datatype="html">
+        <source>Source code</source>
+        <target>Quellcode</target>
+      </trans-unit>
+      <trans-unit id="about.networkTitle" datatype="html">
+        <source>Network use and modified versions</source>
+        <target>Netznutzung und geänderte Versionen</target>
+      </trans-unit>
+      <trans-unit id="about.networkText" datatype="html">
+        <source> linchange is free software under the GNU Affero General Public License, version 3 or later. Section 13 of the AGPL requires anyone who runs a modified version as a network service to offer the users of that service the Corresponding Source code of their modifications. </source>
+        <target>linchange ist freie Software unter der GNU Affero General Public License, Version 3 oder später. Abschnitt 13 der AGPL verlangt, dass Betreiber einer geänderten Version als Netzdienst den Nutzern dieses Dienstes den entsprechenden Quellcode ihrer Änderungen anbieten.</target>
+      </trans-unit>
+      <trans-unit id="about.networkRead" datatype="html">
+        <source>Read the AGPL-3.0 text below</source>
+        <target>AGPL-3.0-Text unten lesen</target>
+      </trans-unit>
+      <trans-unit id="about.networkOr" datatype="html">
+        <source>or in the</source>
+        <target>oder in der</target>
+      </trans-unit>
+      <trans-unit id="about.licenceFile" datatype="html">
+        <source>LICENSE file</source>
+        <target>LICENSE-Datei</target>
+      </trans-unit>
+      <trans-unit id="about.contributorsNote" datatype="html">
+        <source> Development and maintenance, as recorded in the project CONTRIBUTORS file. </source>
+        <target>Entwicklung und Wartung, wie in der CONTRIBUTORS-Datei des Projekts verzeichnet.</target>
+      </trans-unit>
+      <trans-unit id="about.licencesNote" datatype="html">
+        <source> The components below are used by or distributed with linchange. Each entry lists the licence and the copyright notice. The full licence texts are included at the bottom of this page. </source>
+        <target>Die folgenden Komponenten werden von linchange verwendet oder mit linchange vertrieben. Jeder Eintrag nennt Lizenz und Urheberrecht. Die vollständigen Lizenztexte stehen am Ende dieser Seite.</target>
+      </trans-unit>
+      <trans-unit id="about.backend" datatype="html">
+        <source>Backend (Go runtime modules)</source>
+        <target>Backend (Go-Laufzeitmodule)</target>
+      </trans-unit>
+      <trans-unit id="about.web" datatype="html">
+        <source>Web application (JavaScript libraries)</source>
+        <target>Webanwendung (JavaScript-Bibliotheken)</target>
+      </trans-unit>
+      <trans-unit id="about.craft" datatype="html">
+        <source>Optional craft editors (linchange-craft)</source>
+        <target>Optionale Craft-Editoren (linchange-craft)</target>
+      </trans-unit>
+      <trans-unit id="about.craftNote" datatype="html">
+        <source>Listed whether or not the optional linchange-craft package is installed. The editors run as separate WebAssembly applications under /craft/.</source>
+        <target>Aufgeführt unabhängig davon, ob das optionale Paket linchange-craft installiert ist. Die Editoren sind separate WebAssembly-Anwendungen unter /craft/.</target>
+      </trans-unit>
+      <trans-unit id="about.dev" datatype="html">
+        <source>Build and test tools (not shipped in the runtime)</source>
+        <target>Build- und Testwerkzeuge (nicht in der Laufzeit enthalten)</target>
+      </trans-unit>
+      <trans-unit id="about.role" datatype="html">
+        <source>Development and maintenance</source>
+        <target>Entwicklung und Wartung</target>
+      </trans-unit>
+      <trans-unit id="nav.more" datatype="html">
+        <source>More</source>
+        <target>Mehr</target>
+      </trans-unit>
+      <trans-unit id="nav.notifications" datatype="html">
+        <source>Notifications</source>
+        <target>Benachrichtigungen</target>
+      </trans-unit>
+      <trans-unit id="notif.title" datatype="html">
+        <source>Notifications</source>
+        <target>Benachrichtigungen</target>
+      </trans-unit>
+      <trans-unit id="notif.markAllRead" datatype="html">
+        <source>Mark all read</source>
+        <target>Alle als gelesen markieren</target>
+      </trans-unit>
+      <trans-unit id="notif.empty" datatype="html">
+        <source>No notifications yet.</source>
+        <target>Noch keine Benachrichtigungen.</target>
+      </trans-unit>
+      <trans-unit id="notif.read" datatype="html">
+        <source>Read</source>
+        <target>Lesen</target>
+      </trans-unit>
+      <trans-unit id="notif.delete" datatype="html">
+        <source>Delete</source>
+        <target>Löschen</target>
+      </trans-unit>
+      <trans-unit id="notif.viewAll" datatype="html">
+        <source>View all notifications</source>
+        <target>Alle Benachrichtigungen anzeigen</target>
+      </trans-unit>
+      <trans-unit id="notif.desktopPrompt" datatype="html">
+        <source>Enable desktop notifications for new mail and poll invitations?</source>
+        <target>Desktop-Benachrichtigungen für neue E-Mails und Umfrageeinladungen aktivieren?</target>
+      </trans-unit>
+      <trans-unit id="notif.enable" datatype="html">
+        <source>Enable</source>
+        <target>Aktivieren</target>
+      </trans-unit>
+      <trans-unit id="notif.notNow" datatype="html">
+        <source>Not now</source>
+        <target>Nicht jetzt</target>
+      </trans-unit>
+      <trans-unit id="nav.mailMenu" datatype="html">
+        <source>Mail</source>
+        <target>E-Mail</target>
+      </trans-unit>
+      <trans-unit id="nav.filesMenu" datatype="html">
+        <source>Files</source>
+        <target>Dateien</target>
+      </trans-unit>
+      <trans-unit id="nav.calendarMenu" datatype="html">
+        <source>Calendar</source>
+        <target>Kalender</target>
+      </trans-unit>
+      <trans-unit id="nav.contactsMenu" datatype="html">
+        <source>Contacts</source>
+        <target>Kontakte</target>
+      </trans-unit>
+      <trans-unit id="nav.meetingsMenu" datatype="html">
+        <source>Meetings</source>
+        <target>Meetings</target>
+      </trans-unit>
+      <trans-unit id="apps.title" datatype="html">
+        <source>Apps</source>
+        <target>Apps</target>
+      </trans-unit>
+      <trans-unit id="apps.subtitle" datatype="html">
+        <source> Extra tools that work with your mail, files and organization. </source>
+        <target>Zusätzliche Werkzeuge, die mit Ihrer E-Mail, Ihren Dateien und Ihrer Organisation arbeiten.</target>
+      </trans-unit>
+      <trans-unit id="apps.forms" datatype="html">
+        <source>Forms</source>
+        <target>Formulare</target>
+      </trans-unit>
+      <trans-unit id="apps.formsDesc" datatype="html">
+        <source> Build shareable forms with rich text and write every answer into a spreadsheet in Files. </source>
+        <target>Erstelle teilbare Formulare mit Rich Text und schreibe jede Antwort in eine Tabelle in Dateien.</target>
+      </trans-unit>
+      <trans-unit id="apps.polls" datatype="html">
+        <source>Polls</source>
+        <target>Umfragen</target>
+      </trans-unit>
+      <trans-unit id="apps.pollsDesc" datatype="html">
+        <source> Run organization polls with multiple runs, single or multiple choice, and anonymous voting. </source>
+        <target>Führe Organisationsumfragen mit mehreren Runden, Einzel- oder Mehrfachauswahl und anonymer Stimmabgabe durch.</target>
+      </trans-unit>
+      <trans-unit id="apps.gantt" datatype="html">
+        <source>Gantt Charts</source>
+        <target>Gantt-Diagramme</target>
+      </trans-unit>
+      <trans-unit id="apps.ganttDesc" datatype="html">
+        <source> Interactive project timelines with organization sharing and conflict-safe saves. </source>
+        <target>Interaktive Projektzeitpläne mit Organisationsfreigabe und konfliktsicheren Speicherungen.</target>
+      </trans-unit>
+      <trans-unit id="apps.craftTitle" datatype="html">
+        <source>Craft editors</source>
+        <target>Craft-Editoren</target>
+      </trans-unit>
+      <trans-unit id="apps.craftDesc" datatype="html">
+        <source> Open a craft editor from here and choose where to save your document: in Files or on your computer. </source>
+        <target>Öffne hier einen Craft-Editor und wähle, wo das Dokument gespeichert wird: in Dateien oder auf dem Computer.</target>
+      </trans-unit>
+      <trans-unit id="apps.notInstalled" datatype="html">
+        <source>Not installed</source>
+        <target>Nicht installiert</target>
+      </trans-unit>
+      <trans-unit id="apps.craftCreate" datatype="html">
+        <source>Create and save a new document</source>
+        <target>Neues Dokument erstellen und speichern</target>
+      </trans-unit>
+      <trans-unit id="fieldType.shortText" datatype="html">
+        <source>Short answer</source>
+        <target>Kurzantwort</target>
+      </trans-unit>
+      <trans-unit id="fieldType.longText" datatype="html">
+        <source>Paragraph</source>
+        <target>Absatz</target>
+      </trans-unit>
+      <trans-unit id="fieldType.email" datatype="html">
+        <source>Email address</source>
+        <target>E-Mail-Adresse</target>
+      </trans-unit>
+      <trans-unit id="fieldType.phone" datatype="html">
+        <source>Phone number</source>
+        <target>Telefonnummer</target>
+      </trans-unit>
+      <trans-unit id="fieldType.url" datatype="html">
+        <source>Website address</source>
+        <target>Webadresse</target>
+      </trans-unit>
+      <trans-unit id="fieldType.number" datatype="html">
+        <source>Number</source>
+        <target>Zahl</target>
+      </trans-unit>
+      <trans-unit id="fieldType.date" datatype="html">
+        <source>Date</source>
+        <target>Datum</target>
+      </trans-unit>
+      <trans-unit id="fieldType.time" datatype="html">
+        <source>Time</source>
+        <target>Uhrzeit</target>
+      </trans-unit>
+      <trans-unit id="fieldType.datetime" datatype="html">
+        <source>Date and time</source>
+        <target>Datum und Uhrzeit</target>
+      </trans-unit>
+      <trans-unit id="fieldType.checkbox" datatype="html">
+        <source>Checkbox</source>
+        <target>Kontrollkästchen</target>
+      </trans-unit>
+      <trans-unit id="fieldType.radio" datatype="html">
+        <source>Multiple choice</source>
+        <target>Mehrfachauswahl</target>
+      </trans-unit>
+      <trans-unit id="fieldType.checkboxes" datatype="html">
+        <source>Checkboxes</source>
+        <target>Kontrollkästchen</target>
+      </trans-unit>
+      <trans-unit id="fieldType.select" datatype="html">
+        <source>Dropdown</source>
+        <target>Auswahlliste</target>
+      </trans-unit>
+      <trans-unit id="fieldType.rating" datatype="html">
+        <source>Rating</source>
+        <target>Bewertung</target>
+      </trans-unit>
+      <trans-unit id="fieldType.scale" datatype="html">
+        <source>Linear scale</source>
+        <target>Lineare Skala</target>
+      </trans-unit>
+      <trans-unit id="fieldType.section" datatype="html">
+        <source>Section</source>
+        <target>Abschnitt</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.back" datatype="html">
+        <source>← Forms</source>
+        <target>← Formulare</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.openForm" datatype="html">
+        <source>Open form</source>
+        <target>Formular öffnen</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.saved" datatype="html">
+        <source>Form saved.</source>
+        <target>Formular gespeichert.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.loading" datatype="html">
+        <source>Loading form…</source>
+        <target>Formular wird geladen…</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.titleLabel" datatype="html">
+        <source>Title</source>
+        <target>Titel</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.titlePlaceholder" datatype="html">
+        <source>Untitled form</source>
+        <target>Unbenanntes Formular</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.descriptionLabel" datatype="html">
+        <source>Description</source>
+        <target>Beschreibung</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.descriptionHint" datatype="html">
+        <source>Rich text shown at the top of the form.</source>
+        <target>Rich Text oben im Formular.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.descriptionPlaceholder" datatype="html">
+        <source>Explain what this form is for…</source>
+        <target>Erkläre, wofür dieses Formular ist…</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.fields" datatype="html">
+        <source>Fields</source>
+        <target>Felder</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.fieldsHint" datatype="html">
+        <source>Added fields become new columns; deleted fields keep their old column and existing answers.</source>
+        <target>Hinzugefügte Felder werden neue Spalten; gelöschte Felder behalten ihre alte Spalte und bestehende Antworten.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.addField" datatype="html">
+        <source>+ Add field</source>
+        <target>+ Feld hinzufügen</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.addSection" datatype="html">
+        <source>+ Add section</source>
+        <target>+ Abschnitt hinzufügen</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.fieldName" datatype="html">
+        <source>Field name</source>
+        <target>Feldname</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.fieldNamePlaceholder" datatype="html">
+        <source>Question or column name</source>
+        <target>Frage oder Spaltenname</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.typeLabel" datatype="html">
+        <source>Type</source>
+        <target>Typ</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.required" datatype="html">
+        <source>Required</source>
+        <target>Pflichtfeld</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.moveUp" datatype="html">
+        <source>Move up</source>
+        <target>Nach oben</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.moveDown" datatype="html">
+        <source>Move down</source>
+        <target>Nach unten</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.deleteField" datatype="html">
+        <source>Delete</source>
+        <target>Löschen</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.placeholderLabel" datatype="html">
+        <source>Placeholder</source>
+        <target>Platzhalter</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.conditionalDisplay" datatype="html">
+        <source>Conditional display</source>
+        <target>Bedingte Anzeige</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.showIf" datatype="html">
+        <source>Show this field only if</source>
+        <target>Dieses Feld nur anzeigen, wenn</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.alwaysShow" datatype="html">
+        <source>Always show</source>
+        <target>Immer anzeigen</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.condition" datatype="html">
+        <source>Condition</source>
+        <target>Bedingung</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.condChecked" datatype="html">
+        <source>is checked</source>
+        <target>ist aktiviert</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.condUnchecked" datatype="html">
+        <source>is not checked</source>
+        <target>ist nicht aktiviert</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.condIncludes" datatype="html">
+        <source>includes</source>
+        <target>enthält</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.condNotIncludes" datatype="html">
+        <source>does not include</source>
+        <target>enthält nicht</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.condEquals" datatype="html">
+        <source>equals</source>
+        <target>ist gleich</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.condNotEquals" datatype="html">
+        <source>does not equal</source>
+        <target>ist nicht gleich</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.optionLabel" datatype="html">
+        <source>Option</source>
+        <target>Option</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.optionsLabel" datatype="html">
+        <source>Options (one per line)</source>
+        <target>Optionen (eine pro Zeile)</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.min" datatype="html">
+        <source>Min</source>
+        <target>Min</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.max" datatype="html">
+        <source>Max</source>
+        <target>Max</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.sharingTitle" datatype="html">
+        <source>Sharing and responses</source>
+        <target>Freigabe und Antworten</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.outputFolder" datatype="html">
+        <source>Output folder in Files</source>
+        <target>Ausgabeordner in Dateien</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.outputFileName" datatype="html">
+        <source>Output file name</source>
+        <target>Name der Ausgabedatei</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.outputFileNamePlaceholder" datatype="html">
+        <source>form-responses.xlsx</source>
+        <target>formular-antworten.xlsx</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.outputFormat" datatype="html">
+        <source>Output format</source>
+        <target>Ausgabeformat</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.formatXlsx" datatype="html">
+        <source>Excel workbook (.xlsx)</source>
+        <target>Excel-Arbeitsmappe (.xlsx)</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.formatCsv" datatype="html">
+        <source>CSV (.csv)</source>
+        <target>CSV (.csv)</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.outputFileLabel" datatype="html">
+        <source>Output file:</source>
+        <target>Ausgabedatei:</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.publicLinkEnabled" datatype="html">
+        <source>Public link enabled (unauthenticated visitors must solve a captcha)</source>
+        <target>Öffentlicher Link aktiviert (nicht angemeldete Besucher müssen ein Captcha lösen)</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.limitOne" datatype="html">
+        <source>Limit to one submission per signed-in user (on by default)</source>
+        <target>Auf eine Antwort pro angemeldetem Benutzer beschränken (standardmäßig aktiv)</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.ipLimit" datatype="html">
+        <source>Submissions per IP for unauthenticated users</source>
+        <target>Antworten pro IP für nicht angemeldete Benutzer</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.unlimited" datatype="html">
+        <source>0 = unlimited</source>
+        <target>0 = unbegrenzt</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.shareTitle" datatype="html">
+        <source>Share with people and groups</source>
+        <target>Mit Personen und Gruppen teilen</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.shareHint" datatype="html">
+        <source>Fill: view and submit · Edit: also change the form · Manage: also manage shares and read responses.</source>
+        <target>Ausfüllen: ansehen und absenden · Bearbeiten: darf auch das Formular ändern · Verwalten: darf auch Freigaben verwalten und Antworten lesen.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.shareWith" datatype="html">
+        <source>Share with</source>
+        <target>Teilen mit</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.localUser" datatype="html">
+        <source>Local user</source>
+        <target>Lokaler Benutzer</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.organizationGroup" datatype="html">
+        <source>Organization group</source>
+        <target>Organisationsgruppe</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.emailAddress" datatype="html">
+        <source>Email address</source>
+        <target>E-Mail-Adresse</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.group" datatype="html">
+        <source>Group</source>
+        <target>Gruppe</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.chooseGroup" datatype="html">
+        <source>Choose a group…</source>
+        <target>Gruppe auswählen…</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.permission" datatype="html">
+        <source>Permission</source>
+        <target>Berechtigung</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.permissionFill" datatype="html">
+        <source>Fill</source>
+        <target>Ausfüllen</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.permissionEdit" datatype="html">
+        <source>Edit</source>
+        <target>Bearbeiten</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.permissionManage" datatype="html">
+        <source>Manage</source>
+        <target>Verwalten</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.shareButton" datatype="html">
+        <source>Share</source>
+        <target>Teilen</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.removeShare" datatype="html">
+        <source>Remove</source>
+        <target>Entfernen</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.notShared" datatype="html">
+        <source>Not shared with anyone yet.</source>
+        <target>Mit niemandem geteilt.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.newForm" datatype="html">
+        <source>New form</source>
+        <target>Neues Formular</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.editForm" datatype="html">
+        <source>Edit form</source>
+        <target>Formular bearbeiten</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.saving" datatype="html">
+        <source>Saving…</source>
+        <target>Speichern…</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.saveForm" datatype="html">
+        <source>Save form</source>
+        <target>Formular speichern</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.sectionDescription" datatype="html">
+        <source>Section description</source>
+        <target>Abschnittsbeschreibung</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.helpText" datatype="html">
+        <source>Help text</source>
+        <target>Hilfetext</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.untitledField" datatype="html">
+        <source>Untitled field</source>
+        <target>Unbenanntes Feld</target>
+      </trans-unit>
+      <trans-unit id="forms.oneResponse" datatype="html">
+        <source>1 response</source>
+        <target>1 Antwort</target>
+      </trans-unit>
+      <trans-unit id="forms.nResponses" datatype="html">
+        <source><x id="PH" equiv-text="n"/> responses</source>
+        <target><x id="PH" equiv-text="n"/> Antworten</target>
+      </trans-unit>
+      <trans-unit id="formsList.copy" datatype="html">
+        <source>Copy</source>
+        <target>Kopieren</target>
+      </trans-unit>
+      <trans-unit id="formsList.copied" datatype="html">
+        <source>Copied</source>
+        <target>Kopiert</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.groupFallback" datatype="html">
+        <source>Group</source>
+        <target>Gruppe</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.permissionManageLabel" datatype="html">
+        <source>Manage</source>
+        <target>Verwalten</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.permissionEditLabel" datatype="html">
+        <source>Edit</source>
+        <target>Bearbeiten</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.permissionFillLabel" datatype="html">
+        <source>Fill</source>
+        <target>Ausfüllen</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.defaultSection" datatype="html">
+        <source>Section</source>
+        <target>Abschnitt</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.chooseFolderError" datatype="html">
+        <source>Choose a folder in Files for the output file.</source>
+        <target>Wähle in Dateien einen Ordner für die Ausgabedatei.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.enterEmail" datatype="html">
+        <source>Enter an email address.</source>
+        <target>Gib eine E-Mail-Adresse ein.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.chooseGroupError" datatype="html">
+        <source>Choose a group.</source>
+        <target>Wähle eine Gruppe.</target>
+      </trans-unit>
+      <trans-unit id="formFill.badge" datatype="html">
+        <source>Form</source>
+        <target>Formular</target>
+      </trans-unit>
+      <trans-unit id="formFill.back" datatype="html">
+        <source>← Forms</source>
+        <target>← Formulare</target>
+      </trans-unit>
+      <trans-unit id="formFill.loading" datatype="html">
+        <source>Loading form…</source>
+        <target>Formular wird geladen…</target>
+      </trans-unit>
+      <trans-unit id="formFill.recorded" datatype="html">
+        <source>Response recorded</source>
+        <target>Antwort gespeichert</target>
+      </trans-unit>
+      <trans-unit id="formFill.thanks" datatype="html">
+        <source>Thank you for filling out this form.</source>
+        <target>Vielen Dank für das Ausfüllen dieses Formulars.</target>
+      </trans-unit>
+      <trans-unit id="formFill.required" datatype="html">
+        <source>required</source>
+        <target>erforderlich</target>
+      </trans-unit>
+      <trans-unit id="formFill.optional" datatype="html">
+        <source>(optional)</source>
+        <target>(optional)</target>
+      </trans-unit>
+      <trans-unit id="formFill.choose" datatype="html">
+        <source>Choose…</source>
+        <target>Auswählen…</target>
+      </trans-unit>
+      <trans-unit id="formFill.captchaTitle" datatype="html">
+        <source>Verification code</source>
+        <target>Bestätigungscode</target>
+      </trans-unit>
+      <trans-unit id="formFill.captchaAlt" datatype="html">
+        <source>Verification code</source>
+        <target>Bestätigungscode</target>
+      </trans-unit>
+      <trans-unit id="formFill.captchaLoading" datatype="html">
+        <source>Loading…</source>
+        <target>Wird geladen…</target>
+      </trans-unit>
+      <trans-unit id="formFill.newCode" datatype="html">
+        <source>New code</source>
+        <target>Neuer Code</target>
+      </trans-unit>
+      <trans-unit id="formFill.captchaPlaceholder" datatype="html">
+        <source>Type the characters</source>
+        <target>Zeichen eingeben</target>
+      </trans-unit>
+      <trans-unit id="formFill.yes" datatype="html">
+        <source>Yes</source>
+        <target>Ja</target>
+      </trans-unit>
+      <trans-unit id="formFill.submitting" datatype="html">
+        <source>Submitting…</source>
+        <target>Wird gesendet…</target>
+      </trans-unit>
+      <trans-unit id="formFill.submit" datatype="html">
+        <source>Submit</source>
+        <target>Absenden</target>
+      </trans-unit>
+      <trans-unit id="formFill.enterCaptcha" datatype="html">
+        <source>Enter the verification code.</source>
+        <target>Gib den Bestätigungscode ein.</target>
+      </trans-unit>
+      <trans-unit id="formsList.back" datatype="html">
+        <source>← Apps</source>
+        <target>← Apps</target>
+      </trans-unit>
+      <trans-unit id="formsList.title" datatype="html">
+        <source>Forms</source>
+        <target>Formulare</target>
+      </trans-unit>
+      <trans-unit id="formsList.subtitle" datatype="html">
+        <source> Build a form, share it locally or by public link, and collect every answer in a CSV or XLSX file in Files. </source>
+        <target>Erstelle ein Formular, teile es lokal oder per öffentlichem Link und sammle jede Antwort in einer CSV- oder XLSX-Datei in Dateien.</target>
+      </trans-unit>
+      <trans-unit id="formsList.new" datatype="html">
+        <source>New form</source>
+        <target>Neues Formular</target>
+      </trans-unit>
+      <trans-unit id="formsList.yourForms" datatype="html">
+        <source>Your forms</source>
+        <target>Deine Formulare</target>
+      </trans-unit>
+      <trans-unit id="formsList.loading" datatype="html">
+        <source>Loading forms…</source>
+        <target>Formulare werden geladen…</target>
+      </trans-unit>
+      <trans-unit id="formsList.empty" datatype="html">
+        <source>No forms yet. Create one to start collecting answers.</source>
+        <target>Noch keine Formulare. Erstelle eines, um Antworten zu sammeln.</target>
+      </trans-unit>
+      <trans-unit id="formsList.createFirst" datatype="html">
+        <source>Create your first form</source>
+        <target>Erstes Formular erstellen</target>
+      </trans-unit>
+      <trans-unit id="formsList.edit" datatype="html">
+        <source>Edit</source>
+        <target>Bearbeiten</target>
+      </trans-unit>
+      <trans-unit id="formsList.open" datatype="html">
+        <source>Open</source>
+        <target>Öffnen</target>
+      </trans-unit>
+      <trans-unit id="formsList.outputFile" datatype="html">
+        <source>Output file</source>
+        <target>Ausgabedatei</target>
+      </trans-unit>
+      <trans-unit id="formsList.delete" datatype="html">
+        <source>Delete</source>
+        <target>Löschen</target>
+      </trans-unit>
+      <trans-unit id="formsList.publicLink" datatype="html">
+        <source>Public link</source>
+        <target>Öffentlicher Link</target>
+      </trans-unit>
+      <trans-unit id="formsList.openPublic" datatype="html">
+        <source> Open </source>
+        <target>Öffnen</target>
+      </trans-unit>
+      <trans-unit id="formsList.sharedWithMe" datatype="html">
+        <source>Shared with me</source>
+        <target>Mit mir geteilt</target>
+      </trans-unit>
+      <trans-unit id="formsList.sharedEmpty" datatype="html">
+        <source>No forms have been shared with you yet.</source>
+        <target>Noch keine Formulare mit dir geteilt.</target>
+      </trans-unit>
+      <trans-unit id="formsList.sharedBy" datatype="html">
+        <source>Shared by <x id="INTERPOLATION" equiv-text="{{ f.owner }}"/></source>
+        <target>Geteilt von <x id="INTERPOLATION" equiv-text="{{ f.owner }}"/></target>
+      </trans-unit>
+      <trans-unit id="formsList.fillOut" datatype="html">
+        <source>Fill out</source>
+        <target>Ausfüllen</target>
+      </trans-unit>
+      <trans-unit id="formsList.editShared" datatype="html">
+        <source>Edit</source>
+        <target>Bearbeiten</target>
+      </trans-unit>
+      <trans-unit id="formsList.deleteConfirm" datatype="html">
+        <source>Delete &quot;<x id="PH" equiv-text="f.title"/>&quot; and its submissions? The output file in Files stays.</source>
+        <target>"<x id="PH" equiv-text="f.title"/>" und seine Antworten löschen? Die Ausgabedatei in Dateien bleibt erhalten.</target>
+      </trans-unit>
+      <trans-unit id="forms.oneField" datatype="html">
+        <source>1 field</source>
+        <target>1 Feld</target>
+      </trans-unit>
+      <trans-unit id="forms.nFields" datatype="html">
+        <source><x id="PH" equiv-text="n"/> fields</source>
+        <target><x id="PH" equiv-text="n"/> Felder</target>
+      </trans-unit>
+      <trans-unit id="forms.accessOwner" datatype="html">
+        <source>Owner</source>
+        <target>Eigentümer</target>
+      </trans-unit>
+      <trans-unit id="forms.accessManage" datatype="html">
+        <source>Manage</source>
+        <target>Verwalten</target>
+      </trans-unit>
+      <trans-unit id="forms.accessEdit" datatype="html">
+        <source>Edit</source>
+        <target>Bearbeiten</target>
+      </trans-unit>
+      <trans-unit id="forms.accessFill" datatype="html">
+        <source>Fill</source>
+        <target>Ausfüllen</target>
+      </trans-unit>
+      <trans-unit id="gantt.backFiles" datatype="html">
+        <source>← Files</source>
+        <target>← Dateien</target>
+      </trans-unit>
+      <trans-unit id="gantt.backCharts" datatype="html">
+        <source>← Gantt Charts</source>
+        <target>← Gantt-Diagramme</target>
+      </trans-unit>
+      <trans-unit id="gantt.linganttFile" datatype="html">
+        <source>.lingantt file</source>
+        <target>.lingantt-Datei</target>
+      </trans-unit>
+      <trans-unit id="gantt.unsaved" datatype="html">
+        <source>Unsaved changes</source>
+        <target>Ungespeicherte Änderungen</target>
+      </trans-unit>
+      <trans-unit id="gantt.saveToFiles" datatype="html">
+        <source>Save to Files</source>
+        <target>In Dateien speichern</target>
+      </trans-unit>
+      <trans-unit id="gantt.delete" datatype="html">
+        <source>Delete</source>
+        <target>Löschen</target>
+      </trans-unit>
+      <trans-unit id="gantt.loading" datatype="html">
+        <source>Loading chart…</source>
+        <target>Diagramm wird geladen…</target>
+      </trans-unit>
+      <trans-unit id="gantt.fileNote" datatype="html">
+        <source>This is a .lingantt document in Files. Sharing and access follow the folder it lives in.</source>
+        <target>Dies ist ein .lingantt-Dokument in Dateien. Freigabe und Zugriff folgen dem Ordner, in dem es liegt.</target>
+      </trans-unit>
+      <trans-unit id="gantt.sharing" datatype="html">
+        <source>Sharing</source>
+        <target>Freigabe</target>
+      </trans-unit>
+      <trans-unit id="gantt.sharingNote" datatype="html">
+        <source>Share inside the organization with read access or edit (write) access.</source>
+        <target>Innerhalb der Organisation mit Lese- oder Bearbeitungszugriff (Schreiben) teilen.</target>
+      </trans-unit>
+      <trans-unit id="gantt.shareWith" datatype="html">
+        <source>Share with</source>
+        <target>Teilen mit</target>
+      </trans-unit>
+      <trans-unit id="gantt.localUser" datatype="html">
+        <source>Local user</source>
+        <target>Lokaler Benutzer</target>
+      </trans-unit>
+      <trans-unit id="gantt.organizationGroup" datatype="html">
+        <source>Organization group</source>
+        <target>Organisationsgruppe</target>
+      </trans-unit>
+      <trans-unit id="gantt.emailAddress" datatype="html">
+        <source>Email address</source>
+        <target>E-Mail-Adresse</target>
+      </trans-unit>
+      <trans-unit id="gantt.group" datatype="html">
+        <source>Group</source>
+        <target>Gruppe</target>
+      </trans-unit>
+      <trans-unit id="gantt.chooseGroup" datatype="html">
+        <source>Choose a group…</source>
+        <target>Gruppe auswählen…</target>
+      </trans-unit>
+      <trans-unit id="gantt.permission" datatype="html">
+        <source>Permission</source>
+        <target>Berechtigung</target>
+      </trans-unit>
+      <trans-unit id="gantt.read" datatype="html">
+        <source>Read</source>
+        <target>Lesen</target>
+      </trans-unit>
+      <trans-unit id="gantt.write" datatype="html">
+        <source>Write</source>
+        <target>Schreiben</target>
+      </trans-unit>
+      <trans-unit id="gantt.share" datatype="html">
+        <source>Share</source>
+        <target>Teilen</target>
+      </trans-unit>
+      <trans-unit id="gantt.remove" datatype="html">
+        <source>Remove</source>
+        <target>Entfernen</target>
+      </trans-unit>
+      <trans-unit id="gantt.notShared" datatype="html">
+        <source>Not shared yet.</source>
+        <target>Noch nicht geteilt.</target>
+      </trans-unit>
+      <trans-unit id="gantt.conflictTitle" datatype="html">
+        <source>This chart changed while you were editing</source>
+        <target>Dieses Diagramm wurde während deiner Bearbeitung geändert</target>
+      </trans-unit>
+      <trans-unit id="gantt.conflictText" datatype="html">
+        <source>A newer version (revision <x id="INTERPOLATION" equiv-text="{{ current.revision }}"/>) is stored. Your changes are not lost — choose what to do.</source>
+        <target>Eine neuere Version (Revision <x id="INTERPOLATION" equiv-text="{{ current.revision }}"/>) ist gespeichert. Deine Änderungen gehen nicht verloren – wähle, was zu tun ist.</target>
+      </trans-unit>
+      <trans-unit id="gantt.saveVersionAs" datatype="html">
+        <source>Save your version as</source>
+        <target>Deine Version speichern als</target>
+      </trans-unit>
+      <trans-unit id="gantt.loadLatest" datatype="html">
+        <source>Load latest</source>
+        <target>Neueste laden</target>
+      </trans-unit>
+      <trans-unit id="gantt.overwrite" datatype="html">
+        <source>Overwrite</source>
+        <target>Überschreiben</target>
+      </trans-unit>
+      <trans-unit id="gantt.saveAsCopy" datatype="html">
+        <source>Save as copy</source>
+        <target>Als Kopie speichern</target>
+      </trans-unit>
+      <trans-unit id="gantt.fileConflictTitle" datatype="html">
+        <source>This file changed while you were editing</source>
+        <target>Diese Datei wurde während deiner Bearbeitung geändert</target>
+      </trans-unit>
+      <trans-unit id="gantt.fileConflictText" datatype="html">
+        <source>A newer version of “<x id="INTERPOLATION" equiv-text="{{ current.name }}"/>” is stored in Files. Your changes are not lost — choose what to do.</source>
+        <target>Eine neuere Version von „<x id="INTERPOLATION" equiv-text="{{ current.name }}"/>“ ist in Dateien gespeichert. Deine Änderungen gehen nicht verloren – wähle, was zu tun ist.</target>
+      </trans-unit>
+      <trans-unit id="gantt.saveToFilesTitle" datatype="html">
+        <source>Save chart to Files</source>
+        <target>Diagramm in Dateien speichern</target>
+      </trans-unit>
+      <trans-unit id="gantt.saveToFilesNote" datatype="html">
+        <source>The chart is stored as a .lingantt file and can be opened from Files or Gantt Charts.</source>
+        <target>Das Diagramm wird als .lingantt-Datei gespeichert und kann aus Dateien oder Gantt-Diagrammen geöffnet werden.</target>
+      </trans-unit>
+      <trans-unit id="gantt.fileName" datatype="html">
+        <source>File name</source>
+        <target>Dateiname</target>
+      </trans-unit>
+      <trans-unit id="gantt.folder" datatype="html">
+        <source>Folder</source>
+        <target>Ordner</target>
+      </trans-unit>
+      <trans-unit id="gantt.loadingFolders" datatype="html">
+        <source>Loading folders…</source>
+        <target>Ordner werden geladen…</target>
+      </trans-unit>
+      <trans-unit id="gantt.cancel" datatype="html">
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </trans-unit>
+      <trans-unit id="gantt.invalidJson" datatype="html">
+        <source>This .lingantt file is not valid JSON.</source>
+        <target>Diese .lingantt-Datei ist kein gültiges JSON.</target>
+      </trans-unit>
+      <trans-unit id="gantt.notAChart" datatype="html">
+        <source>This .lingantt file does not contain a chart.</source>
+        <target>Diese .lingantt-Datei enthält kein Diagramm.</target>
+      </trans-unit>
+      <trans-unit id="gantt.columnTask" datatype="html">
+        <source>Task</source>
+        <target>Aufgabe</target>
+      </trans-unit>
+      <trans-unit id="gantt.columnStart" datatype="html">
+        <source>Start</source>
+        <target>Start</target>
+      </trans-unit>
+      <trans-unit id="gantt.columnDays" datatype="html">
+        <source>Days</source>
+        <target>Tage</target>
+      </trans-unit>
+      <trans-unit id="gantt.roleOwner" datatype="html">
+        <source>Owner</source>
+        <target>Eigentümer</target>
+      </trans-unit>
+      <trans-unit id="gantt.roleCanEdit" datatype="html">
+        <source>Can edit</source>
+        <target>Kann bearbeiten</target>
+      </trans-unit>
+      <trans-unit id="gantt.roleViewOnly" datatype="html">
+        <source>View only</source>
+        <target>Nur lesen</target>
+      </trans-unit>
+      <trans-unit id="gantt.saving" datatype="html">
+        <source>Saving…</source>
+        <target>Speichern…</target>
+      </trans-unit>
+      <trans-unit id="gantt.saveFile" datatype="html">
+        <source>Save file</source>
+        <target>Datei speichern</target>
+      </trans-unit>
+      <trans-unit id="gantt.save" datatype="html">
+        <source>Save</source>
+        <target>Speichern</target>
+      </trans-unit>
+      <trans-unit id="gantt.groupFallback" datatype="html">
+        <source>Group</source>
+        <target>Gruppe</target>
+      </trans-unit>
+      <trans-unit id="gantt.chartSaved" datatype="html">
+        <source>Chart saved.</source>
+        <target>Diagramm gespeichert.</target>
+      </trans-unit>
+      <trans-unit id="gantt.chartSavedToFiles" datatype="html">
+        <source>Chart saved to Files.</source>
+        <target>Diagramm in Dateien gespeichert.</target>
+      </trans-unit>
+      <trans-unit id="gantt.loadedLatest" datatype="html">
+        <source>Loaded the latest version.</source>
+        <target>Neueste Version geladen.</target>
+      </trans-unit>
+      <trans-unit id="gantt.fileOverwritten" datatype="html">
+        <source>File overwritten.</source>
+        <target>Datei überschrieben.</target>
+      </trans-unit>
+      <trans-unit id="gantt.savedNewFile" datatype="html">
+        <source>Saved as a new file.</source>
+        <target>Als neue Datei gespeichert.</target>
+      </trans-unit>
+      <trans-unit id="gantt.chooseFolderError" datatype="html">
+        <source>Choose a folder in Files.</source>
+        <target>Wähle einen Ordner in Dateien.</target>
+      </trans-unit>
+      <trans-unit id="gantt.savedToFiles" datatype="html">
+        <source>Saved “<x id="PH" equiv-text="saved.name"/>” to Files.</source>
+        <target>„<x id="PH" equiv-text="saved.name"/>“ in Dateien gespeichert.</target>
+      </trans-unit>
+      <trans-unit id="gantt.chartOverwritten" datatype="html">
+        <source>Chart overwritten.</source>
+        <target>Diagramm überschrieben.</target>
+      </trans-unit>
+      <trans-unit id="gantt.savedNewChart" datatype="html">
+        <source>Saved as a new chart.</source>
+        <target>Als neues Diagramm gespeichert.</target>
+      </trans-unit>
+      <trans-unit id="gantt.deleteConfirm" datatype="html">
+        <source>Delete this chart for everyone it is shared with?</source>
+        <target>Dieses Diagramm für alle löschen, mit denen es geteilt wird?</target>
+      </trans-unit>
+      <trans-unit id="gantt.enterEmail" datatype="html">
+        <source>Enter an email address.</source>
+        <target>Gib eine E-Mail-Adresse ein.</target>
+      </trans-unit>
+      <trans-unit id="gantt.chooseGroupError" datatype="html">
+        <source>Choose a group.</source>
+        <target>Wähle eine Gruppe.</target>
+      </trans-unit>
+      <trans-unit id="gantt.chartShared" datatype="html">
+        <source>Chart shared.</source>
+        <target>Diagramm geteilt.</target>
+      </trans-unit>
+      <trans-unit id="gantt.defaultName" datatype="html">
+        <source>chart</source>
+        <target>diagramm</target>
+      </trans-unit>
+      <trans-unit id="ganttList.back" datatype="html">
+        <source>← Apps</source>
+        <target>← Apps</target>
+      </trans-unit>
+      <trans-unit id="ganttList.title" datatype="html">
+        <source>Gantt Charts</source>
+        <target>Gantt-Diagramme</target>
+      </trans-unit>
+      <trans-unit id="ganttList.subtitle" datatype="html">
+        <source> Interactive project timelines with organization sharing and conflict-safe saves. </source>
+        <target>Interaktive Projektzeitpläne mit Organisationsfreigabe und konfliktsicheren Speicherungen.</target>
+      </trans-unit>
+      <trans-unit id="ganttList.newName" datatype="html">
+        <source>New chart name</source>
+        <target>Name des neuen Diagramms</target>
+      </trans-unit>
+      <trans-unit id="ganttList.newNamePlaceholder" datatype="html">
+        <source>Project plan</source>
+        <target>Projektplan</target>
+      </trans-unit>
+      <trans-unit id="ganttList.create" datatype="html">
+        <source>Create chart</source>
+        <target>Diagramm erstellen</target>
+      </trans-unit>
+      <trans-unit id="ganttList.yourCharts" datatype="html">
+        <source>Your charts</source>
+        <target>Deine Diagramme</target>
+      </trans-unit>
+      <trans-unit id="ganttList.loading" datatype="html">
+        <source>Loading charts…</source>
+        <target>Diagramme werden geladen…</target>
+      </trans-unit>
+      <trans-unit id="ganttList.empty" datatype="html">
+        <source>No charts yet. Create one above.</source>
+        <target>Noch keine Diagramme. Erstelle oben eines.</target>
+      </trans-unit>
+      <trans-unit id="ganttList.updated" datatype="html">
+        <source>Updated <x id="INTERPOLATION" equiv-text="{{ when(c.updatedAt) }}"/></source>
+        <target>Aktualisiert <x id="INTERPOLATION" equiv-text="{{ when(c.updatedAt) }}"/></target>
+      </trans-unit>
+      <trans-unit id="ganttList.sharedCount" datatype="html">
+        <source>shared with <x id="INTERPOLATION" equiv-text="{{ c.shares.length }}"/></source>
+        <target>geteilt mit <x id="INTERPOLATION" equiv-text="{{ c.shares.length }}"/></target>
+      </trans-unit>
+      <trans-unit id="ganttList.open" datatype="html">
+        <source>Open</source>
+        <target>Öffnen</target>
+      </trans-unit>
+      <trans-unit id="ganttList.delete" datatype="html">
+        <source>Delete</source>
+        <target>Löschen</target>
+      </trans-unit>
+      <trans-unit id="ganttList.sharedWithMe" datatype="html">
+        <source>Shared with me</source>
+        <target>Mit mir geteilt</target>
+      </trans-unit>
+      <trans-unit id="ganttList.sharedEmpty" datatype="html">
+        <source>No charts shared with you yet.</source>
+        <target>Noch keine Diagramme mit dir geteilt.</target>
+      </trans-unit>
+      <trans-unit id="ganttList.sharedBy" datatype="html">
+        <source>Shared by <x id="INTERPOLATION" equiv-text="{{ c.owner }}"/></source>
+        <target>Geteilt von <x id="INTERPOLATION" equiv-text="{{ c.owner }}"/></target>
+      </trans-unit>
+      <trans-unit id="gantt.accessEdit" datatype="html">
+        <source>edit</source>
+        <target>Bearbeiten</target>
+      </trans-unit>
+      <trans-unit id="gantt.accessView" datatype="html">
+        <source>view only</source>
+        <target>nur lesen</target>
+      </trans-unit>
+      <trans-unit id="ganttList.deleteConfirm" datatype="html">
+        <source>Delete chart &quot;<x id="PH" equiv-text="c.name"/>&quot;?</source>
+        <target>Diagramm "<x id="PH" equiv-text="c.name"/>" löschen?</target>
+      </trans-unit>
+      <trans-unit id="notifPage.title" datatype="html">
+        <source>Notifications</source>
+        <target>Benachrichtigungen</target>
+      </trans-unit>
+      <trans-unit id="notifPage.subtitle" datatype="html">
+        <source>New mail, poll invitations and other activity.</source>
+        <target>Neue E-Mails, Umfrageeinladungen und andere Aktivitäten.</target>
+      </trans-unit>
+      <trans-unit id="notifPage.markAllRead" datatype="html">
+        <source>Mark all read</source>
+        <target>Alle als gelesen markieren</target>
+      </trans-unit>
+      <trans-unit id="notifPage.loading" datatype="html">
+        <source>Loading notifications…</source>
+        <target>Benachrichtigungen werden geladen…</target>
+      </trans-unit>
+      <trans-unit id="notifPage.empty" datatype="html">
+        <source>You are all caught up.</source>
+        <target>Du bist auf dem neuesten Stand.</target>
+      </trans-unit>
+      <trans-unit id="notifPage.markRead" datatype="html">
+        <source>Mark read</source>
+        <target>Als gelesen markieren</target>
+      </trans-unit>
+      <trans-unit id="notifPage.delete" datatype="html">
+        <source>Delete</source>
+        <target>Löschen</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.back" datatype="html">
+        <source>← Polls</source>
+        <target>← Umfragen</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.deletePoll" datatype="html">
+        <source>Delete poll</source>
+        <target>Umfrage löschen</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.loading" datatype="html">
+        <source>Loading poll…</source>
+        <target>Umfrage wird geladen…</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.title" datatype="html">
+        <source>Title</source>
+        <target>Titel</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.titlePlaceholder" datatype="html">
+        <source>Poll title</source>
+        <target>Titel der Umfrage</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.description" datatype="html">
+        <source>Description</source>
+        <target>Beschreibung</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.anonymousVoting" datatype="html">
+        <source>Anonymous voting</source>
+        <target>Anonyme Stimmabgabe</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.allowMultiple" datatype="html">
+        <source>Allow multiple choices</source>
+        <target>Mehrfachauswahl erlauben</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.maxChoices" datatype="html">
+        <source>Max choices</source>
+        <target>Maximale Auswahlen</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.unlimited" datatype="html">
+        <source>0 = unlimited</source>
+        <target>0 = unbegrenzt</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.firstRun" datatype="html">
+        <source>First run</source>
+        <target>Erste Runde</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.runTitle" datatype="html">
+        <source>Run title</source>
+        <target>Titel der Runde</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.runTitlePlaceholder" datatype="html">
+        <source>Week 1</source>
+        <target>Woche 1</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.options" datatype="html">
+        <source>Options (one per line)</source>
+        <target>Optionen (eine pro Zeile)</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.by" datatype="html">
+        <source>by <x id="INTERPOLATION" equiv-text="{{ p.owner }}"/></source>
+        <target>von <x id="INTERPOLATION" equiv-text="{{ p.owner }}"/></target>
+      </trans-unit>
+      <trans-unit id="pollDetail.editSettings" datatype="html">
+        <source>Edit settings</source>
+        <target>Einstellungen bearbeiten</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.anonymous" datatype="html">
+        <source>Anonymous</source>
+        <target>Anonym</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.multipleChoices" datatype="html">
+        <source>Multiple choices</source>
+        <target>Mehrfachauswahl</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.max" datatype="html">
+        <source>Max</source>
+        <target>Max</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.saveSettings" datatype="html">
+        <source>Save settings</source>
+        <target>Einstellungen speichern</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.deleteRun" datatype="html">
+        <source>Delete run</source>
+        <target>Runde löschen</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.alreadyVotedAnonymous" datatype="html">
+        <source>You have already voted in this run. Your choice was not stored and cannot be shown again.</source>
+        <target>Du hast in dieser Runde bereits abgestimmt. Deine Wahl wurde nicht gespeichert und kann nicht erneut angezeigt werden.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.alreadyVoted" datatype="html">
+        <source>You have already voted in this run.</source>
+        <target>Du hast in dieser Runde bereits abgestimmt.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.yourChoice" datatype="html">
+        <source>Your choice: <x id="INTERPOLATION" equiv-text="{{ myVoteLabels(run) }}"/></source>
+        <target>Deine Wahl: <x id="INTERPOLATION" equiv-text="{{ myVoteLabels(run) }}"/></target>
+      </trans-unit>
+      <trans-unit id="pollDetail.results" datatype="html">
+        <source>Results</source>
+        <target>Ergebnisse</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.addRunTitle" datatype="html">
+        <source>Add a run</source>
+        <target>Runde hinzufügen</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.runTitlePlaceholder2" datatype="html">
+        <source>Week 2</source>
+        <target>Woche 2</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.addRun" datatype="html">
+        <source>Add run</source>
+        <target>Runde hinzufügen</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.sharing" datatype="html">
+        <source>Sharing</source>
+        <target>Freigabe</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.sharingNote" datatype="html">
+        <source>Shared people and groups are notified and can vote and check results.</source>
+        <target>Geteilte Personen und Gruppen werden benachrichtigt und können abstimmen und Ergebnisse sehen.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.shareWith" datatype="html">
+        <source>Share with</source>
+        <target>Teilen mit</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.localUser" datatype="html">
+        <source>Local user</source>
+        <target>Lokaler Benutzer</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.organizationGroup" datatype="html">
+        <source>Organization group</source>
+        <target>Organisationsgruppe</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.emailAddress" datatype="html">
+        <source>Email address</source>
+        <target>E-Mail-Adresse</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.group" datatype="html">
+        <source>Group</source>
+        <target>Gruppe</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.chooseGroup" datatype="html">
+        <source>Choose a group…</source>
+        <target>Gruppe auswählen…</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.share" datatype="html">
+        <source>Share</source>
+        <target>Teilen</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.remove" datatype="html">
+        <source>Remove</source>
+        <target>Entfernen</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.notShared" datatype="html">
+        <source>Not shared yet.</source>
+        <target>Noch nicht geteilt.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.newPoll" datatype="html">
+        <source>New poll</source>
+        <target>Neue Umfrage</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.pollFallback" datatype="html">
+        <source>Poll</source>
+        <target>Umfrage</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.anonymityNoteAnonymous" datatype="html">
+        <source>Only participation and option counters are stored; your choice is never linked to any voter.</source>
+        <target>Es werden nur Teilnahme und Optionszähler gespeichert; deine Wahl wird nie mit einem Wähler verknüpft.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.anonymityNoteRegular" datatype="html">
+        <source>Choices are stored so each voter sees their own selection.</source>
+        <target>Die Auswahlen werden gespeichert, damit jeder Wähler seine eigene Auswahl sieht.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.creating" datatype="html">
+        <source>Creating…</source>
+        <target>Wird erstellt…</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.createPoll" datatype="html">
+        <source>Create poll</source>
+        <target>Umfrage erstellen</target>
+      </trans-unit>
+      <trans-unit id="polls.anonymous" datatype="html">
+        <source>Anonymous</source>
+        <target>Anonym</target>
+      </trans-unit>
+      <trans-unit id="polls.regular" datatype="html">
+        <source>Regular</source>
+        <target>Regulär</target>
+      </trans-unit>
+      <trans-unit id="polls.singleChoice" datatype="html">
+        <source>Single choice</source>
+        <target>Einzelauswahl</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.upToChoices" datatype="html">
+        <source>Up to <x id="PH" equiv-text="p.maxChoices"/> choices</source>
+        <target>Bis zu <x id="PH" equiv-text="p.maxChoices"/> Auswahlen</target>
+      </trans-unit>
+      <trans-unit id="polls.multipleChoice" datatype="html">
+        <source>Multiple choice</source>
+        <target>Mehrfachauswahl</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.oneVoter" datatype="html">
+        <source>1 voter</source>
+        <target>1 Wähler</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.nVoters" datatype="html">
+        <source><x id="PH" equiv-text="n"/> voters</source>
+        <target><x id="PH" equiv-text="n"/> Wähler</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.voting" datatype="html">
+        <source>Voting…</source>
+        <target>Stimme wird abgegeben…</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.vote" datatype="html">
+        <source>Vote</source>
+        <target>Abstimmen</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.savedSettings" datatype="html">
+        <source>Poll settings saved.</source>
+        <target>Umfrageeinstellungen gespeichert.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.deleteConfirm" datatype="html">
+        <source>Delete this poll and all its runs and votes?</source>
+        <target>Diese Umfrage mit allen Runden und Stimmen löschen?</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.runAdded" datatype="html">
+        <source>Run added.</source>
+        <target>Runde hinzugefügt.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.deleteRunConfirm" datatype="html">
+        <source>Delete run &quot;<x id="PH" equiv-text="run.title"/>&quot; and its votes?</source>
+        <target>Runde "<x id="PH" equiv-text="run.title"/>" und ihre Stimmen löschen?</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.voteRecordedAnonymous" datatype="html">
+        <source>Your vote was recorded anonymously. Your choice is not stored and cannot be shown again.</source>
+        <target>Deine Stimme wurde anonym erfasst. Deine Wahl wird nicht gespeichert und kann nicht erneut angezeigt werden.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.voteRecorded" datatype="html">
+        <source>Vote recorded.</source>
+        <target>Stimme erfasst.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.enterEmail" datatype="html">
+        <source>Enter an email address.</source>
+        <target>Gib eine E-Mail-Adresse ein.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.chooseGroupError" datatype="html">
+        <source>Choose a group.</source>
+        <target>Wähle eine Gruppe.</target>
+      </trans-unit>
+      <trans-unit id="pollDetail.sharedNote" datatype="html">
+        <source>Poll shared and notifications sent.</source>
+        <target>Umfrage geteilt und Benachrichtigungen gesendet.</target>
+      </trans-unit>
+      <trans-unit id="pollsList.back" datatype="html">
+        <source>← Apps</source>
+        <target>← Apps</target>
+      </trans-unit>
+      <trans-unit id="pollsList.title" datatype="html">
+        <source>Polls</source>
+        <target>Umfragen</target>
+      </trans-unit>
+      <trans-unit id="pollsList.subtitle" datatype="html">
+        <source> Organization polls with runs, single or multiple choice, and regular or anonymous voting. </source>
+        <target>Organisationsumfragen mit Runden, Einzel- oder Mehrfachauswahl und regulärer oder anonymer Stimmabgabe.</target>
+      </trans-unit>
+      <trans-unit id="pollsList.new" datatype="html">
+        <source>New poll</source>
+        <target>Neue Umfrage</target>
+      </trans-unit>
+      <trans-unit id="pollsList.yourPolls" datatype="html">
+        <source>Your polls</source>
+        <target>Deine Umfragen</target>
+      </trans-unit>
+      <trans-unit id="pollsList.loading" datatype="html">
+        <source>Loading polls…</source>
+        <target>Umfragen werden geladen…</target>
+      </trans-unit>
+      <trans-unit id="pollsList.empty" datatype="html">
+        <source>No polls yet.</source>
+        <target>Noch keine Umfragen.</target>
+      </trans-unit>
+      <trans-unit id="pollsList.create" datatype="html">
+        <source>Create a poll</source>
+        <target>Umfrage erstellen</target>
+      </trans-unit>
+      <trans-unit id="pollsList.sharedWith" datatype="html">
+        <source>Shared with <x id="INTERPOLATION" equiv-text="{{ subjectCount(p.shares.length) }}"/></source>
+        <target>Geteilt mit <x id="INTERPOLATION" equiv-text="{{ subjectCount(p.shares.length) }}"/></target>
+      </trans-unit>
+      <trans-unit id="pollsList.open" datatype="html">
+        <source>Open</source>
+        <target>Öffnen</target>
+      </trans-unit>
+      <trans-unit id="pollsList.delete" datatype="html">
+        <source>Delete</source>
+        <target>Löschen</target>
+      </trans-unit>
+      <trans-unit id="pollsList.sharedWithMe" datatype="html">
+        <source>Shared with me</source>
+        <target>Mit mir geteilt</target>
+      </trans-unit>
+      <trans-unit id="pollsList.sharedEmpty" datatype="html">
+        <source>No polls shared with you yet.</source>
+        <target>Noch keine Umfragen mit dir geteilt.</target>
+      </trans-unit>
+      <trans-unit id="pollsList.sharedBy" datatype="html">
+        <source>Shared by <x id="INTERPOLATION" equiv-text="{{ p.owner }}"/></source>
+        <target>Geteilt von <x id="INTERPOLATION" equiv-text="{{ p.owner }}"/></target>
+      </trans-unit>
+      <trans-unit id="polls.oneRun" datatype="html">
+        <source>1 run</source>
+        <target>1 Runde</target>
+      </trans-unit>
+      <trans-unit id="polls.nRuns" datatype="html">
+        <source><x id="PH" equiv-text="n"/> runs</source>
+        <target><x id="PH" equiv-text="n"/> Runden</target>
+      </trans-unit>
+      <trans-unit id="polls.oneSubject" datatype="html">
+        <source>1 subject</source>
+        <target>1 Empfänger</target>
+      </trans-unit>
+      <trans-unit id="polls.nSubjects" datatype="html">
+        <source><x id="PH" equiv-text="n"/> subjects</source>
+        <target><x id="PH" equiv-text="n"/> Empfänger</target>
+      </trans-unit>
+      <trans-unit id="pollsList.deleteConfirm" datatype="html">
+        <source>Delete poll &quot;<x id="PH" equiv-text="p.title"/>&quot;?</source>
+        <target>Umfrage "<x id="PH" equiv-text="p.title"/>" löschen?</target>
+      </trans-unit>
+      <trans-unit id="mail.mailbox" datatype="html">
+        <source>Mailbox</source>
+        <target>Postfach</target>
+      </trans-unit>
+      <trans-unit id="mail.newMessage" datatype="html">
+        <source>New message</source>
+        <target>Neue Nachricht</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

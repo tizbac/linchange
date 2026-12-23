@@ -8,10 +8,10 @@ const PASS = process.env.E2E_PASSWORD ?? 'correct horse battery staple';
 // The label of the language selector is itself translated, which is a cheap way
 // to prove the build really is the one asked for.
 const LOCALES = [
-  { code: 'en', label: 'Language', mail: 'Mail' },
-  { code: 'it', label: 'Lingua', mail: 'Posta' },
-  { code: 'de', label: 'Sprache', mail: 'E-Mail' },
-  { code: 'pl', label: 'Język', mail: 'E-mail' },
+  { code: 'en', label: 'Language', mail: 'Mail', forms: 'Forms', newForm: 'New form', polls: 'Polls', newPoll: 'New poll', gantt: 'Gantt Charts', createChart: 'Create chart', notifications: 'Notifications', markAllRead: 'Mark all read' },
+  { code: 'it', label: 'Lingua', mail: 'Posta', forms: 'Moduli', newForm: 'Nuovo modulo', polls: 'Sondaggi', newPoll: 'Nuovo sondaggio', gantt: 'Diagrammi di Gantt', createChart: 'Crea diagramma', notifications: 'Notifiche', markAllRead: 'Segna tutto come letto' },
+  { code: 'de', label: 'Sprache', mail: 'E-Mail', forms: 'Formulare', newForm: 'Neues Formular', polls: 'Umfragen', newPoll: 'Neue Umfrage', gantt: 'Gantt-Diagramme', createChart: 'Diagramm erstellen', notifications: 'Benachrichtigungen', markAllRead: 'Alle als gelesen markieren' },
+  { code: 'pl', label: 'Język', mail: 'E-mail', forms: 'Formularze', newForm: 'Nowy formularz', polls: 'Ankiety', newPoll: 'Nowa ankieta', gantt: 'Wykresy Gantta', createChart: 'Utwórz wykres', notifications: 'Powiadomienia', markAllRead: 'Oznacz wszystkie jako przeczytane' },
 ];
 
 const LANGUAGE_SELECTOR = /Language|Lingua|Sprache|Język/;
@@ -34,6 +34,21 @@ test('the web UI switches between every built locale', async ({ page }) => {
     await expect(page.locator('html')).toHaveAttribute('lang', locale.code, { timeout: 15000 });
     await expect(nav.getByRole('link', { name: locale.mail, exact: true })).toBeVisible();
     await expect(page).toHaveTitle(`Linchange - ${locale.mail}`);
+
+    // The pages added most recently are translated in every built locale.
+    await page.goto('/apps/forms');
+    await expect(page.getByRole('heading', { name: locale.forms, exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: locale.newForm, exact: true })).toBeVisible();
+    await page.goto('/apps/polls');
+    await expect(page.getByRole('heading', { name: locale.polls, exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: locale.newPoll, exact: true })).toBeVisible();
+    await page.goto('/apps/gantt');
+    await expect(page.getByRole('heading', { name: locale.gantt, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: locale.createChart, exact: true })).toBeVisible();
+    await page.goto('/notifications');
+    await expect(page.getByRole('heading', { name: locale.notifications, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: locale.markAllRead, exact: true })).toBeVisible();
+    await page.goto('/mail');
   }
 
   // The cookie makes the bare root serve the language last chosen, and going

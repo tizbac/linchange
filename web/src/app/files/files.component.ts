@@ -435,7 +435,8 @@ interface DroppedNode {
               <span>@if (searchQuery()) { <span i18n="@@files.no-match-in-this-drive">No match in this drive.</span> } @else { <span i18n="@@files.this-folder-is-empty-upload">This folder is empty. Upload a file or create a folder.</span> }</span>
             </p>
           } @else if (viewMode() === 'list') {
-            <table #fileList class="w-full table-fixed" [class.select-none]="dragging()"
+            <div class="overflow-x-auto">
+            <table #fileList class="w-full min-w-[36rem] table-fixed" [class.select-none]="dragging()"
               (click)="clearSelectionFromSurface($event)"
               (pointerdown)="startDragSelect($event)"
               (pointermove)="dragSelect($event)"
@@ -536,6 +537,7 @@ interface DroppedNode {
                 }
               </tbody>
             </table>
+            </div>
           } @else {
             <div #fileGrid class="relative grid grid-cols-3 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-6"
               [class.select-none]="dragging()"

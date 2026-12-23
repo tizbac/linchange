@@ -12,13 +12,13 @@ import { errorMessage } from '../core/http-error';
     <main class="mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <a routerLink="/apps/polls" class="text-sm font-medium text-brand-700 hover:underline">← Polls</a>
+          <a routerLink="/apps/polls" class="text-sm font-medium text-brand-700 hover:underline" i18n="@@pollDetail.back">← Polls</a>
           <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-            {{ isNew() ? 'New poll' : (poll()?.title || 'Poll') }}
+            {{ pageTitle() }}
           </h1>
         </div>
         @if (!isNew() && poll()?.accessLevel === 'owner') {
-          <button type="button" (click)="deletePoll()" class="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50">Delete poll</button>
+          <button type="button" (click)="deletePoll()" class="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50" i18n="@@pollDetail.deletePoll">Delete poll</button>
         }
       </header>
 
@@ -26,68 +26,68 @@ import { errorMessage } from '../core/http-error';
       @if (note()) { <p class="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ note() }}</p> }
 
       @if (loading()) {
-        <p class="mt-4 text-sm text-slate-500">Loading poll…</p>
+        <p class="mt-4 text-sm text-slate-500" i18n="@@pollDetail.loading">Loading poll…</p>
       } @else if (isNew()) {
         <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <label class="block text-sm font-medium text-slate-700">
-            Title
-            <input type="text" [value]="title()" (input)="title.set($any($event.target).value)" placeholder="Poll title" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <span i18n="@@pollDetail.title">Title</span>
+            <input type="text" [value]="title()" (input)="title.set($any($event.target).value)" placeholder="Poll title" i18n-placeholder="@@pollDetail.titlePlaceholder" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </label>
           <label class="mt-4 block text-sm font-medium text-slate-700">
-            Description
+            <span i18n="@@pollDetail.description">Description</span>
             <textarea rows="3" [value]="description()" (input)="description.set($any($event.target).value)" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
           </label>
           <div class="mt-4 flex flex-wrap gap-4 text-sm text-slate-700">
-            <label class="flex items-center gap-2"><input type="checkbox" [checked]="anonymous()" (change)="anonymous.set($any($event.target).checked)" class="h-4 w-4 rounded border-slate-300 text-brand-600" /> Anonymous voting</label>
-            <label class="flex items-center gap-2"><input type="checkbox" [checked]="allowMultiple()" (change)="allowMultiple.set($any($event.target).checked)" class="h-4 w-4 rounded border-slate-300 text-brand-600" /> Allow multiple choices</label>
+            <label class="flex items-center gap-2"><input type="checkbox" [checked]="anonymous()" (change)="anonymous.set($any($event.target).checked)" class="h-4 w-4 rounded border-slate-300 text-brand-600" /> <span i18n="@@pollDetail.anonymousVoting">Anonymous voting</span></label>
+            <label class="flex items-center gap-2"><input type="checkbox" [checked]="allowMultiple()" (change)="allowMultiple.set($any($event.target).checked)" class="h-4 w-4 rounded border-slate-300 text-brand-600" /> <span i18n="@@pollDetail.allowMultiple">Allow multiple choices</span></label>
             @if (allowMultiple()) {
-              <label class="flex items-center gap-2">Max choices <input type="number" min="0" [value]="maxChoices()" (input)="maxChoices.set(+$any($event.target).value)" class="w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm" /><span class="text-xs text-slate-400">0 = unlimited</span></label>
+              <label class="flex items-center gap-2"><span i18n="@@pollDetail.maxChoices">Max choices</span> <input type="number" min="0" [value]="maxChoices()" (input)="maxChoices.set(+$any($event.target).value)" class="w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm" /><span class="text-xs text-slate-400" i18n="@@pollDetail.unlimited">0 = unlimited</span></label>
             }
           </div>
           <p class="mt-2 text-xs text-slate-500">
-            {{ anonymous() ? 'Only participation and option counters are stored; your choice is never linked to any voter.' : 'Choices are stored so each voter sees their own selection.' }}
+            {{ anonymityNote() }}
           </p>
           <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <h2 class="text-sm font-semibold text-slate-800">First run</h2>
+            <h2 class="text-sm font-semibold text-slate-800" i18n="@@pollDetail.firstRun">First run</h2>
             <label class="mt-3 block text-xs font-medium text-slate-500">
-              Run title
-              <input type="text" [value]="newRunTitle()" (input)="newRunTitle.set($any($event.target).value)" placeholder="Week 1" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+              <span i18n="@@pollDetail.runTitle">Run title</span>
+              <input type="text" [value]="newRunTitle()" (input)="newRunTitle.set($any($event.target).value)" placeholder="Week 1" i18n-placeholder="@@pollDetail.runTitlePlaceholder" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
             </label>
             <label class="mt-3 block text-xs font-medium text-slate-500">
-              Options (one per line)
+              <span i18n="@@pollDetail.options">Options (one per line)</span>
               <textarea rows="4" [value]="newRunOptions()" (input)="newRunOptions.set($any($event.target).value)" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"></textarea>
             </label>
           </div>
           <button type="button" (click)="createPoll()" [disabled]="busy()" class="mt-5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-            {{ busy() ? 'Creating…' : 'Create poll' }}
+            {{ createLabel() }}
           </button>
         </section>
       } @else if (poll(); as p) {
         <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{{ p.anonymous ? 'Anonymous' : 'Regular' }}</span>
-            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{{ p.allowMultiple ? (p.maxChoices > 0 ? 'Up to ' + p.maxChoices + ' choices' : 'Multiple choice') : 'Single choice' }}</span>
-            <span class="text-xs text-slate-400">by {{ p.owner }}</span>
+            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{{ modeLabel(p) }}</span>
+            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{{ choiceSummary(p) }}</span>
+            <span class="text-xs text-slate-400" i18n="@@pollDetail.by">by {{ p.owner }}</span>
           </div>
           @if (p.description) { <p class="mt-3 whitespace-pre-wrap text-sm text-slate-600">{{ p.description }}</p> }
 
           @if (p.accessLevel === 'owner') {
             <details class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <summary class="cursor-pointer text-sm font-medium text-slate-700">Edit settings</summary>
-              <label class="mt-3 block text-xs font-medium text-slate-500">Title
+              <summary class="cursor-pointer text-sm font-medium text-slate-700" i18n="@@pollDetail.editSettings">Edit settings</summary>
+              <label class="mt-3 block text-xs font-medium text-slate-500"><span i18n="@@pollDetail.title">Title</span>
                 <input type="text" [value]="title()" (input)="title.set($any($event.target).value)" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
               </label>
-              <label class="mt-3 block text-xs font-medium text-slate-500">Description
+              <label class="mt-3 block text-xs font-medium text-slate-500"><span i18n="@@pollDetail.description">Description</span>
                 <textarea rows="2" [value]="description()" (input)="description.set($any($event.target).value)" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"></textarea>
               </label>
               <div class="mt-3 flex flex-wrap gap-4 text-sm text-slate-700">
-                <label class="flex items-center gap-2"><input type="checkbox" [checked]="anonymous()" [disabled]="hasVotes()" (change)="anonymous.set($any($event.target).checked)" class="h-4 w-4 rounded border-slate-300 text-brand-600" /> Anonymous</label>
-                <label class="flex items-center gap-2"><input type="checkbox" [checked]="allowMultiple()" [disabled]="hasVotes()" (change)="allowMultiple.set($any($event.target).checked)" class="h-4 w-4 rounded border-slate-300 text-brand-600" /> Multiple choices</label>
+                <label class="flex items-center gap-2"><input type="checkbox" [checked]="anonymous()" [disabled]="hasVotes()" (change)="anonymous.set($any($event.target).checked)" class="h-4 w-4 rounded border-slate-300 text-brand-600" /> <span i18n="@@pollDetail.anonymous">Anonymous</span></label>
+                <label class="flex items-center gap-2"><input type="checkbox" [checked]="allowMultiple()" [disabled]="hasVotes()" (change)="allowMultiple.set($any($event.target).checked)" class="h-4 w-4 rounded border-slate-300 text-brand-600" /> <span i18n="@@pollDetail.multipleChoices">Multiple choices</span></label>
                 @if (allowMultiple()) {
-                  <label class="flex items-center gap-2">Max <input type="number" min="0" [value]="maxChoices()" [disabled]="hasVotes()" (input)="maxChoices.set(+$any($event.target).value)" class="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" /></label>
+                  <label class="flex items-center gap-2"><span i18n="@@pollDetail.max">Max</span> <input type="number" min="0" [value]="maxChoices()" [disabled]="hasVotes()" (input)="maxChoices.set(+$any($event.target).value)" class="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" /></label>
                 }
               </div>
-              <button type="button" (click)="savePoll()" [disabled]="busy()" class="mt-3 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Save settings</button>
+              <button type="button" (click)="savePoll()" [disabled]="busy()" class="mt-3 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50" i18n="@@pollDetail.saveSettings">Save settings</button>
             </details>
           }
         </section>
@@ -98,9 +98,9 @@ import { errorMessage } from '../core/http-error';
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-base font-semibold text-slate-900">{{ run.title }}</h2>
                 <div class="flex items-center gap-2 text-xs text-slate-500">
-                  <span>{{ run.totalVotes }} voter{{ run.totalVotes === 1 ? '' : 's' }}</span>
+                  <span>{{ voterCount(run.totalVotes) }}</span>
                   @if (p.accessLevel === 'owner') {
-                    <button type="button" (click)="deleteRun(run)" class="text-xs font-medium text-rose-600 hover:underline">Delete run</button>
+                    <button type="button" (click)="deleteRun(run)" class="text-xs font-medium text-rose-600 hover:underline" i18n="@@pollDetail.deleteRun">Delete run</button>
                   }
                 </div>
               </div>
@@ -120,24 +120,24 @@ import { errorMessage } from '../core/http-error';
                     </label>
                   }
                   <button type="button" (click)="vote(run)" [disabled]="votingRun() === run.id || !isSelectedAny(run.id)" class="mt-3 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40">
-                    {{ votingRun() === run.id ? 'Voting…' : 'Vote' }}
+                    {{ voteLabel(run.id) }}
                   </button>
                 </div>
               } @else {
                 <p class="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600" [attr.data-testid]="'poll-voted-' + run.id">
                   @if (p.anonymous) {
-                    You have already voted in this run. Your choice was not stored and cannot be shown again.
+                    <span i18n="@@pollDetail.alreadyVotedAnonymous">You have already voted in this run. Your choice was not stored and cannot be shown again.</span>
                   } @else {
-                    You have already voted in this run.
+                    <span i18n="@@pollDetail.alreadyVoted">You have already voted in this run.</span>
                     @if (run.myVotes && run.myVotes.length > 0) {
-                      <span>Your choice: {{ myVoteLabels(run) }}</span>
+                      <span i18n="@@pollDetail.yourChoice">Your choice: {{ myVoteLabels(run) }}</span>
                     }
                   }
                 </p>
               }
 
               <div class="mt-5 border-t border-slate-100 pt-4">
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-400">Results</h3>
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-400" i18n="@@pollDetail.results">Results</h3>
                 <div class="mt-2 space-y-2">
                   @for (opt of run.options; track opt.id) {
                     <div>
@@ -158,50 +158,50 @@ import { errorMessage } from '../core/http-error';
 
         @if (p.accessLevel === 'owner') {
           <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 class="text-base font-semibold text-slate-900">Add a run</h2>
+            <h2 class="text-base font-semibold text-slate-900" i18n="@@pollDetail.addRunTitle">Add a run</h2>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
-              <label class="block text-xs font-medium text-slate-500">Run title
-                <input type="text" [value]="newRunTitle()" (input)="newRunTitle.set($any($event.target).value)" placeholder="Week 2" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label class="block text-xs font-medium text-slate-500"><span i18n="@@pollDetail.runTitle">Run title</span>
+                <input type="text" [value]="newRunTitle()" (input)="newRunTitle.set($any($event.target).value)" placeholder="Week 2" i18n-placeholder="@@pollDetail.runTitlePlaceholder2" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               </label>
-              <label class="block text-xs font-medium text-slate-500 sm:col-span-2">Options (one per line)
+              <label class="block text-xs font-medium text-slate-500 sm:col-span-2"><span i18n="@@pollDetail.options">Options (one per line)</span>
                 <textarea rows="3" [value]="newRunOptions()" (input)="newRunOptions.set($any($event.target).value)" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
               </label>
             </div>
-            <button type="button" (click)="addRun()" [disabled]="busy()" class="mt-3 rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50">Add run</button>
+            <button type="button" (click)="addRun()" [disabled]="busy()" class="mt-3 rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50" i18n="@@pollDetail.addRun">Add run</button>
           </section>
 
           <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 class="text-base font-semibold text-slate-900">Sharing</h2>
-            <p class="mt-0.5 text-xs text-slate-500">Shared people and groups are notified and can vote and check results.</p>
+            <h2 class="text-base font-semibold text-slate-900" i18n="@@pollDetail.sharing">Sharing</h2>
+            <p class="mt-0.5 text-xs text-slate-500" i18n="@@pollDetail.sharingNote">Shared people and groups are notified and can vote and check results.</p>
             <div class="mt-3 flex flex-wrap items-end gap-2">
-              <label class="block text-xs font-medium text-slate-500">Share with
+              <label class="block text-xs font-medium text-slate-500"><span i18n="@@pollDetail.shareWith">Share with</span>
                 <select [value]="shareKind()" (change)="shareKind.set($any($event.target).value)" class="mt-1 block rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm">
-                  <option value="user">Local user</option>
-                  <option value="group">Organization group</option>
+                  <option value="user" i18n="@@pollDetail.localUser">Local user</option>
+                  <option value="group" i18n="@@pollDetail.organizationGroup">Organization group</option>
                 </select>
               </label>
               @if (shareKind() === 'user') {
-                <label class="block min-w-52 flex-1 text-xs font-medium text-slate-500">Email address
+                <label class="block min-w-52 flex-1 text-xs font-medium text-slate-500"><span i18n="@@pollDetail.emailAddress">Email address</span>
                   <input type="email" [value]="shareAddress()" (input)="shareAddress.set($any($event.target).value)" placeholder="person@example.com" class="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
                 </label>
               } @else {
-                <label class="block min-w-52 flex-1 text-xs font-medium text-slate-500">Group
+                <label class="block min-w-52 flex-1 text-xs font-medium text-slate-500"><span i18n="@@pollDetail.group">Group</span>
                   <select [value]="shareGroupId()" (change)="shareGroupId.set(+$any($event.target).value)" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm">
-                    <option [value]="0">Choose a group…</option>
+                    <option [value]="0" i18n="@@pollDetail.chooseGroup">Choose a group…</option>
                     @for (g of groups(); track g.id) { <option [value]="g.id">{{ g.name }}</option> }
                   </select>
                 </label>
               }
-              <button type="button" (click)="addShare()" [disabled]="shareBusy()" class="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Share</button>
+              <button type="button" (click)="addShare()" [disabled]="shareBusy()" class="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50" i18n="@@pollDetail.share">Share</button>
             </div>
             <ul class="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
               @for (s of p.shares ?? []; track s.id) {
                 <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                   <span class="min-w-0 truncate text-slate-700">{{ s.subjectKind === 'group' ? (s.groupName || 'Group') : s.address }}</span>
-                  <button type="button" (click)="removeShare(s)" class="shrink-0 text-xs font-medium text-rose-600 hover:underline">Remove</button>
+                  <button type="button" (click)="removeShare(s)" class="shrink-0 text-xs font-medium text-rose-600 hover:underline" i18n="@@pollDetail.remove">Remove</button>
                 </li>
               }
-              @if ((p.shares ?? []).length === 0) { <li class="px-3 py-2 text-xs text-slate-400">Not shared yet.</li> }
+              @if ((p.shares ?? []).length === 0) { <li class="px-3 py-2 text-xs text-slate-400" i18n="@@pollDetail.notShared">Not shared yet.</li> }
             </ul>
           </section>
         }
@@ -279,6 +279,43 @@ export class PollDetailComponent implements OnInit {
     this.maxChoices.set(p.maxChoices);
   }
 
+  protected pageTitle(): string {
+    if (this.isNew()) return $localize`:@@pollDetail.newPoll:New poll`;
+    return this.poll()?.title || $localize`:@@pollDetail.pollFallback:Poll`;
+  }
+
+  protected anonymityNote(): string {
+    return this.anonymous()
+      ? $localize`:@@pollDetail.anonymityNoteAnonymous:Only participation and option counters are stored; your choice is never linked to any voter.`
+      : $localize`:@@pollDetail.anonymityNoteRegular:Choices are stored so each voter sees their own selection.`;
+  }
+
+  protected createLabel(): string {
+    return this.busy()
+      ? $localize`:@@pollDetail.creating:Creating…`
+      : $localize`:@@pollDetail.createPoll:Create poll`;
+  }
+
+  protected modeLabel(p: Poll): string {
+    return p.anonymous ? $localize`:@@polls.anonymous:Anonymous` : $localize`:@@polls.regular:Regular`;
+  }
+
+  protected choiceSummary(p: Poll): string {
+    if (!p.allowMultiple) return $localize`:@@polls.singleChoice:Single choice`;
+    if (p.maxChoices > 0) return $localize`:@@pollDetail.upToChoices:Up to ${p.maxChoices} choices`;
+    return $localize`:@@polls.multipleChoice:Multiple choice`;
+  }
+
+  protected voterCount(n: number): string {
+    return n === 1 ? $localize`:@@pollDetail.oneVoter:1 voter` : $localize`:@@pollDetail.nVoters:${n} voters`;
+  }
+
+  protected voteLabel(runID: number): string {
+    return this.votingRun() === runID
+      ? $localize`:@@pollDetail.voting:Voting…`
+      : $localize`:@@pollDetail.vote:Vote`;
+  }
+
   protected hasVotes(): boolean {
     return (this.poll()?.runs ?? []).some((r) => r.totalVotes > 0);
   }
@@ -325,7 +362,7 @@ export class PollDetailComponent implements OnInit {
         maxChoices: this.allowMultiple() ? this.maxChoices() : 0,
       });
       this.apply(p);
-      this.note.set('Poll settings saved.');
+      this.note.set($localize`:@@pollDetail.savedSettings:Poll settings saved.`);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -334,7 +371,7 @@ export class PollDetailComponent implements OnInit {
   }
 
   protected async deletePoll(): Promise<void> {
-    if (!confirm('Delete this poll and all its runs and votes?')) return;
+    if (!confirm($localize`:@@pollDetail.deleteConfirm:Delete this poll and all its runs and votes?`)) return;
     try {
       await this.api.delete(this.id);
       await this.router.navigateByUrl('/apps/polls');
@@ -355,7 +392,7 @@ export class PollDetailComponent implements OnInit {
       this.apply(p);
       this.newRunTitle.set('');
       this.newRunOptions.set('');
-      this.note.set('Run added.');
+      this.note.set($localize`:@@pollDetail.runAdded:Run added.`);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -364,7 +401,7 @@ export class PollDetailComponent implements OnInit {
   }
 
   protected async deleteRun(run: PollRun): Promise<void> {
-    if (!confirm(`Delete run "${run.title}" and its votes?`)) return;
+    if (!confirm($localize`:@@pollDetail.deleteRunConfirm:Delete run "${run.title}" and its votes?`)) return;
     try {
       this.apply(await this.api.deleteRun(this.id, run.id));
     } catch (err) {
@@ -411,9 +448,9 @@ export class PollDetailComponent implements OnInit {
       this.apply(updated);
       this.selected.update((all) => ({ ...all, [run.id]: [] }));
       if (p.anonymous) {
-        this.note.set('Your vote was recorded anonymously. Your choice is not stored and cannot be shown again.');
+        this.note.set($localize`:@@pollDetail.voteRecordedAnonymous:Your vote was recorded anonymously. Your choice is not stored and cannot be shown again.`);
       } else {
-        this.note.set('Vote recorded.');
+        this.note.set($localize`:@@pollDetail.voteRecorded:Vote recorded.`);
       }
     } catch (err) {
       this.error.set(errorMessage(err));
@@ -441,16 +478,16 @@ export class PollDetailComponent implements OnInit {
         subjectKind: this.shareKind(),
       };
       if (this.shareKind() === 'user') {
-        if (!this.shareAddress().trim()) throw new Error('Enter an email address.');
+        if (!this.shareAddress().trim()) throw new Error($localize`:@@pollDetail.enterEmail:Enter an email address.`);
         body.address = this.shareAddress().trim();
       } else {
-        if (!this.shareGroupId()) throw new Error('Choose a group.');
+        if (!this.shareGroupId()) throw new Error($localize`:@@pollDetail.chooseGroupError:Choose a group.`);
         body.groupId = this.shareGroupId();
       }
       this.apply(await this.api.addShare(this.id, body));
       this.shareAddress.set('');
       this.shareGroupId.set(0);
-      this.note.set('Poll shared and notifications sent.');
+      this.note.set($localize`:@@pollDetail.sharedNote:Poll shared and notifications sent.`);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {

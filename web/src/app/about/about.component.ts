@@ -21,10 +21,10 @@ interface Contributor {
   imports: [RouterLink, NgTemplateOutlet],
   template: `
     <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6" data-testid="about-page">
-      <a routerLink="/dashboard" class="text-sm font-medium text-brand-700 hover:underline">← Back</a>
+      <a routerLink="/dashboard" class="text-sm font-medium text-brand-700 hover:underline" i18n="@@about.back">← Back</a>
       <header class="mt-2">
         <h1 class="text-2xl font-semibold tracking-tight text-slate-900" i18n="@@about.title">About linchange</h1>
-        <p class="mt-1 max-w-3xl text-sm text-slate-500">
+        <p class="mt-1 max-w-3xl text-sm text-slate-500" i18n="@@about.subtitle">
           Self-hosted mail and groupware in one process, with its contributors,
           licence and third-party open-source notices.
         </p>
@@ -32,21 +32,21 @@ interface Contributor {
 
       <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 class="text-base font-semibold text-slate-900">linchange</h2>
-        <p class="mt-2 text-sm leading-relaxed text-slate-600">
+        <p class="mt-2 text-sm leading-relaxed text-slate-600" i18n="@@about.description">
           linchange is a self-hosted mail server, webmail, calendar, contacts,
           meetings, chat and document apps in one Go binary with PostgreSQL.
         </p>
         <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Licence</dt>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400" i18n="@@about.licenceLabel">Licence</dt>
             <dd class="mt-1 font-medium text-slate-800">AGPL-3.0-or-later</dd>
           </div>
           <div>
-            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Copyright</dt>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400" i18n="@@about.copyrightLabel">Copyright</dt>
             <dd class="mt-1 text-slate-700">Copyright (C) 2026 linchange contributors</dd>
           </div>
           <div class="sm:col-span-2">
-            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Source code</dt>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400" i18n="@@about.sourceCodeLabel">Source code</dt>
             <dd class="mt-1">
               <a
                 class="font-medium text-brand-700 hover:underline"
@@ -58,23 +58,23 @@ interface Contributor {
           </div>
         </dl>
         <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <p class="font-semibold">Network use and modified versions</p>
-          <p class="mt-1 leading-relaxed">
+          <p class="font-semibold" i18n="@@about.networkTitle">Network use and modified versions</p>
+          <p class="mt-1 leading-relaxed" i18n="@@about.networkText">
             linchange is free software under the GNU Affero General Public License,
             version 3 or later. Section 13 of the AGPL requires anyone who runs a
             modified version as a network service to offer the users of that
             service the Corresponding Source code of their modifications.
           </p>
           <p class="mt-2">
-            <a class="font-medium underline" [attr.href]="'#' + anchorId('AGPL-3.0-or-later')">Read the AGPL-3.0 text below</a>
-            or in the <a class="font-medium underline" href="https://github.com/tizbac/linchange/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE file</a>.
+            <a class="font-medium underline" [attr.href]="'#' + anchorId('AGPL-3.0-or-later')" i18n="@@about.networkRead">Read the AGPL-3.0 text below</a>
+            <ng-container i18n="@@about.networkOr">or in the</ng-container> <a class="font-medium underline" href="https://github.com/tizbac/linchange/blob/main/LICENSE" target="_blank" rel="noopener" i18n="@@about.licenceFile">LICENSE file</a>.
           </p>
         </div>
       </section>
 
       <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 class="text-base font-semibold text-slate-900" i18n="@@about.contributors">Contributors</h2>
-        <p class="mt-1 text-xs text-slate-500">
+        <p class="mt-1 text-xs text-slate-500" i18n="@@about.contributorsNote">
           Development and maintenance, as recorded in the project CONTRIBUTORS file.
         </p>
         <ul class="mt-3 grid gap-2 sm:grid-cols-2">
@@ -89,7 +89,7 @@ interface Contributor {
 
       <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 class="text-base font-semibold text-slate-900" i18n="@@about.licenses">Open-source licence notices</h2>
-        <p class="mt-1 text-sm text-slate-500">
+        <p class="mt-1 text-sm text-slate-500" i18n="@@about.licencesNote">
           The components below are used by or distributed with linchange. Each
           entry lists the licence and the copyright notice. The full licence
           texts are included at the bottom of this page.
@@ -97,7 +97,7 @@ interface Contributor {
 
         <div class="mt-5 space-y-6">
           <section>
-            <h3 class="text-sm font-semibold text-slate-800">Backend (Go runtime modules)</h3>
+            <h3 class="text-sm font-semibold text-slate-800" i18n="@@about.backend">Backend (Go runtime modules)</h3>
             <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
               @for (item of sorted(goComponents); track item.name + (item.version ?? '')) {
                 <ng-container *ngTemplateOutlet="componentRow; context: { $implicit: item }" />
@@ -106,7 +106,7 @@ interface Contributor {
           </section>
 
           <section>
-            <h3 class="text-sm font-semibold text-slate-800">Web application (JavaScript libraries)</h3>
+            <h3 class="text-sm font-semibold text-slate-800" i18n="@@about.web">Web application (JavaScript libraries)</h3>
             <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
               @for (item of sorted(webComponents); track item.name + (item.version ?? '')) {
                 <ng-container *ngTemplateOutlet="componentRow; context: { $implicit: item }" />
@@ -115,10 +115,10 @@ interface Contributor {
           </section>
 
           <section>
-            <h3 class="text-sm font-semibold text-slate-800">Optional craft editors (linchange-craft)</h3>
+            <h3 class="text-sm font-semibold text-slate-800" i18n="@@about.craft">Optional craft editors (linchange-craft)</h3>
             <p class="mt-1 text-xs text-slate-500">
-              Listed whether or not the optional linchange-craft package is installed.
-              The editors run as separate WebAssembly applications under /craft/.
+              <ng-container i18n="@@about.craftNote">Listed whether or not the optional linchange-craft package is installed.
+              The editors run as separate WebAssembly applications under /craft/.</ng-container>
             </p>
             <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
               @for (item of craftApps; track item.name) {
@@ -128,7 +128,7 @@ interface Contributor {
           </section>
 
           <section>
-            <h3 class="text-sm font-semibold text-slate-800">Build and test tools (not shipped in the runtime)</h3>
+            <h3 class="text-sm font-semibold text-slate-800" i18n="@@about.dev">Build and test tools (not shipped in the runtime)</h3>
             <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
               @for (item of devTools; track item.name) {
                 <ng-container *ngTemplateOutlet="componentRow; context: { $implicit: item }" />
@@ -187,8 +187,8 @@ interface Contributor {
 })
 export class AboutComponent {
   protected readonly contributors: Contributor[] = [
-    { name: 'Tiziano Bacocco', role: 'Development and maintenance' },
-    { name: 'E.T.I. Srl', role: 'Development and maintenance' },
+    { name: 'Tiziano Bacocco', role: $localize`:@@about.role:Development and maintenance` },
+    { name: 'E.T.I. Srl', role: $localize`:@@about.role:Development and maintenance` },
   ];
   protected readonly goComponents: ThirdPartyComponent[] = GO_COMPONENTS;
   protected readonly webComponents: ThirdPartyComponent[] = WEB_COMPONENTS;

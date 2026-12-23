@@ -29,22 +29,22 @@ export interface FormCondition {
 }
 
 export const FIELD_TYPES: { value: FieldType; label: string }[] = [
-  { value: 'short_text', label: 'Short answer' },
-  { value: 'long_text', label: 'Paragraph' },
-  { value: 'email', label: 'Email address' },
-  { value: 'phone', label: 'Phone number' },
-  { value: 'url', label: 'Website address' },
-  { value: 'number', label: 'Number' },
-  { value: 'date', label: 'Date' },
-  { value: 'time', label: 'Time' },
-  { value: 'datetime', label: 'Date and time' },
-  { value: 'checkbox', label: 'Checkbox' },
-  { value: 'radio', label: 'Multiple choice' },
-  { value: 'checkboxes', label: 'Checkboxes' },
-  { value: 'select', label: 'Dropdown' },
-  { value: 'rating', label: 'Rating' },
-  { value: 'scale', label: 'Linear scale' },
-  { value: 'section', label: 'Section' },
+  { value: 'short_text', label: $localize`:@@fieldType.shortText:Short answer` },
+  { value: 'long_text', label: $localize`:@@fieldType.longText:Paragraph` },
+  { value: 'email', label: $localize`:@@fieldType.email:Email address` },
+  { value: 'phone', label: $localize`:@@fieldType.phone:Phone number` },
+  { value: 'url', label: $localize`:@@fieldType.url:Website address` },
+  { value: 'number', label: $localize`:@@fieldType.number:Number` },
+  { value: 'date', label: $localize`:@@fieldType.date:Date` },
+  { value: 'time', label: $localize`:@@fieldType.time:Time` },
+  { value: 'datetime', label: $localize`:@@fieldType.datetime:Date and time` },
+  { value: 'checkbox', label: $localize`:@@fieldType.checkbox:Checkbox` },
+  { value: 'radio', label: $localize`:@@fieldType.radio:Multiple choice` },
+  { value: 'checkboxes', label: $localize`:@@fieldType.checkboxes:Checkboxes` },
+  { value: 'select', label: $localize`:@@fieldType.select:Dropdown` },
+  { value: 'rating', label: $localize`:@@fieldType.rating:Rating` },
+  { value: 'scale', label: $localize`:@@fieldType.scale:Linear scale` },
+  { value: 'section', label: $localize`:@@fieldType.section:Section` },
 ];
 
 export interface FormField {

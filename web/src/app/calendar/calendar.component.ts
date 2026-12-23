@@ -82,9 +82,9 @@ const FULLCALENDAR_LOCALES: Record<string, LocaleInput | undefined> = {
     <div class="h-[calc(100vh-80px)] flex flex-col min-h-[500px] px-4 pb-4 sm:px-6">
       <!-- Toolbar -->
       <div
-        class="flex items-center justify-between p-4 border-b bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+        class="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4 border-b bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"
       >
-        <div class="flex items-center gap-4">
+        <div class="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
           <button
             type="button"
             class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
@@ -109,9 +109,9 @@ const FULLCALENDAR_LOCALES: Record<string, LocaleInput | undefined> = {
           >
             <app-cal-icon name="today" [size]="20" />
           </button>
-          <h1 class="text-lg font-semibold">{{ title() }}</h1>
+          <h1 class="min-w-0 truncate text-lg font-semibold">{{ title() }}</h1>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <select
             [ngModel]="view()"
             (ngModelChange)="changeView($event)"

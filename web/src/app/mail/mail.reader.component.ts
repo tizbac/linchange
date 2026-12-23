@@ -89,6 +89,9 @@ interface MailConflictSave {
 
         @case ('thread') {
           <div class="border-b border-slate-200 px-4 py-3">
+            <button class="mail-btn mb-2 md:hidden" (click)="closeReader()">
+              <app-mail-icon name="chevron_left" /> <span i18n="@@mailReader.close">Close</span>
+            </button>
             <h2 i18n="@@mailReader.conversation" class="text-base font-semibold text-slate-900">Conversation</h2>
             <p class="mt-0.5 text-xs text-slate-500">
               {{ thread().length }} message(s) · click one to read it
@@ -124,6 +127,9 @@ interface MailConflictSave {
             </div>
           } @else if (detail()) {
             <div class="flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-slate-200 px-3 py-1.5">
+              <button class="mail-btn md:hidden" (click)="closeReader()">
+                <app-mail-icon name="chevron_left" /> <span i18n="@@mailReader.close">Close</span>
+              </button>
               <button class="mail-btn" (click)="reply(false)">
                 <app-mail-icon i18n="@@mailReader.reply" name="reply" /> Reply
               </button>
@@ -457,6 +463,10 @@ export class MailReaderComponent implements OnDestroy {
   protected openAttachmentMenu(event: MouseEvent, attachment: Attachment): void {
     event.preventDefault();
     this.attachmentMenu.set({ x: event.clientX, y: event.clientY, attachment });
+  }
+
+  protected closeReader(): void {
+    this.closed.emit();
   }
 
   protected closeAttachmentMenu(): void {

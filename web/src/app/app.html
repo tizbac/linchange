@@ -2,18 +2,18 @@
   <div class="min-h-screen bg-slate-50">
     @if (auth.isAuthenticated() && !fullScreen()) {
       <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div class="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-3 px-4 py-2 sm:flex-nowrap sm:px-6 sm:py-0">
+        <div class="flex min-h-16 w-full flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
           <a routerLink="/dashboard" class="flex shrink-0 items-center" aria-label="Dashboard">
             @if (auth.organizationLogo()) {
               <img
                 [src]="auth.organizationLogo()"
                 [alt]="auth.organization() || 'linchange'"
                 data-testid="org-logo"
-                class="h-8 max-w-[180px] object-contain"
+                class="h-8 max-w-[8rem] object-contain sm:max-w-[12rem] xl:max-w-[14rem]"
               />
             } @else {
               <span
-                class="block max-w-[12rem] truncate text-lg font-semibold tracking-tight text-brand-700 sm:max-w-[18rem]"
+                class="block max-w-[9rem] truncate text-lg font-semibold tracking-tight text-brand-700 sm:max-w-[12rem] xl:max-w-[14rem]"
                 [title]="auth.organization() || 'linchange'"
               >
                 {{ auth.organization() || 'linchange' }}
@@ -21,9 +21,10 @@
             }
           </a>
 
-          <!-- Primary navigation. Centred on wide screens, a scrollable row
-               under the brand on narrow ones. -->
-          <nav class="order-3 flex w-full min-w-0 items-center gap-1 overflow-x-auto sm:order-none sm:w-auto sm:flex-1 sm:justify-center">
+          <!-- Primary navigation. Centred on wide screens and full-width under
+               the brand on phones. The five middle sections collapse into a
+               menu icon below xl so the header never scrolls sideways. -->
+          <nav class="order-3 flex w-full min-w-0 items-center gap-1 border-t border-slate-100 pt-2 sm:order-none sm:w-auto sm:flex-1 sm:border-0 sm:pt-0 xl:justify-center" aria-label="Primary" data-testid="primary-nav">
             <a
               routerLink="/apps"
               routerLinkActive="bg-brand-50 text-brand-700"
@@ -38,48 +39,88 @@
               </svg>
               <span i18n="@@nav.apps">Apps</span>
             </a>
-            <a
-              routerLink="/mail"
-              routerLinkActive="bg-brand-50 text-brand-700"
-              [routerLinkActiveOptions]="{ exact: true }"
-              class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              i18n="@@nav.mail"
-            >
-              Mail
-            </a>
-            <a
-              routerLink="/files"
-              routerLinkActive="bg-brand-50 text-brand-700"
-              [routerLinkActiveOptions]="{ exact: true }"
-              class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              i18n="@@nav.files"
-            >
-              Files
-            </a>
-            <a
-              routerLink="/calendar"
-              routerLinkActive="bg-brand-50 text-brand-700"
-              class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              i18n="@@nav.calendar"
-            >
-              Calendar
-            </a>
-            <a
-              routerLink="/contacts"
-              routerLinkActive="bg-brand-50 text-brand-700"
-              class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              i18n="@@nav.contacts"
-            >
-              Contacts
-            </a>
-            <a
-              routerLink="/meetings"
-              routerLinkActive="bg-brand-50 text-brand-700"
-              class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              i18n="@@nav.meetings"
-            >
-              Meetings
-            </a>
+            <div class="hidden items-center gap-1 xl:flex" data-testid="nav-collapsible">
+              <a
+                routerLink="/mail"
+                data-testid="nav-mail"
+                routerLinkActive="bg-brand-50 text-brand-700"
+                [routerLinkActiveOptions]="{ exact: true }"
+                class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                i18n="@@nav.mail"
+              >
+                Mail
+              </a>
+              <a
+                routerLink="/files"
+                data-testid="nav-files"
+                routerLinkActive="bg-brand-50 text-brand-700"
+                [routerLinkActiveOptions]="{ exact: true }"
+                class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                i18n="@@nav.files"
+              >
+                Files
+              </a>
+              <a
+                routerLink="/calendar"
+                data-testid="nav-calendar"
+                routerLinkActive="bg-brand-50 text-brand-700"
+                class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                i18n="@@nav.calendar"
+              >
+                Calendar
+              </a>
+              <a
+                routerLink="/contacts"
+                data-testid="nav-contacts"
+                routerLinkActive="bg-brand-50 text-brand-700"
+                class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                i18n="@@nav.contacts"
+              >
+                Contacts
+              </a>
+              <a
+                routerLink="/meetings"
+                data-testid="nav-meetings"
+                routerLinkActive="bg-brand-50 text-brand-700"
+                class="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                i18n="@@nav.meetings"
+              >
+                Meetings
+              </a>
+            </div>
+            <div class="relative xl:hidden">
+              <button
+                type="button"
+                (click)="toggleNavMenu($event)"
+                [attr.aria-expanded]="navMenuOpen()"
+                aria-haspopup="menu"
+                aria-label="More"
+                i18n-aria-label="@@nav.more"
+                data-testid="nav-more-menu"
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              >
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              </button>
+              @if (navMenuOpen()) {
+                <div
+                  class="absolute left-0 z-40 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl shadow-slate-900/10"
+                  data-testid="nav-more-dropdown"
+                  (click)="$event.stopPropagation()"
+                >
+                  @for (item of collapsibleNav; track item.path) {
+                    <a
+                      [routerLink]="item.path"
+                      (click)="navMenuOpen.set(false)"
+                      routerLinkActive="bg-brand-50 text-brand-700"
+                      class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                      [attr.data-testid]="'nav-more-' + item.key"
+                    >{{ item.label }}</a>
+                  }
+                </div>
+              }
+            </div>
             <a
               routerLink="/ai"
               routerLinkActive="bg-brand-50 text-brand-700"
@@ -90,7 +131,7 @@
             </a>
           </nav>
 
-          <div class="ml-auto flex items-center gap-2">
+          <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             <div class="relative">
               <button
                 type="button"
@@ -98,6 +139,7 @@
                 [attr.aria-expanded]="notifOpen()"
                 aria-haspopup="menu"
                 aria-label="Notifications"
+                i18n-aria-label="@@nav.notifications"
                 data-testid="notifications-bell"
                 class="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
               >
@@ -114,21 +156,22 @@
 
               @if (notifOpen()) {
                 <div
-                  class="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 sm:w-96"
+                  class="fixed left-2 right-2 top-[7.5rem] z-40 w-auto overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96"
                   (click)="$event.stopPropagation()"
                   data-testid="notifications-panel"
                 >
                   <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                    <h2 class="text-sm font-semibold text-slate-900">Notifications</h2>
+                    <h2 class="text-sm font-semibold text-slate-900" i18n="@@notif.title">Notifications</h2>
                     <button
                       type="button"
                       (click)="markAllNotificationsRead($event)"
                       [disabled]="unread() === 0"
                       class="text-xs font-medium text-brand-700 hover:underline disabled:opacity-40"
+                      i18n="@@notif.markAllRead"
                     >Mark all read</button>
                   </div>
                   @if (notifications().length === 0) {
-                    <p class="px-4 py-8 text-center text-xs text-slate-400">No notifications yet.</p>
+                    <p class="px-4 py-8 text-center text-xs text-slate-400" i18n="@@notif.empty">No notifications yet.</p>
                   } @else {
                     <ul class="max-h-96 divide-y divide-slate-100 overflow-y-auto">
                       @for (n of notifications(); track n.id) {
@@ -141,16 +184,16 @@
                           </button>
                           <div class="flex shrink-0 flex-col items-end gap-1">
                             @if (!n.read) {
-                              <button type="button" (click)="markNotificationRead(n, $event)" class="text-[11px] font-medium text-brand-700 hover:underline">Read</button>
+                              <button type="button" (click)="markNotificationRead(n, $event)" class="text-[11px] font-medium text-brand-700 hover:underline" i18n="@@notif.read">Read</button>
                             }
-                            <button type="button" (click)="deleteNotification(n, $event)" class="text-[11px] font-medium text-rose-600 hover:underline">Delete</button>
+                            <button type="button" (click)="deleteNotification(n, $event)" class="text-[11px] font-medium text-rose-600 hover:underline" i18n="@@notif.delete">Delete</button>
                           </div>
                         </li>
                       }
                     </ul>
                   }
                   <div class="border-t border-slate-100 px-4 py-2 text-center">
-                    <a routerLink="/notifications" (click)="notifOpen.set(false)" class="text-xs font-medium text-brand-700 hover:underline">View all notifications</a>
+                    <a routerLink="/notifications" (click)="notifOpen.set(false)" class="text-xs font-medium text-brand-700 hover:underline" i18n="@@notif.viewAll">View all notifications</a>
                   </div>
                 </div>
               }
@@ -161,7 +204,7 @@
               (change)="changeTheme($event)"
               aria-label="Theme"
               i18n-aria-label="@@nav.theme"
-              class="hidden rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 transition hover:border-slate-300 sm:block"
+              class="hidden rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 transition hover:border-slate-300 xl:block"
             >
               @for (option of auth.themeOptions(); track option.key) {
                 <option [value]="option.key" [selected]="option.key === auth.theme()">{{ themeLabel(option) }}</option>
@@ -172,7 +215,7 @@
               (change)="switchLanguage($any($event.target).value)"
               aria-label="Language"
               i18n-aria-label="@@nav.language"
-              class="hidden rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 transition hover:border-slate-300 sm:block"
+              class="hidden rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 transition hover:border-slate-300 xl:block"
             >
               <option value="en">English</option>
               <option value="it">Italiano</option>
@@ -192,7 +235,7 @@
                 <span class="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-[11px] font-semibold text-white">
                   {{ initials() }}
                 </span>
-                <span class="hidden max-w-[150px] truncate text-sm font-medium text-slate-700 sm:block">
+                <span class="hidden max-w-[150px] truncate text-sm font-medium text-slate-700 xl:block">
                   {{ auth.user() }}
                 </span>
                 <svg viewBox="0 0 20 20" class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -262,7 +305,7 @@
                       About
                     </a>
                   </div>
-                  <div class="border-t border-slate-100 px-4 py-3 sm:hidden">
+                  <div class="border-t border-slate-100 px-4 py-3 xl:hidden">
                     <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400" i18n="@@nav.appearance">
                       Appearance
                     </p>
@@ -287,6 +330,8 @@
                       >
                         <option value="en">English</option>
                         <option value="it">Italiano</option>
+                        <option value="de">Deutsch</option>
+                        <option value="pl">Polski</option>
                       </select>
                     </div>
                   </div>
@@ -324,10 +369,10 @@
       @if (desktopPromptVisible()) {
         <div class="border-b border-slate-200 bg-slate-100/80" data-testid="desktop-notifications-prompt">
           <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-slate-600 sm:px-6">
-            <span>Enable desktop notifications for new mail and poll invitations?</span>
+            <span i18n="@@notif.desktopPrompt">Enable desktop notifications for new mail and poll invitations?</span>
             <span class="flex items-center gap-2">
-              <button type="button" (click)="enableDesktopNotifications()" class="rounded-md bg-brand-600 px-2.5 py-1 font-medium text-white hover:bg-brand-700">Enable</button>
-              <button type="button" (click)="dismissDesktopNotifications()" class="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-600 hover:bg-slate-50">Not now</button>
+              <button type="button" (click)="enableDesktopNotifications()" class="rounded-md bg-brand-600 px-2.5 py-1 font-medium text-white hover:bg-brand-700" i18n="@@notif.enable">Enable</button>
+              <button type="button" (click)="dismissDesktopNotifications()" class="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-600 hover:bg-slate-50" i18n="@@notif.notNow">Not now</button>
             </span>
           </div>
         </div>

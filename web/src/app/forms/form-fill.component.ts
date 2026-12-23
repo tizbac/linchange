@@ -17,17 +17,17 @@ import { errorMessage } from '../core/http-error';
   template: `
     <main class="mx-auto max-w-2xl px-4 py-8 sm:px-6" [class.min-h-screen]="publicMode()">
       @if (publicMode() && !submitted()) {
-        <p class="mb-4 text-xs font-medium uppercase tracking-wide text-slate-400">Form</p>
+        <p class="mb-4 text-xs font-medium uppercase tracking-wide text-slate-400" i18n="@@formFill.badge">Form</p>
       }
       @if (!publicMode()) {
         <a
           [routerLink]="['/apps/forms']"
           class="text-sm font-medium text-brand-700 hover:underline"
-        >← Forms</a>
+         i18n="@@formFill.back">← Forms</a>
       }
 
       @if (loading()) {
-        <p class="mt-4 text-sm text-slate-500">Loading form…</p>
+        <p class="mt-4 text-sm text-slate-500" i18n="@@formFill.loading">Loading form…</p>
       } @else if (loadError()) {
         <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <p class="text-sm text-slate-600">{{ loadError() }}</p>
@@ -39,8 +39,8 @@ import { errorMessage } from '../core/http-error';
               <path d="m5 12 4 4L19 6" />
             </svg>
           </div>
-          <h1 class="mt-4 text-xl font-semibold text-slate-900">Response recorded</h1>
-          <p class="mt-1 text-sm text-slate-500">Thank you for filling out this form.</p>
+          <h1 class="mt-4 text-xl font-semibold text-slate-900" i18n="@@formFill.recorded">Response recorded</h1>
+          <p class="mt-1 text-sm text-slate-500" i18n="@@formFill.thanks">Thank you for filling out this form.</p>
         </div>
       } @else if (form(); as f) {
         <article class="mt-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
@@ -65,9 +65,9 @@ import { errorMessage } from '../core/http-error';
                 <label class="block text-sm font-medium text-slate-800" [attr.for]="'field-' + fld.id">
                   {{ fld.name }}
                   @if (fld.required) {
-                    <span class="text-rose-600" aria-label="required">*</span>
+                    <span class="text-rose-600" aria-label="required" i18n-aria-label="@@formFill.required">*</span>
                   } @else {
-                    <span class="ml-1 text-xs font-normal text-slate-400">(optional)</span>
+                    <span class="ml-1 text-xs font-normal text-slate-400" i18n="@@formFill.optional">(optional)</span>
                   }
                 </label>
                 @if (fld.helpText) {
@@ -96,7 +96,7 @@ import { errorMessage } from '../core/http-error';
                         (ngModelChange)="setValue(fld, $event)"
                         class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                       />
-                      <span>{{ fld.placeholder || 'Yes' }}</span>
+                      <span>{{ fld.placeholder || yesLabel() }}</span>
                     </label>
                   }
                   @case ('radio') {
@@ -140,7 +140,7 @@ import { errorMessage } from '../core/http-error';
                       (ngModelChange)="setValue(fld, $event)"
                       class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
                     >
-                      <option value="">Choose…</option>
+                      <option value="" i18n="@@formFill.choose">Choose…</option>
                       @for (opt of fld.options; track opt) {
                         <option [value]="opt">{{ opt }}</option>
                       }
@@ -200,18 +200,18 @@ import { errorMessage } from '../core/http-error';
 
             @if (publicMode()) {
               <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <p class="text-sm font-medium text-slate-700">Verification code</p>
+                <p class="text-sm font-medium text-slate-700" i18n="@@formFill.captchaTitle">Verification code</p>
                 <div class="mt-2 flex items-center gap-3">
                   @if (captcha(); as c) {
-                    <img [src]="c.image" alt="Verification code" width="220" height="64" class="rounded-lg ring-1 ring-slate-200" />
+                    <img [src]="c.image" alt="Verification code" i18n-alt="@@formFill.captchaAlt" width="220" height="64" class="rounded-lg ring-1 ring-slate-200" />
                   } @else {
-                    <span class="flex h-16 w-[220px] items-center justify-center rounded-lg bg-white text-xs text-slate-500 ring-1 ring-slate-200">Loading…</span>
+                    <span class="flex h-16 w-[220px] items-center justify-center rounded-lg bg-white text-xs text-slate-500 ring-1 ring-slate-200" i18n="@@formFill.captchaLoading">Loading…</span>
                   }
                   <button
                     type="button"
                     (click)="loadCaptcha()"
                     class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >New code</button>
+                   i18n="@@formFill.newCode">New code</button>
                 </div>
                 <input
                   name="captcha"
@@ -223,7 +223,7 @@ import { errorMessage } from '../core/http-error';
                   maxlength="8"
                   [ngModel]="captchaAnswer()"
                   (ngModelChange)="captchaAnswer.set($event)"
-                  placeholder="Type the characters"
+                  placeholder="Type the characters" i18n-placeholder="@@formFill.captchaPlaceholder"
                   class="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm tracking-widest focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
                 />
               </div>
@@ -234,7 +234,7 @@ import { errorMessage } from '../core/http-error';
               [disabled]="busy()"
               class="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {{ busy() ? 'Submitting…' : 'Submit' }}
+              {{ submitLabel() }}
             </button>
           </form>
         </article>
@@ -288,6 +288,13 @@ export class FormFillComponent implements OnInit {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  protected yesLabel(): string { return $localize`:@@formFill.yes:Yes`; }
+  protected submitLabel(): string {
+    return this.busy()
+      ? $localize`:@@formFill.submitting:Submitting…`
+      : $localize`:@@formFill.submit:Submit`;
   }
 
   protected value(f: FormField): string {
@@ -415,7 +422,7 @@ export class FormFillComponent implements OnInit {
       if (this.publicMode()) {
         const c = this.captcha();
         if (!c || !this.captchaAnswer().trim()) {
-          this.submitError.set('Enter the verification code.');
+          this.submitError.set($localize`:@@formFill.enterCaptcha:Enter the verification code.`);
           return;
         }
         await this.api.submitPublic(
