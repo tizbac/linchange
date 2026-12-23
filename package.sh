@@ -16,7 +16,7 @@ PROJECT_NAME="linchange"
 MAINTAINER="linchange <admin@linchange.example>"
 DESCRIPTION="Self-hosted mail server with webmail, calendar, and admin panel"
 HOMEPAGE="https://github.com/linchange/linchange"
-LICENSE="GPL-3.0-or-later"
+LICENSE="AGPL-3.0-or-later"
 
 # Architecture
 ARCH=$(dpkg --print-architecture)
@@ -35,6 +35,7 @@ mkdir -p "${INSTALL_ROOT}/usr/bin"
 mkdir -p "${INSTALL_ROOT}/usr/lib/systemd/system"
 mkdir -p "${INSTALL_ROOT}/etc/linchange"
 mkdir -p "${INSTALL_ROOT}/usr/share/linchange/web"
+mkdir -p "${INSTALL_ROOT}/usr/share/doc/linchange"
 mkdir -p "${INSTALL_ROOT}/var/lib/linchange"
 mkdir -p "${INSTALL_ROOT}/var/log/linchange"
 
@@ -52,8 +53,11 @@ npm ci
 npm run build
 cp -r dist/linchange-web/browser/* "${INSTALL_ROOT}/usr/share/linchange/web/"
 
-# 3. Copy config example
+# 3. Copy config example and licence notices
 cp "${SCRIPT_DIR}/config/linchange.example.yaml" "${INSTALL_ROOT}/etc/linchange/linchange.example.yaml"
+cp "${SCRIPT_DIR}/LICENSE" "${INSTALL_ROOT}/usr/share/doc/linchange/LICENSE"
+cp "${SCRIPT_DIR}/CONTRIBUTORS" "${INSTALL_ROOT}/usr/share/doc/linchange/CONTRIBUTORS"
+cp "${SCRIPT_DIR}/packaging/debian/copyright" "${INSTALL_ROOT}/usr/share/doc/linchange/copyright"
 
 # 4. Copy systemd service
 cat > "${INSTALL_ROOT}/usr/lib/systemd/system/linchange.service" <<'EOF'

@@ -6,6 +6,7 @@ Depends: llama.cpp-tools (>= @LLAMA_VERSION@), systemd (>= 247)
 Section: mail
 Priority: optional
 Homepage: https://github.com/linchange/linchange
+License: AGPL-3.0-or-later
 Description: AI embeddings service for linchange
  The embeddings behind linchange's AI search: a llama.cpp server running the
  embeddinggemma model, served under its own systemd unit on a loopback port,

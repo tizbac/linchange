@@ -28,6 +28,6 @@ ARG VERSION=dev
 ARG ARCH=amd64
 
 RUN mkdir -p /package/DEBIAN
-RUN printf 'Package: linchange-craft\nVersion: %s\nArchitecture: %s\nMaintainer: linchange <admin@linchange.example>\nDescription: Bundled ArtCraft craft web apps for linchange Files\n WordCraft, GridCraft, CADCraft, DeckCraft, PdfCraft, PhotoCraft, VectorCraft,\n FilmCraft, LightCraft, EffectCraft, DesignCraft, FigCraft, TextureCraft,\n MaterialCraft, SoundCraft, Craft Anything and SolidCraft (WebAssembly builds),\n served by linchange at /craft. Install to edit drive files in the craft apps.\nHomepage: https://github.com/linchange/linchange\nLicense: GPL-3.0-or-later\nDepends: linchange\nSection: mail\nPriority: optional\n' "${VERSION}" "${ARCH}" > /package/DEBIAN/control
+RUN printf 'Package: linchange-craft\nVersion: %s\nArchitecture: %s\nMaintainer: linchange <admin@linchange.example>\nDescription: Bundled ArtCraft craft web apps for linchange Files\n WordCraft, GridCraft, CADCraft, DeckCraft, PdfCraft, PhotoCraft, VectorCraft,\n FilmCraft, LightCraft, EffectCraft, DesignCraft, FigCraft, TextureCraft,\n MaterialCraft, SoundCraft, Craft Anything, SolidCraft, SCADCraft, MathCraft and\n ElectCraft (WebAssembly builds), served by linchange at /craft. Install to edit\n drive files in the craft apps.\nHomepage: https://github.com/linchange/linchange\nLicense: AGPL-3.0-or-later\nDepends: linchange\nSection: mail\nPriority: optional\n' "${VERSION}" "${ARCH}" > /package/DEBIAN/control
 
 RUN dpkg-deb --build /package /package.deb

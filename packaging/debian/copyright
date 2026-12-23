@@ -1,0 +1,16 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: linchange
+Upstream-Contact: Tiziano Bacocco
+Source: https://github.com/tizbac/linchange
+
+Files: *
+Copyright: 2026 Tiziano Bacocco, E.T.I. Srl and linchange contributors
+License: AGPL-3.0-or-later
+ linchange is free software: you can redistribute it and/or modify it under
+ the terms of the GNU Affero General Public License as published by the Free
+ Software Foundation, either version 3 of the License, or (at your option)
+ any later version.
+ .
+ See /usr/share/doc/linchange/LICENSE for the full licence text.
+ Third-party open-source licence notices are included in the web application's
+ About page (Profile menu -> About) and in the source distribution.

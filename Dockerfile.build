@@ -73,9 +73,11 @@ WORKDIR /package
 COPY --from=builder /build/linchange /package/usr/bin/linchange
 COPY --from=builder /build/web/dist/linchange-web/browser /package/usr/share/linchange/web
 
-# Copy config example
-RUN mkdir -p /package/etc/linchange
+# Copy config example and licence notices
+RUN mkdir -p /package/etc/linchange /package/usr/share/doc/linchange
 COPY config/linchange.example.yaml /package/etc/linchange/linchange.example.yaml
+COPY LICENSE CONTRIBUTORS /package/usr/share/doc/linchange/
+COPY packaging/debian/copyright /package/usr/share/doc/linchange/copyright
 
 # Create systemd service
 RUN mkdir -p /package/usr/lib/systemd/system
@@ -97,7 +99,7 @@ RUN printf '/var/log/linchange/*.log {\n    daily\n    missingok\n    rotate 14\
 ARG VERSION=dev
 ARG ARCH=amd64
 RUN mkdir -p /package/DEBIAN
-RUN printf 'Package: linchange\nVersion: %s\nArchitecture: %s\nMaintainer: linchange <admin@linchange.example>\nDescription: Self-hosted mail server with webmail, calendar, and admin panel\n A complete self-hosted mail server with:\n  - SMTP/IMAP/POP3\n  - MAPI/HTTP (Outlook native)\n  - CalDAV/CardDAV\n  - ActiveSync (EAS)\n  - EWS (Exchange Web Services)\n  - Autodiscover\n  - Webmail with rich text editor\n  - Calendar with scheduling assistant\n  - Admin panel for domains, users, aliases, shared mailboxes\n  - DKIM signing\n  - LDAP authentication\n  - Full-text search\nHomepage: https://github.com/linchange/linchange\nLicense: GPL-3.0-or-later\nDepends: systemd (>= 247), postgresql (>= 14), postgresql-client (>= 14), ca-certificates, tzdata\nConflicts: courier-imap, courier-pop, dovecot-imapd, dovecot-pop3d, postfix, exim4\nProvides: mail-transport-agent, imap-server, pop3-server\nSection: mail\nPriority: optional\n' "${VERSION}" "${ARCH}" > /package/DEBIAN/control
+RUN printf 'Package: linchange\nVersion: %s\nArchitecture: %s\nMaintainer: linchange <admin@linchange.example>\nDescription: Self-hosted mail server with webmail, calendar, and admin panel\n A complete self-hosted mail server with:\n  - SMTP/IMAP/POP3\n  - MAPI/HTTP (Outlook native)\n  - CalDAV/CardDAV\n  - ActiveSync (EAS)\n  - EWS (Exchange Web Services)\n  - Autodiscover\n  - Webmail with rich text editor\n  - Calendar with scheduling assistant\n  - Admin panel for domains, users, aliases, shared mailboxes\n  - DKIM signing\n  - LDAP authentication\n  - Full-text search\nHomepage: https://github.com/linchange/linchange\nLicense: AGPL-3.0-or-later\nDepends: systemd (>= 247), postgresql (>= 14), postgresql-client (>= 14), ca-certificates, tzdata\nConflicts: courier-imap, courier-pop, dovecot-imapd, dovecot-pop3d, postfix, exim4\nProvides: mail-transport-agent, imap-server, pop3-server\nSection: mail\nPriority: optional\n' "${VERSION}" "${ARCH}" > /package/DEBIAN/control
 
 # Maintainer scripts live in packaging/debian and are shared with package.sh.
 # They are copied rather than printed here: a printf-escaped shell script

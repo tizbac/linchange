@@ -633,10 +633,15 @@ package.sh            build a .deb with local Go/Node toolchains
 ## License
 
 linchange is free software: you can redistribute it and/or modify it under the
-terms of the GNU General Public License as published by the Free Software
+terms of the GNU Affero General Public License as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later
 version.
 
-See [LICENSE](LICENSE) for the full text.
+Section 13 of the AGPL requires anyone who runs a modified version of linchange
+as a network service to offer the users of that service the Corresponding
+Source code of their modifications.
+
+See [LICENSE](LICENSE) for the full text. Upstream source code:
+<https://github.com/tizbac/linchange>.
 
 Copyright (C) 2026 linchange contributors.

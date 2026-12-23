@@ -87,6 +87,10 @@ COPY --from=frontend-builder /app/web/dist/linchange-web/browser ./static
 # Copy example config for reference
 COPY --from=backend-builder /app/config/linchange.example.yaml ./config/linchange.example.yaml
 
+# Licence and contributor notices
+COPY --from=backend-builder /app/LICENSE /app/CONTRIBUTORS /usr/share/doc/linchange/
+COPY --from=backend-builder /app/packaging/debian/copyright /usr/share/doc/linchange/copyright
+
 # Create data directory
 RUN mkdir -p /var/lib/linchange && \
     chown -R linchange:linchange /var/lib/linchange /app
