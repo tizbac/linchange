@@ -25,6 +25,20 @@
                under the brand on narrow ones. -->
           <nav class="order-3 flex w-full min-w-0 items-center gap-1 overflow-x-auto sm:order-none sm:w-auto sm:flex-1 sm:justify-center">
             <a
+              routerLink="/apps"
+              routerLinkActive="bg-brand-50 text-brand-700"
+              class="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              data-testid="nav-apps"
+            >
+              <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              <span i18n="@@nav.apps">Apps</span>
+            </a>
+            <a
               routerLink="/mail"
               routerLinkActive="bg-brand-50 text-brand-700"
               [routerLinkActiveOptions]="{ exact: true }"
@@ -77,6 +91,71 @@
           </nav>
 
           <div class="ml-auto flex items-center gap-2">
+            <div class="relative">
+              <button
+                type="button"
+                (click)="toggleNotifications($event)"
+                [attr.aria-expanded]="notifOpen()"
+                aria-haspopup="menu"
+                aria-label="Notifications"
+                data-testid="notifications-bell"
+                class="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+              >
+                <svg viewBox="0 0 24 24" class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
+                </svg>
+                @if (unread() > 0) {
+                  <span
+                    class="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white"
+                    data-testid="notifications-unread"
+                  >{{ unread() > 99 ? '99+' : unread() }}</span>
+                }
+              </button>
+
+              @if (notifOpen()) {
+                <div
+                  class="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 sm:w-96"
+                  (click)="$event.stopPropagation()"
+                  data-testid="notifications-panel"
+                >
+                  <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                    <h2 class="text-sm font-semibold text-slate-900">Notifications</h2>
+                    <button
+                      type="button"
+                      (click)="markAllNotificationsRead($event)"
+                      [disabled]="unread() === 0"
+                      class="text-xs font-medium text-brand-700 hover:underline disabled:opacity-40"
+                    >Mark all read</button>
+                  </div>
+                  @if (notifications().length === 0) {
+                    <p class="px-4 py-8 text-center text-xs text-slate-400">No notifications yet.</p>
+                  } @else {
+                    <ul class="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+                      @for (n of notifications(); track n.id) {
+                        <li class="flex items-start gap-2 px-4 py-3" [class.bg-brand-50/50]="!n.read">
+                          <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" [class.bg-brand-600]="!n.read" [class.bg-transparent]="n.read"></span>
+                          <button type="button" (click)="openNotification(n)" class="min-w-0 flex-1 text-left">
+                            <span class="block truncate text-sm font-medium text-slate-900">{{ n.title }}</span>
+                            @if (n.body) { <span class="mt-0.5 block truncate text-xs text-slate-500">{{ n.body }}</span> }
+                            <span class="mt-1 block text-[11px] text-slate-400">{{ notificationTime(n.createdAt) }}</span>
+                          </button>
+                          <div class="flex shrink-0 flex-col items-end gap-1">
+                            @if (!n.read) {
+                              <button type="button" (click)="markNotificationRead(n, $event)" class="text-[11px] font-medium text-brand-700 hover:underline">Read</button>
+                            }
+                            <button type="button" (click)="deleteNotification(n, $event)" class="text-[11px] font-medium text-rose-600 hover:underline">Delete</button>
+                          </div>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  <div class="border-t border-slate-100 px-4 py-2 text-center">
+                    <a routerLink="/notifications" (click)="notifOpen.set(false)" class="text-xs font-medium text-brand-700 hover:underline">View all notifications</a>
+                  </div>
+                </div>
+              }
+            </div>
+
             <select
               [value]="auth.theme()"
               (change)="changeTheme($event)"
@@ -169,6 +248,19 @@
                         Administration
                       </a>
                     }
+                    <a
+                      routerLink="/about"
+                      (click)="menuOpen.set(false)"
+                      data-testid="nav-about"
+                      class="flex items-center gap-2.5 border-t border-slate-100 px-4 py-2 text-sm text-slate-700 transition hover:bg-slate-50"
+                      i18n="@@nav.about"
+                    >
+                      <svg viewBox="0 0 24 24" class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 11v5M12 8h.01" />
+                      </svg>
+                      About
+                    </a>
                   </div>
                   <div class="border-t border-slate-100 px-4 py-3 sm:hidden">
                     <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400" i18n="@@nav.appearance">
@@ -229,6 +321,17 @@
           </div>
         </div>
       </header>
+      @if (desktopPromptVisible()) {
+        <div class="border-b border-slate-200 bg-slate-100/80" data-testid="desktop-notifications-prompt">
+          <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-slate-600 sm:px-6">
+            <span>Enable desktop notifications for new mail and poll invitations?</span>
+            <span class="flex items-center gap-2">
+              <button type="button" (click)="enableDesktopNotifications()" class="rounded-md bg-brand-600 px-2.5 py-1 font-medium text-white hover:bg-brand-700">Enable</button>
+              <button type="button" (click)="dismissDesktopNotifications()" class="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-600 hover:bg-slate-50">Not now</button>
+            </span>
+          </div>
+        </div>
+      }
     }
     <router-outlet />
   </div>

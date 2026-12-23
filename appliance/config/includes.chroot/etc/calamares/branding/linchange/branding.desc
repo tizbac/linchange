@@ -1,0 +1,21 @@
+---
+componentName: linchange
+
+strings:
+  productName: "linchange appliance"
+  shortProductName: "linchange"
+  version: "1.0"
+  shortVersion: "1.0"
+  versionedName: "linchange appliance 1.0"
+  shortVersionedName: "linchange 1.0"
+  bootLoaderEntryName: "linchange"
+  productUrl: "https://github.com/linchange/linchange"
+  supportUrl: "https://github.com/linchange/linchange"
+  releaseNotesUrl: "https://github.com/linchange/linchange"
+
+images:
+  productLogo: "logo.png"
+  productIcon: "logo.png"
+  productWelcome: "welcome.png"
+
+slideshow: "show.qml"

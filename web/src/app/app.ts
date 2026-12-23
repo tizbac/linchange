@@ -2,6 +2,7 @@ import { Component, HostListener, LOCALE_ID, OnInit, inject, signal } from '@ang
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth/auth.service';
 import { ThemeOption } from './core/auth/models';
+import { AppNotification, NotificationsApi } from './core/notifications/notifications-api';
 import { setUILocale } from './core/calendar/ui';
 
 // The locales the build produces. The language selector and the server agree on
@@ -31,8 +32,16 @@ function isFullScreen(url: string): boolean {
 export class App implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly notificationsApi = inject(NotificationsApi);
   protected readonly ready = signal(false);
   protected readonly menuOpen = signal(false);
+  protected readonly notifications = signal<AppNotification[]>([]);
+  protected readonly unread = signal(0);
+  protected readonly notifOpen = signal(false);
+  protected readonly desktopPromptVisible = signal(false);
+  private seenNotificationIDs = new Set<number>();
+  private notificationsLoaded = false;
+  private notificationTimer?: ReturnType<typeof setInterval>;
   // The call room and the detached composer own the whole viewport. The shell
   // header is hidden for both, so neither is pushed down by the navigation bar
   // and the page does not scroll behind it.
@@ -51,17 +60,132 @@ export class App implements OnInit {
     // The theme is applied before the shell is shown, and again once /me has
     // supplied the resolved choice.
     this.auth.applyTheme();
+    this.updateDesktopPrompt();
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) {
         this.fullScreen.set(isFullScreen(event.urlAfterRedirects));
+        if (this.auth.isAuthenticated()) void this.loadNotifications();
       }
     });
+    this.notificationTimer = setInterval(() => {
+      if (this.auth.isAuthenticated()) void this.loadNotifications();
+    }, 30000);
     // Wait for a prior session to be restored (or ruled out) before letting the
     // router decide where an unauthenticated-looking visitor should go.
     this.auth.bootstrap().then(() => {
       this.auth.applyTheme();
       this.ready.set(true);
+      if (this.auth.isAuthenticated()) void this.loadNotifications();
     });
+  }
+
+  private updateDesktopPrompt(): void {
+    if (typeof Notification === 'undefined') {
+      this.desktopPromptVisible.set(false);
+      return;
+    }
+    const choice = localStorage.getItem('linchange.desktopNotifications');
+    this.desktopPromptVisible.set(Notification.permission === 'default' && !choice);
+  }
+
+  private async loadNotifications(): Promise<void> {
+    try {
+      const res = await this.notificationsApi.list(20);
+      const items = res.notifications ?? [];
+      if (this.notificationsLoaded && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        for (const n of items) {
+          if (!this.seenNotificationIDs.has(n.id)) {
+            try {
+              new Notification(n.title, { body: n.body || undefined });
+            } catch {
+              // Desktop notification support may be unavailable.
+            }
+          }
+        }
+      }
+      for (const n of items) this.seenNotificationIDs.add(n.id);
+      this.notificationsLoaded = true;
+      this.notifications.set(items);
+      this.unread.set(res.unread ?? 0);
+    } catch {
+      // The bell is an enhancement; a transient failure keeps the last list.
+    }
+  }
+
+  protected enableDesktopNotifications(): void {
+    if (typeof Notification === 'undefined') {
+      this.desktopPromptVisible.set(false);
+      return;
+    }
+    void Notification.requestPermission().then((permission) => {
+      localStorage.setItem('linchange.desktopNotifications', permission);
+      this.desktopPromptVisible.set(false);
+    });
+  }
+
+  protected dismissDesktopNotifications(): void {
+    localStorage.setItem('linchange.desktopNotifications', 'dismissed');
+    this.desktopPromptVisible.set(false);
+  }
+
+  protected toggleNotifications(event: Event): void {
+    event.stopPropagation();
+    this.menuOpen.set(false);
+    this.notifOpen.update((open) => !open);
+    if (this.notifOpen()) void this.loadNotifications();
+  }
+
+  protected async openNotification(n: AppNotification): Promise<void> {
+    if (!n.read) {
+      try {
+        await this.notificationsApi.markRead(n.id);
+        this.notifications.update((list) => list.map((x) => x.id === n.id ? { ...x, read: true } : x));
+        this.unread.update((u) => Math.max(0, u - 1));
+      } catch {
+        // continue to the target even if the read flag could not be saved
+      }
+    }
+    this.notifOpen.set(false);
+    if (n.link) await this.router.navigateByUrl(n.link);
+  }
+
+  protected async markNotificationRead(n: AppNotification, event: Event): Promise<void> {
+    event.stopPropagation();
+    if (n.read) return;
+    try {
+      await this.notificationsApi.markRead(n.id);
+      this.notifications.update((list) => list.map((x) => x.id === n.id ? { ...x, read: true } : x));
+      this.unread.update((u) => Math.max(0, u - 1));
+    } catch {
+      // ignore
+    }
+  }
+
+  protected async deleteNotification(n: AppNotification, event: Event): Promise<void> {
+    event.stopPropagation();
+    try {
+      await this.notificationsApi.remove(n.id);
+      this.notifications.update((list) => list.filter((x) => x.id !== n.id));
+      if (!n.read) this.unread.update((u) => Math.max(0, u - 1));
+    } catch {
+      // ignore
+    }
+  }
+
+  protected async markAllNotificationsRead(event: Event): Promise<void> {
+    event.stopPropagation();
+    try {
+      await this.notificationsApi.markAllRead();
+      this.notifications.update((list) => list.map((x) => ({ ...x, read: true })));
+      this.unread.set(0);
+    } catch {
+      // ignore
+    }
+  }
+
+  protected notificationTime(iso: string): string {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
   }
 
   protected changeTheme(event: Event): void {
@@ -78,11 +202,13 @@ export class App implements OnInit {
   @HostListener('document:click')
   protected closeMenu(): void {
     this.menuOpen.set(false);
+    this.notifOpen.set(false);
   }
 
   @HostListener('document:keydown.escape')
   protected closeMenuOnEscape(): void {
     this.menuOpen.set(false);
+    this.notifOpen.set(false);
   }
 
   protected initials(): string {

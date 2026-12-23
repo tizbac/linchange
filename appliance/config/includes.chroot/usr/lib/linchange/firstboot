@@ -1,0 +1,189 @@
+#!/bin/bash
+# First-boot configuration for the linchange appliance.
+#
+# The Debian installer has put the system on disk, but linchange has no
+# configuration yet. This script runs on tty1 after the network is up, makes
+# sure PostgreSQL is running and has a role/database, then hands over to the
+# real linchange setup wizard. The wizard owns every question, every default
+# and every validation rule; this wrapper only prepares the database and the
+# file permissions the service needs.
+set -uo pipefail
+
+CONFIG=/etc/linchange/linchange.yaml
+DB_PASS_FILE=/etc/linchange/.db-password
+FORCE=0
+[ "${1:-}" = "--force" ] && FORCE=1
+
+log()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+warn() { printf '\n\033[1;33m!!  %s\033[0m\n' "$*" >&2; }
+die()  { warn "$*"; exit 1; }
+
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo -- "$0" "$@"
+fi
+
+if [ -e "$CONFIG" ] && [ "$FORCE" -eq 0 ]; then
+    exit 0
+fi
+
+clear
+cat <<'EOF'
+  linchange appliance — first boot
+
+  This console configures the mail/groupware server that was installed on
+  this machine. The wizard asks for the public hostname, the mail domain, TLS
+  (including Let's Encrypt), which protocols to enable, and the first
+  administrator. It generates the JWT, TOTP and DKIM keys automatically.
+
+  Before choosing Let's Encrypt, make sure:
+    * the hostname has a public A/AAAA record pointing at this machine;
+    * TCP ports 80 and 443 can reach this machine from the internet;
+    * the mail domain's MX record points at the hostname.
+
+  Nothing is written until the final confirmation screen.
+EOF
+
+# Wait for a default route and working DNS. A missing network is not fatal:
+# the wizard can still write a configuration with TLS disabled, and the
+# operator can fix DNS and re-run `linchange-appliance configure` later.
+log "Waiting for the network"
+NET_OK=0
+for _ in $(seq 1 45); do
+    if ip route show default 2>/dev/null | grep -q . && getent hosts deb.debian.org >/dev/null 2>&1; then
+        NET_OK=1
+        break
+    fi
+    printf '.'
+    sleep 2
+done
+echo
+if [ "$NET_OK" -eq 1 ]; then
+    echo "Network is up."
+else
+    warn "The network does not look ready. Let's Encrypt cannot work until it is;"
+    warn "you can still configure the server with TLS disabled, or stop here,"
+    warn "fix the network (nmcli, /etc/network/interfaces) and reboot."
+fi
+
+log "Starting PostgreSQL"
+systemctl enable --now postgresql >/dev/null 2>&1 || true
+for _ in $(seq 1 30); do
+    pg_isready -h 127.0.0.1 -q && break
+    sleep 1
+done
+
+if ! pg_isready -h 127.0.0.1 -q; then
+    # A minimal image can be missing the cluster even though the server
+    # package is installed (for example if the live image was built without
+    # running postinst). Create the newest installed major version.
+    if command -v pg_createcluster >/dev/null 2>&1; then
+        ver="$(ls /usr/lib/postgresql 2>/dev/null | sort -V | tail -1 || true)"
+        if [ -n "$ver" ] && ! pg_lsclusters -h 2>/dev/null | grep -q .; then
+            pg_createcluster "$ver" main --start >/dev/null 2>&1 || true
+        fi
+    fi
+fi
+
+if ! pg_isready -h 127.0.0.1 -q; then
+    warn "PostgreSQL is not accepting connections on 127.0.0.1:5432."
+    warn "Check: systemctl status postgresql ; pg_lsclusters"
+    exec bash -l
+fi
+
+log "Preparing the linchange database"
+umask 077
+
+DB_PASS=""
+if [ -r "$DB_PASS_FILE" ]; then
+    DB_PASS="$(cat "$DB_PASS_FILE")"
+fi
+if [ -z "$DB_PASS" ]; then
+    # Hex, not base64: the password is interpolated into a SQL statement and
+    # a URL, and hex has no quote, slash or plus to escape.
+    DB_PASS="$(openssl rand -hex 24)"
+    printf '%s\n' "$DB_PASS" > "$DB_PASS_FILE"
+    chmod 0600 "$DB_PASS_FILE"
+fi
+
+psql_as_postgres() {
+    runuser -u postgres -- psql -v ON_ERROR_STOP=1 -q -X "$@"
+}
+
+if [ "$(runuser -u postgres -- psql -tAX -c "SELECT 1 FROM pg_roles WHERE rolname='linchange'")" != "1" ]; then
+    psql_as_postgres -c "CREATE ROLE linchange LOGIN PASSWORD '$DB_PASS';" || die "could not create the linchange database role"
+else
+    psql_as_postgres -c "ALTER ROLE linchange WITH LOGIN PASSWORD '$DB_PASS';" || die "could not set the linchange database password"
+fi
+
+if [ "$(runuser -u postgres -- psql -tAX -c "SELECT 1 FROM pg_database WHERE datname='linchange'")" != "1" ]; then
+    runuser -u postgres -- createdb -O linchange linchange || die "could not create the linchange database"
+fi
+
+# The wizard's own validation is authoritative. Passing the database values
+# as flags only pre-fills its questions; it still tests the connection and
+# validates the finished document before writing it.
+log "Starting the linchange setup wizard"
+if ! /usr/bin/linchange setup --config "$CONFIG" \
+        --db-host 127.0.0.1 --db-port 5432 \
+        --db-name linchange --db-user linchange \
+        --db-password "$DB_PASS"; then
+    warn "The linchange wizard did not finish; no usable configuration was written."
+    warn "Fix the issue, then run:  linchange-appliance configure"
+    warn "Leaving a root shell open for inspection."
+    exec bash -l
+fi
+
+# The wizard writes 0600 root, which is right for the secrets but unreadable
+# by the service account. Group-read lets only group linchange read it.
+chown root:linchange "$CONFIG"
+chmod 0640 "$CONFIG"
+chown root:linchange "$DB_PASS_FILE" 2>/dev/null || true
+chmod 0600 "$DB_PASS_FILE" 2>/dev/null || true
+chown -R linchange:linchange /var/lib/linchange /var/log/linchange 2>/dev/null || true
+
+# Re-check the document with the same loader the service uses. The wizard
+# already did this, but the post-write permission change must not hide a
+# broken file from the binary.
+if ! /usr/bin/linchange --config "$CONFIG" --check-config; then
+    warn "The configuration file does not validate. Leaving a shell open."
+    exec bash -l
+fi
+
+log "Starting linchange"
+systemctl enable linchange >/dev/null 2>&1 || true
+systemctl restart linchange || true
+
+for _ in $(seq 1 20); do
+    systemctl is-active --quiet linchange && break
+    sleep 1
+done
+
+HOST="$(awk '/^  hostname:/ {print $2; exit}' "$CONFIG" 2>/dev/null || true)"
+WEB="http://${HOST:-127.0.0.1}:8080/"
+if grep -qE '^  https:' "$CONFIG" 2>/dev/null; then
+    WEB="https://${HOST:-127.0.0.1}/"
+fi
+ACME=0
+if awk '/^  acme:/ {a=1; next} a && /^    enabled: true/ {print "yes"; exit} a && /^  [a-z]/ {a=0}' "$CONFIG" 2>/dev/null | grep -q yes; then
+    ACME=1
+fi
+
+if systemctl is-active --quiet linchange; then
+    log "linchange is running"
+    printf '  Web interface: %s\n' "$WEB"
+    printf '  Configuration: %s\n' "$CONFIG"
+    printf '  Logs:          journalctl -u linchange -f\n'
+    printf '  Reconfigure:   sudo linchange-appliance configure\n'
+    if [ "$ACME" -eq 1 ]; then
+        printf '\n  A Let'\''s Encrypt certificate is requested on first start.\n'
+        printf '  If DNS/port 80 were not ready, watch:\n'
+        printf '      journalctl -u linchange -f\n'
+        printf '  and re-run  sudo linchange-appliance configure  after fixing them.\n'
+    fi
+else
+    warn "linchange did not stay running. Recent log:"
+    journalctl -u linchange -n 25 --no-pager || true
+fi
+
+printf '\nPress Enter to return to the login prompt.\n'
+read -r _ || true

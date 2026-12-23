@@ -1,0 +1,21 @@
+[Unit]
+Description=linchange appliance live installer menu
+Documentation=https://github.com/linchange/linchange
+ConditionPathExists=|/run/live/medium
+ConditionPathExists=|/lib/live/mount/medium
+Before=getty@tty1.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/linchange/live-menu
+ExecStopPost=-/bin/systemctl start getty@tty1.service
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+
+[Install]
+WantedBy=multi-user.target

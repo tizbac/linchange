@@ -50,11 +50,15 @@ import (
 	"github.com/linchange/linchange/internal/embeddings"
 	"github.com/linchange/linchange/internal/ews"
 	"github.com/linchange/linchange/internal/files"
+	"github.com/linchange/linchange/internal/forms"
+	"github.com/linchange/linchange/internal/gantt"
 	"github.com/linchange/linchange/internal/healthcheck"
 	"github.com/linchange/linchange/internal/imapd"
 	"github.com/linchange/linchange/internal/imapimport"
 	"github.com/linchange/linchange/internal/mapihttp"
 	"github.com/linchange/linchange/internal/meetings"
+	"github.com/linchange/linchange/internal/notifications"
+	"github.com/linchange/linchange/internal/polls"
 	"github.com/linchange/linchange/internal/pstimport"
 	"github.com/linchange/linchange/internal/sfu"
 	"github.com/linchange/linchange/internal/store"
@@ -168,6 +172,14 @@ type Server struct {
 	webrtc *webrtc.Service
 	// drive is the document drive: folders, files, shares and public links.
 	drive *files.Service
+	// forms are shareable forms whose submissions are written into the drive.
+	forms *forms.Service
+	// notifications are per-user event rows shown by the header bell.
+	notifications *notifications.Service
+	// polls are organization polls with runs and anonymous or regular voting.
+	polls *polls.Service
+	// gantt stores Gantt chart documents and their shares.
+	gantt *gantt.Service
 	// webdav is the same drive spoken over WebDAV by a mail client. The
 	// verifier it authenticates with is the one the other DAV services hold.
 	webdav *webdavfiles.Server
@@ -439,8 +451,15 @@ func New(opts Options) (*Server, error) {
 		return nil, err
 	}
 	webdavService := webdavfiles.NewServer("/webdav", driveService, mailVerifier)
-
 	publicURL := strings.TrimSuffix(cfg.MeetingsPublicURL(), "/")
+	formsService := forms.New(forms.Options{
+		DB: opts.DB, Drive: driveService, PublicURL: publicURL, Logger: log,
+	})
+	notificationsService := notifications.New(opts.DB)
+	pollsService := polls.New(polls.Options{
+		DB: opts.DB, Notifications: notificationsService, Logger: log,
+	})
+	ganttService := gantt.New(opts.DB, log)
 	// The reset link is delivered through the ordinary outbox. A sinker that
 	// silently did nothing made the self-service flow look healthy while no
 	// mail ever left the server.
@@ -709,6 +728,10 @@ If you did not ask for this, you can ignore this message.
 		chatHub:                 chatHub,
 		webrtc:                  opts.WebRTC,
 		drive:                   driveService,
+		forms:                   formsService,
+		notifications:           notificationsService,
+		polls:                   pollsService,
+		gantt:                   ganttService,
 		mailAttachmentLinkBytes: cfg.Mail.AttachmentLinkThresholdBytes,
 		webdav:                  webdavService,
 		contacts:                contactsService,
@@ -815,6 +838,15 @@ func (s *Server) Handler() http.Handler {
 		// The public link API must be reachable without a session; its share
 		// page is a plain HTML landing page outside the app.
 		s.mountPublicFiles(r)
+
+		// Shareable forms: owner/shared routes are authenticated, while the
+		// public link routes are token-gated with a captcha.
+		s.mountForms(r)
+
+		// Per-user notifications and organization polls with runs.
+		s.mountNotifications(r)
+		s.mountPolls(r)
+		s.mountGantt(r)
 
 		// Meetings sit on top of the calendar and the mailbox: creating one
 		// writes an event and queues an invitation. The invitee-facing routes

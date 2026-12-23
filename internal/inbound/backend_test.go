@@ -362,6 +362,28 @@ func TestInboundDeliversMessageToInbox(t *testing.T) {
 	}
 }
 
+func TestInboundCallsNotifyHook(t *testing.T) {
+	f := setupInbound(t, nil)
+	type call struct{ owner, from, name, subject string }
+	var got call
+	f.backend.Notify = func(_ context.Context, owner, fromAddress, fromName, subject string) {
+		got = call{owner: owner, from: fromAddress, name: fromName, subject: subject}
+	}
+	c := dialSMTP(t, f.addr)
+	if code, msg := c.cmd("MAIL FROM:<sender@example.com>"); code != 250 {
+		t.Fatalf("MAIL FROM = %d %s", code, msg)
+	}
+	if code, msg := c.cmd("RCPT TO:<alice@example.com>"); code != 250 {
+		t.Fatalf("RCPT TO = %d %s", code, msg)
+	}
+	if code, msg := c.data(inboundMessage("Sender Name <sender@example.com>", "alice@example.com", "Hello notification", "body")); code != 250 {
+		t.Fatalf("DATA = %d %s", code, msg)
+	}
+	if got.owner != "alice@example.com" || got.from != "sender@example.com" || got.name != "Sender Name" || got.subject != "Hello notification" {
+		t.Errorf("Notify = %+v", got)
+	}
+}
+
 // One correspondent gets one automatic reply, however many messages they send.
 // The first message claims the sender; the next four find the claim already
 // taken and queue nothing.

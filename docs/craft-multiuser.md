@@ -9,8 +9,8 @@ realistic options.
 
 The craft editors (FigCraft, DeckCraft, GridCraft, WordCraft, CadCraft,
 PhotoCraft, VectorCraft, FilmCraft, LightCraft, EffectCraft, DesignCraft,
-TextureCraft, MaterialCraft, SoundCraft, Craft-Anything, SolidCraft) are not
-linchange code. They are third-party WebAssembly builds — Rust/eframe (egui)
+TextureCraft, MaterialCraft, SoundCraft, Craft-Anything, SolidCraft, SCADCraft,
+MathCraft, ElectCraft, LaTeXCraft, FieldCraft, CamCraft and CADCraft) are not linchange code. They are third-party WebAssembly builds — Rust/eframe (egui)
 applications — fetched as pinned, checksum-verified release archives by
 `web/scripts/fetch-craft.sh` and served statically at `/craft/<app>/`
 (`Dockerfile.craft`, the optional `linchange-craft` package).

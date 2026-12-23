@@ -2,27 +2,11 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { AiCoverage } from '../ai/ai.models';
+import type { CraftApp } from './craft-apps';
+
+export type { CraftApp } from './craft-apps';
 
 const API = '/api/v1';
-
-export type CraftApp =
-  | 'wordcraft'
-  | 'gridcraft'
-  | 'cadcraft'
-  | 'deckcraft'
-  | 'pdfcraft'
-  | 'photocraft'
-  | 'vectorcraft'
-  | 'filmcraft'
-  | 'lightcraft'
-  | 'effectcraft'
-  | 'designcraft'
-  | 'figcraft'
-  | 'texturecraft'
-  | 'materialcraft'
-  | 'soundcraft'
-  | 'craft-anything'
-  | 'solidcraft';
 
 export interface DriveFolder {
   id: number;
@@ -57,8 +41,19 @@ export interface DriveFile {
   craft_url?: string;
   // False when the optional linchange-craft package is not installed.
   craft_available?: boolean;
+  // True for a .lingantt chart document editable in Gantt Charts.
+  gantt_file?: boolean;
+  // Set on a single-file lookup: whether the folder allows saving.
+  can_write?: boolean;
   // True when the account has starred this file.
   favorite?: boolean;
+}
+
+export interface WritableFolder {
+  id: number;
+  name: string;
+  path: string;
+  owner: string;
 }
 
 // FileConflictError is the server's refusal of a conditional save: the file
@@ -328,8 +323,24 @@ export class FilesApi {
     return this.post(`/files/files/${fileID}/duplicate`, {});
   }
 
+  // webdavToken issues a short-lived, read-only WebDAV capability scoped to
+  // the folder of a drive file. Craft editors use it to load referenced files.
+  webdavToken(fileID: number): Promise<{ url: string; token: string }> {
+    return firstValueFrom(
+      this.http.post<{ url: string; token: string }>(`${API}/files/files/${fileID}/webdav-token`, {}),
+    );
+  }
+
   craftAvailable(app: string): Promise<{ available: boolean; url: string }> {
     return this.get(`/files/craft/${encodeURIComponent(app)}/available`);
+  }
+
+  writableFolders(): Promise<{ folders: WritableFolder[] }> {
+    return this.get('/files/writable-folders');
+  }
+
+  getFile(id: number): Promise<DriveFile> {
+    return this.get(`/files/files/${id}`);
   }
 
   template(path: string): Promise<Blob> {

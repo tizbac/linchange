@@ -23,7 +23,7 @@ import (
 
 const webdavPassword = "correct horse battery staple"
 
-func setup(t *testing.T) (*httptest.Server, *sqlx.DB) {
+func setup(t *testing.T) (*httptest.Server, *sqlx.DB, *files.Service) {
 	t.Helper()
 	db := testdb.Migrated(t)
 	ctx := context.Background()
@@ -52,7 +52,7 @@ func setup(t *testing.T) (*httptest.Server, *sqlx.DB) {
 	srv := webdavfiles.NewServer("/webdav", svc, mailauth.New(db, nil, nil))
 	httpSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(httpSrv.Close)
-	return httpSrv, db
+	return httpSrv, db, svc
 }
 
 func dav(t *testing.T, srv *httptest.Server, method, path, body string, auth bool) (int, string) {
@@ -82,7 +82,7 @@ func dav(t *testing.T, srv *httptest.Server, method, path, body string, auth boo
 }
 
 func TestWebDAVDrive(t *testing.T) {
-	srv, db := setup(t)
+	srv, db, _ := setup(t)
 
 	if code, _ := dav(t, srv, "OPTIONS", "/webdav/", "", false); code != http.StatusOK {
 		t.Fatalf("OPTIONS = %d, want 200", code)
@@ -187,7 +187,7 @@ func davReq(t *testing.T, srv *httptest.Server, method, path, body string, heade
 // back as If-Match, and a write whose revision has gone stale is refused with
 // 412 instead of overwriting the stored answer silently.
 func TestWebDAVConditionalPut(t *testing.T) {
-	srv, _ := setup(t)
+	srv, _, _ := setup(t)
 
 	code, _, etag := davReq(t, srv, "PUT", "/webdav/plan.txt", "first", nil)
 	if code != http.StatusCreated && code != http.StatusNoContent {
@@ -228,5 +228,72 @@ func TestWebDAVConditionalPut(t *testing.T) {
 		map[string]string{"If-None-Match": "*"})
 	if code != http.StatusPreconditionFailed {
 		t.Fatalf("If-None-Match:* on existing = %d, want 412", code)
+	}
+}
+
+func TestWebDAVCraftFolderToken(t *testing.T) {
+	srv, _, svc := setup(t)
+	ctx := context.Background()
+	root, err := svc.Root(ctx, "alice@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	docs, err := svc.CreateFolder(ctx, "alice@example.com", root.ID, "docs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fig, err := svc.Upload(ctx, "alice@example.com", docs.ID, "figure.png", "image/png", []byte("PNGDATA"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Upload(ctx, "alice@example.com", root.ID, "outside.txt", "text/plain", []byte("secret")); err != nil {
+		t.Fatal(err)
+	}
+	token, err := svc.CraftWebDAVToken(ctx, "alice@example.com", fig.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest("GET", srv.URL+"/webdav/figure.png", nil)
+	req.Header.Set("X-Linchange-WebDAV-Token", token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || string(raw) != "PNGDATA" {
+		t.Fatalf("token GET = %d %q", resp.StatusCode, raw)
+	}
+	// The capability is scoped to the document folder: a sibling of the folder is not reachable.
+	req, _ = http.NewRequest("GET", srv.URL+"/webdav/outside.txt", nil)
+	req.Header.Set("X-Linchange-WebDAV-Token", token)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("token outside folder = %d, want 404", resp.StatusCode)
+	}
+	// It is read-only.
+	req, _ = http.NewRequest("PUT", srv.URL+"/webdav/figure.png", strings.NewReader("changed"))
+	req.Header.Set("X-Linchange-WebDAV-Token", token)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("token PUT = %d, want 403", resp.StatusCode)
+	}
+	// A bad token is refused.
+	req, _ = http.NewRequest("GET", srv.URL+"/webdav/figure.png?token=bad", nil)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("bad token GET = %d, want 401", resp.StatusCode)
 	}
 }

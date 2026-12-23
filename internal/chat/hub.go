@@ -390,15 +390,26 @@ func (h *Hub) joinCall(ctx context.Context, c *client, in frame) error {
 	room.sfu = sfuMode
 	h.mu.Unlock()
 
-	if changed && sfuMode {
-		// The router is the only media path, so every participant in the room
-		// learns the mode together.
+	if sfuMode {
 		on := true
-		h.broadcast(append(append([]string(nil), others...), c.member), outFrame{
+		if changed {
+			// The router is the only media path, so every participant in the
+			// room learns the mode together.
+			h.broadcast(append(append([]string(nil), others...), c.member), outFrame{
+				Type:         "rtc-mode",
+				Conversation: conv.UID,
+				SFU:          &on,
+			})
+		} else if err := c.send(outFrame{
+			// A late joiner must learn the mode before the peer list: the
+			// client reads rtc-peers as a mesh peer list until it knows the
+			// room uses the media server.
 			Type:         "rtc-mode",
 			Conversation: conv.UID,
 			SFU:          &on,
-		})
+		}); err != nil {
+			return err
+		}
 	}
 
 	if err := c.send(outFrame{
@@ -407,18 +418,6 @@ func (h *Hub) joinCall(ctx context.Context, c *client, in frame) error {
 		Peers:        others,
 	}); err != nil {
 		return err
-	}
-	if sfuMode && !changed {
-		// A late joiner that arrived after the room switched still needs the
-		// mode; the broadcast above only fires on the crossing.
-		on := true
-		if err := c.send(outFrame{
-			Type:         "rtc-mode",
-			Conversation: conv.UID,
-			SFU:          &on,
-		}); err != nil {
-			return err
-		}
 	}
 
 	// Hand/floor state is a moment, not history, so a late joiner is told
@@ -591,7 +590,24 @@ func (h *Hub) sfuSignal(ctx context.Context, c *client, in frame) error {
 		h.sfu.Subscribe(conv.UID, c.member, in.Streams)
 		return nil
 	case "sfu-speaking":
-		h.sfu.Speaking(conv.UID, c.member, in.Speaking)
+		speaking := in.Speaking
+		if conv.OneWay {
+			// In a webinar only the presenter and a guest who has been granted
+			// the floor may send audio. Enforcing this at the media router, not
+			// only by disabling the guest's local microphone, keeps a modified
+			// client from speaking without permission.
+			presenter := normalise(conv.Presenter)
+			if presenter == "" {
+				presenter = normalise(conv.CreatedBy)
+			}
+			h.mu.RLock()
+			granted := normalise(h.grants[conv.ID])
+			h.mu.RUnlock()
+			if c.member != presenter && (granted == "" || granted != c.member) {
+				speaking = false
+			}
+		}
+		h.sfu.Speaking(conv.UID, c.member, speaking)
 		return nil
 	default:
 		return errors.New("unknown media frame")

@@ -321,15 +321,22 @@ func TestDriveSharedFoldersAndFavorites(t *testing.T) {
 func TestCraftAppForExtensions(t *testing.T) {
 	db := testdb.Migrated(t)
 	svc := newService(t, db, 0)
-	// SolidCraft's own document extension is .sc as well as its interchange
-	// formats; the other apps keep their document extensions.
+	// SolidCraft's own document extension is .sc; .scad belongs to SCADCraft and
+	// .mthc to MathCraft.
 	for name, app := range map[string]string{
-		"notes.docx": "wordcraft",
-		"sheet.xlsx": "gridcraft",
-		"plan.dxf":   "cadcraft",
-		"model.sc":   "solidcraft",
-		"model.scad": "solidcraft",
-		"model.stl":  "solidcraft",
+		"notes.docx":     "wordcraft",
+		"sheet.xlsx":     "gridcraft",
+		"plan.dxf":       "cadcraft",
+		"model.sc":       "solidcraft",
+		"model.scad":     "scadcraft",
+		"notebook.mthc":  "mathcraft",
+		"wiring.ecsch":   "electcraft",
+		"paper.lyx":      "latexcraft",
+		"model.fc":       "fieldcraft",
+		"old.fieldcraft": "fieldcraft",
+		"job.camproj":    "camcraft",
+		"plan.dwg":       "cadcraft",
+		"model.stl":      "solidcraft",
 	} {
 		got, _ := svc.CraftAppFor(name)
 		if got != app {

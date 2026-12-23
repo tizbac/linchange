@@ -160,6 +160,12 @@ type Craft struct {
 	SoundCraftURL    string `yaml:"soundcraft_url"`
 	CraftAnythingURL string `yaml:"craft_anything_url"`
 	SolidCraftURL    string `yaml:"solidcraft_url"`
+	ScadCraftURL     string `yaml:"scadcraft_url"`
+	MathCraftURL     string `yaml:"mathcraft_url"`
+	ElectCraftURL    string `yaml:"electcraft_url"`
+	LatexCraftURL    string `yaml:"latexcraft_url"`
+	FieldCraftURL    string `yaml:"fieldcraft_url"`
+	CamCraftURL      string `yaml:"camcraft_url"`
 }
 
 // Web holds presentation defaults for the browser UI.

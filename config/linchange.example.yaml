@@ -239,6 +239,12 @@ files:
     soundcraft_url: ""
     craft_anything_url: ""
     solidcraft_url: ""
+    scadcraft_url: ""
+    mathcraft_url: ""
+    electcraft_url: ""
+    latexcraft_url: ""
+    fieldcraft_url: ""
+    camcraft_url: ""
 
 mail:
   # Attachments totalling more than this are stored in Files and the message

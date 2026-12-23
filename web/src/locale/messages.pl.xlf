@@ -7658,6 +7658,86 @@ carol@outside.example</source>
         <source>Only <x id="PH" equiv-text="pct"/>% of your mail is indexed — results may be incomplete.</source>
         <target>Tylko <x id="PH" equiv-text="pct"/>% Twoich e-maili jest zaindeksowanych — wyniki mogą być niepełne.</target>
       </trans-unit>
+      <trans-unit id="nav.apps" datatype="html">
+        <source>Apps</source>
+        <target>Aplikacje</target>
+      </trans-unit>
+      <trans-unit id="title.apps" datatype="html">
+        <source>Apps</source>
+        <target>Aplikacje</target>
+      </trans-unit>
+      <trans-unit id="title.forms" datatype="html">
+        <source>Forms</source>
+        <target>Formularze</target>
+      </trans-unit>
+      <trans-unit id="title.newForm" datatype="html">
+        <source>New form</source>
+        <target>Nowy formularz</target>
+      </trans-unit>
+      <trans-unit id="title.editForm" datatype="html">
+        <source>Edit form</source>
+        <target>Edytuj formularz</target>
+      </trans-unit>
+      <trans-unit id="title.fillForm" datatype="html">
+        <source>Fill form</source>
+        <target>Wypełnij formularz</target>
+      </trans-unit>
+      <trans-unit id="title.form" datatype="html">
+        <source>Form</source>
+        <target>Formularz</target>
+      </trans-unit>
+      <trans-unit id="title.polls" datatype="html">
+        <source>Polls</source>
+        <target>Ankiety</target>
+      </trans-unit>
+      <trans-unit id="title.newPoll" datatype="html">
+        <source>New poll</source>
+        <target>Nowa ankieta</target>
+      </trans-unit>
+      <trans-unit id="title.poll" datatype="html">
+        <source>Poll</source>
+        <target>Ankieta</target>
+      </trans-unit>
+      <trans-unit id="title.gantt" datatype="html">
+        <source>Gantt Charts</source>
+        <target>Wykresy Gantta</target>
+      </trans-unit>
+      <trans-unit id="title.ganttChart" datatype="html">
+        <source>Gantt chart</source>
+        <target>Wykres Gantta</target>
+      </trans-unit>
+      <trans-unit id="title.craftEditor" datatype="html">
+        <source>Craft editor</source>
+        <target>Edytor Craft</target>
+      </trans-unit>
+      <trans-unit id="title.notifications" datatype="html">
+        <source>Notifications</source>
+        <target>Powiadomienia</target>
+      </trans-unit>
+      <trans-unit id="nav.about" datatype="html">
+        <source>About</source>
+        <target>O programie</target>
+      </trans-unit>
+      <trans-unit id="title.about" datatype="html">
+        <source>About</source>
+        <target>O programie</target>
+      </trans-unit>
+      <trans-unit id="about.title" datatype="html">
+        <source>About linchange</source>
+        <target>O linchange</target>
+      </trans-unit>
+      <trans-unit id="about.contributors" datatype="html">
+        <source>Contributors</source>
+        <target>Współtwórcy</target>
+      </trans-unit>
+      <trans-unit id="about.licenses" datatype="html">
+        <source>Open-source licence notices</source>
+        <target>Informacje o licencjach open source</target>
+      </trans-unit>
+      <trans-unit id="about.licenceTexts" datatype="html">
+        <source>Licence texts</source>
+        <target>Treści licencji</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

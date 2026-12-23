@@ -81,6 +81,14 @@ type participant struct {
 	videos     int // first video is the camera, second is the screen
 	videoSinks map[string]*sink
 	closed     bool
+
+	// Renegotiation is serialised per participant: only one local offer may
+	// be outstanding at a time. Track changes that arrive while waiting for
+	// the answer set offerPending, and the answer sends one fresh offer that
+	// includes everything accumulated in the meantime.
+	offerMu      sync.Mutex
+	negotiating  bool
+	offerPending bool
 }
 
 type sink struct {
@@ -212,7 +220,21 @@ func (m *Manager) Join(uid, member string, send func(Signal)) error {
 
 	m.mu.Lock()
 	r.participants[member] = p
+	// Audio sources are attached when they appear, not reconciled through the
+	// video subscription list, so a participant joining after somebody has
+	// started speaking would otherwise never receive their audio. Collect the
+	// existing audio sources and attach them before the initial offer so the
+	// joiner hears everybody already in the room.
+	existingAudio := make([]*source, 0, len(r.sources))
+	for _, src := range r.sources {
+		if src.audio && src.member != member {
+			existingAudio = append(existingAudio, src)
+		}
+	}
 	m.mu.Unlock()
+	for _, src := range existingAudio {
+		m.addSourceToParticipant(src, p)
+	}
 	if err := m.offer(p); err != nil {
 		m.Leave(uid, member)
 		return err
@@ -241,7 +263,19 @@ func (m *Manager) Answer(uid, member string, raw json.RawMessage) error {
 	if err := json.Unmarshal(raw, &desc); err != nil {
 		return fmt.Errorf("sfu: decoding answer: %w", err)
 	}
-	return p.pc.SetRemoteDescription(desc)
+	p.offerMu.Lock()
+	defer p.offerMu.Unlock()
+	if err := p.pc.SetRemoteDescription(desc); err != nil {
+		return err
+	}
+	p.negotiating = false
+	if p.offerPending {
+		p.offerPending = false
+		if err := m.sendOfferLocked(p); err != nil {
+			m.log.Warn("sfu: follow-up offer failed", "member", p.member, "error", err)
+		}
+	}
+	return nil
 }
 
 // AddCandidate applies one ICE candidate from the browser.
@@ -394,6 +428,18 @@ func (m *Manager) SourceKeys(uid string) []string {
 }
 
 func (m *Manager) offer(p *participant) error {
+	p.offerMu.Lock()
+	defer p.offerMu.Unlock()
+	if p.negotiating {
+		// A local offer is still waiting for its answer; the next answer will
+		// send one offer with every track change accumulated in the meantime.
+		p.offerPending = true
+		return nil
+	}
+	return m.sendOfferLocked(p)
+}
+
+func (m *Manager) sendOfferLocked(p *participant) error {
 	offer, err := p.pc.CreateOffer(nil)
 	if err != nil {
 		return fmt.Errorf("sfu: creating offer: %w", err)
@@ -405,6 +451,7 @@ func (m *Manager) offer(p *participant) error {
 	if err != nil {
 		return err
 	}
+	p.negotiating = true
 	p.send(Signal{Type: "sfu-offer", SDP: raw})
 	return nil
 }

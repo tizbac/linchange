@@ -1,0 +1,15 @@
+#!/bin/sh
+# Install the GRUB theme for the installed system and make sure grub-mkconfig
+# sees it. The live ISO's own theme is supplied through includes.binary.
+set -e
+
+install -d -m 0755 /boot/grub/themes
+rm -rf /boot/grub/themes/linchange
+cp -r /usr/share/grub/themes/linchange /boot/grub/themes/linchange
+chmod -R 0755 /boot/grub/themes/linchange
+
+# Generate a first grub.cfg when grub is present. Calamares regenerates it on
+# the target after unpackfs, using /etc/default/grub.d/99-linchange-theme.cfg.
+if command -v grub-mkconfig >/dev/null 2>&1; then
+    grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || true
+fi

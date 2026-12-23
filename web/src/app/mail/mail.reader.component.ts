@@ -611,6 +611,18 @@ export class MailReaderComponent implements OnDestroy {
         [bytes],
       );
       this.craftEditor.set({ ...editor, ready: true });
+      if ((editor.app === 'latexcraft' || editor.app === 'fieldcraft') && editor.file.id > 0) {
+        let access: { url: string; token: string } = { url: '', token: '' };
+        try {
+          access = await this.files.webdavToken(editor.file.id);
+        } catch {
+          // referenced files are optional
+        }
+        frame.contentWindow?.postMessage(
+          { type: `${editor.app}:webdav`, url: access.url, token: access.token },
+          window.location.origin,
+        );
+      }
     } catch (err) {
       this.error.set(errorMessage(err));
     }
@@ -696,6 +708,18 @@ export class MailReaderComponent implements OnDestroy {
         [bytes],
       );
       this.craftEditor.set({ ...c.editor, dirty: false });
+      if (c.editor.app === 'latexcraft' || c.editor.app === 'fieldcraft') {
+        let access: { url: string; token: string } = { url: '', token: '' };
+        try {
+          access = await this.files.webdavToken(c.editor.file.id);
+        } catch {
+          // referenced files are optional
+        }
+        frame.contentWindow.postMessage(
+          { type: `${c.editor.app}:webdav`, url: access.url, token: access.token },
+          window.location.origin,
+        );
+      }
     } catch (err) {
       this.error.set(errorMessage(err));
     }
@@ -1064,7 +1088,7 @@ function craftForAttachment(filename: string): { app: string; label: string } | 
     xlsx: { app: 'gridcraft', label: 'GridCraft' }, xls: { app: 'gridcraft', label: 'GridCraft' },
     ods: { app: 'gridcraft', label: 'GridCraft' }, csv: { app: 'gridcraft', label: 'GridCraft' },
     tsv: { app: 'gridcraft', label: 'GridCraft' },
-    dxf: { app: 'cadcraft', label: 'CADCraft' }, dwg: { app: 'cadcraft', label: 'CADCraft' },
+    dxf: { app: 'cadcraft', label: 'CADCraft' }, dwg: { app: 'cadcraft', label: 'CADCraft' }, dwt: { app: 'cadcraft', label: 'CADCraft' },
     pptx: { app: 'deckcraft', label: 'DeckCraft' }, ppt: { app: 'deckcraft', label: 'DeckCraft' },
     potx: { app: 'deckcraft', label: 'DeckCraft' }, ppsx: { app: 'deckcraft', label: 'DeckCraft' },
     pot: { app: 'deckcraft', label: 'DeckCraft' }, pps: { app: 'deckcraft', label: 'DeckCraft' },
@@ -1101,9 +1125,15 @@ function craftForAttachment(filename: string): { app: string; label: string } | 
     aiff: { app: 'soundcraft', label: 'SoundCraft' }, aif: { app: 'soundcraft', label: 'SoundCraft' },
     mid: { app: 'soundcraft', label: 'SoundCraft' }, midi: { app: 'soundcraft', label: 'SoundCraft' },
     craftanything: { app: 'craft-anything', label: 'Craft Anything' },
-    sc: { app: 'solidcraft', label: 'SolidCraft' }, scad: { app: 'solidcraft', label: 'SolidCraft' },
+    sc: { app: 'solidcraft', label: 'SolidCraft' },
     stl: { app: 'solidcraft', label: 'SolidCraft' }, step: { app: 'solidcraft', label: 'SolidCraft' },
     solidcraft: { app: 'solidcraft', label: 'SolidCraft' },
+    scad: { app: 'scadcraft', label: 'SCADCraft' },
+    mthc: { app: 'mathcraft', label: 'MathCraft' },
+    ecsch: { app: 'electcraft', label: 'ElectCraft' },
+    lyx: { app: 'latexcraft', label: 'LaTeXCraft' },
+    fc: { app: 'fieldcraft', label: 'FieldCraft' }, fieldcraft: { app: 'fieldcraft', label: 'FieldCraft' },
+    camproj: { app: 'camcraft', label: 'CamCraft' },
   };
   return table[ext] ?? null;
 }

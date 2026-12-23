@@ -1,0 +1,31 @@
+#!/bin/sh
+# Brand Calamares and keep the installer out of the installed appliance.
+set -e
+
+if [ -f /etc/calamares/settings.conf ]; then
+    sed -i 's/^branding: .*/branding: linchange/' /etc/calamares/settings.conf
+fi
+
+# Remove the live/installer-only packages from the target after unpackfs. The
+# live squashfs is what gets copied, so without this the appliance would ship
+# a second X server and the installer itself.
+cat > /etc/calamares/modules/packages.conf <<'EOF'
+---
+backend: apt
+
+operations:
+  - remove:
+      - live-boot
+      - live-boot-doc
+      - live-config
+      - live-config-doc
+      - live-config-systemd
+      - live-tools
+      - live-task-localisation
+      - live-task-recommended
+      - calamares
+      - calamares-settings-debian
+      - xserver-xorg
+      - xinit
+      - x11-xserver-utils
+EOF

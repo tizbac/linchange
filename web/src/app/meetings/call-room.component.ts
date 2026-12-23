@@ -251,7 +251,7 @@ interface CallParticipant {
           </div>
         </div>
 
-        @if (isOrganizer() && m.oneWay && raisedHands().length > 0) {
+        @if (isPresenter() && m.oneWay && raisedHands().length > 0) {
           <div class="mx-3 mb-2 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 sm:mx-5" data-testid="raised-hands">
             <p class="text-xs font-semibold text-amber-200" i18n="@@call.raisedHands">Raised hands</p>
             @for (hand of raisedHands(); track hand) {
@@ -314,7 +314,7 @@ interface CallParticipant {
               }
             </button>
           }
-          @if (m.oneWay && !isOrganizer()) {
+          @if (m.oneWay && !isPresenter()) {
             <button type="button" (click)="toggleHand()" data-testid="raise-hand" class="flex min-w-16 flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] font-medium text-amber-200 hover:bg-amber-400/10">
               <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8">
                 <path d="M8 12V5a2 2 0 1 1 4 0v5M12 10V4a2 2 0 1 1 4 0v6M16 11V6a2 2 0 1 1 4 0v8a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-3a2 2 0 1 1 4 0" />
@@ -326,7 +326,7 @@ interface CallParticipant {
               }
             </button>
           }
-          @if (!m.oneWay || isOrganizer()) {
+          @if (!m.oneWay || isPresenter()) {
             <button
               type="button"
               (click)="shareScreen()"
@@ -624,6 +624,21 @@ export class CallRoomComponent implements OnInit, OnDestroy {
     return !!m && !!me && m.organizer.address.toLowerCase() === me.toLowerCase();
   });
 
+  // isPresenter is who speaks first and controls the floor in a webinar: the
+  // explicitly named host when there is one, otherwise the organiser. An
+  // invitee link (including an external host's link) speaks as the address the
+  // link names, not as the signed-in account.
+  readonly isPresenter = computed(() => {
+    const m = this.meeting();
+    const me =
+      this.mode() === 'invitee'
+        ? this.inviteeTo()
+        : this.auth.user() || this.chat.self();
+    if (!m || !me) return false;
+    const presenter = (m.oneWay && m.host) || m.organizer.address;
+    return presenter.toLowerCase() === me.toLowerCase();
+  });
+
   readonly whenText = computed(() => {
     const m = this.meeting();
     return m ? formatWhen(m.start, m.end, m.timezone) : '';
@@ -902,7 +917,7 @@ export class CallRoomComponent implements OnInit, OnDestroy {
     }
 
     const webinar = meeting.oneWay === true;
-    const presenter = this.isOrganizer();
+    const presenter = this.isPresenter();
     const stream = await this.acquireLocalMedia();
     this.localStream = stream;
 
@@ -995,7 +1010,7 @@ export class CallRoomComponent implements OnInit, OnDestroy {
   toggleMic(): void {
     // A guest in a webinar has no microphone to toggle: the floor is the
     // presenter's to give, and raising a hand is how they ask for it.
-    if (this.meeting()?.oneWay && !this.isOrganizer() && !this.floorGranted()) {
+    if (this.meeting()?.oneWay && !this.isPresenter() && !this.floorGranted()) {
       this.callError.set($localize`:@@call.raiseForFloor:Raise your hand to ask the presenter for the floor.`);
       return;
     }
@@ -1030,7 +1045,7 @@ export class CallRoomComponent implements OnInit, OnDestroy {
       this.stopScreenShare();
       return;
     }
-    if (this.meeting()?.oneWay && !this.isOrganizer()) {
+    if (this.meeting()?.oneWay && !this.isPresenter()) {
       this.screenError.set($localize`:@@call.hostOnlyShare:Only the presenter can share a screen in a webinar.`);
       return;
     }

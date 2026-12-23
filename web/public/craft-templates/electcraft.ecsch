@@ -1,0 +1,31 @@
+{
+  "format": "ecsch",
+  "version": 1,
+  "generator": "ElectCraft 0.1.0",
+  "project": {
+    "title": "Nuovo progetto elettrico",
+    "client": "",
+    "designer": "",
+    "location": "",
+    "date": "2026-12-23",
+    "revision": "A",
+    "description": "",
+    "pages": [
+      {
+        "id": 1,
+        "title": "Schema unifilare",
+        "kind": "unifilare",
+        "paper": "a3",
+        "landscape": true,
+        "revision": "A",
+        "description": "",
+        "show_characteristics": false,
+        "elements": [],
+        "wires": [],
+        "texts": []
+      }
+    ],
+    "next_id": 2,
+    "notes": ""
+  }
+}

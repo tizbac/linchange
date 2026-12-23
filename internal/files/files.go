@@ -101,6 +101,12 @@ type CraftApps struct {
 	SoundCraftURL    string
 	CraftAnythingURL string
 	SolidCraftURL    string
+	ScadCraftURL     string
+	MathCraftURL     string
+	ElectCraftURL    string
+	LatexCraftURL    string
+	FieldCraftURL    string
+	CamCraftURL      string
 }
 
 // Service implements the drive over the database and blob store.
@@ -134,6 +140,7 @@ type Service struct {
 	// token. The map is per-process, which is enough for one open.
 	mu         sync.Mutex
 	openGrants map[string]openGrant
+	davGrants  map[string]davGrant
 }
 
 type openGrant struct {
@@ -142,7 +149,19 @@ type openGrant struct {
 	expires time.Time
 }
 
-const craftOpenTTL = 10 * time.Minute
+// davGrant lets a host bridge read the sibling files of one document folder
+// over WebDAV while a craft editor is open. It is read-only and scoped to the
+// document's folder subtree.
+type davGrant struct {
+	owner    string
+	folderID int64
+	expires  time.Time
+}
+
+const (
+	craftOpenTTL = 10 * time.Minute
+	craftDAVTTL  = time.Hour
+)
 
 // Options configures a Service.
 type Options struct {
@@ -234,6 +253,12 @@ func New(opts Options) (*Service, error) {
 			SoundCraftURL:    opts.Craft.SoundCraftURL,
 			CraftAnythingURL: opts.Craft.CraftAnythingURL,
 			SolidCraftURL:    opts.Craft.SolidCraftURL,
+			ScadCraftURL:     opts.Craft.ScadCraftURL,
+			MathCraftURL:     opts.Craft.MathCraftURL,
+			ElectCraftURL:    opts.Craft.ElectCraftURL,
+			LatexCraftURL:    opts.Craft.LatexCraftURL,
+			FieldCraftURL:    opts.Craft.FieldCraftURL,
+			CamCraftURL:      opts.Craft.CamCraftURL,
 		},
 		folders:    store.NewDriveFolders(),
 		files:      store.NewDriveFiles(),
@@ -246,6 +271,7 @@ func New(opts Options) (*Service, error) {
 		quotas:     store.NewQuotas(),
 		users:      store.NewUsers(),
 		openGrants: map[string]openGrant{},
+		davGrants:  map[string]davGrant{},
 	}, nil
 }
 
@@ -295,6 +321,18 @@ func (s *Service) CraftAppURL(app string) string {
 		return s.craft.CraftAnythingURL
 	case "solidcraft":
 		return s.craft.SolidCraftURL
+	case "scadcraft":
+		return s.craft.ScadCraftURL
+	case "mathcraft":
+		return s.craft.MathCraftURL
+	case "electcraft":
+		return s.craft.ElectCraftURL
+	case "latexcraft":
+		return s.craft.LatexCraftURL
+	case "fieldcraft":
+		return s.craft.FieldCraftURL
+	case "camcraft":
+		return s.craft.CamCraftURL
 	}
 	return ""
 }
@@ -308,7 +346,7 @@ func (s *Service) CraftAppFor(name string) (app, url string) {
 		return "wordcraft", s.craft.WordCraftURL
 	case ".xlsx", ".xls", ".ods", ".csv", ".tsv":
 		return "gridcraft", s.craft.GridCraftURL
-	case ".dxf", ".dwg":
+	case ".dxf", ".dwg", ".dwt":
 		return "cadcraft", s.craft.CADCraftURL
 	case ".pptx", ".potx", ".ppsx", ".ppt", ".pot", ".pps", ".deckcraft":
 		return "deckcraft", s.craft.DeckCraftURL
@@ -339,7 +377,19 @@ func (s *Service) CraftAppFor(name string) (app, url string) {
 		return "soundcraft", s.craft.SoundCraftURL
 	case ".craftanything":
 		return "craft-anything", s.craft.CraftAnythingURL
-	case ".sc", ".scad", ".stl", ".step", ".solidcraft":
+	case ".scad":
+		return "scadcraft", s.craft.ScadCraftURL
+	case ".mthc":
+		return "mathcraft", s.craft.MathCraftURL
+	case ".ecsch":
+		return "electcraft", s.craft.ElectCraftURL
+	case ".lyx":
+		return "latexcraft", s.craft.LatexCraftURL
+	case ".fc", ".fieldcraft":
+		return "fieldcraft", s.craft.FieldCraftURL
+	case ".camproj":
+		return "camcraft", s.craft.CamCraftURL
+	case ".sc", ".stl", ".step", ".solidcraft":
 		return "solidcraft", s.craft.SolidCraftURL
 	}
 	return "", ""
@@ -420,6 +470,88 @@ func (s *Service) requireWrite(ctx context.Context, owner string, folderID int64
 		return ErrDenied
 	}
 	return nil
+}
+
+// RequireWrite reports whether owner may write to folderID.
+func (s *Service) RequireWrite(ctx context.Context, owner string, folderID int64) error {
+	return s.requireWrite(ctx, owner, folderID)
+}
+
+// WritableFolder is one folder a user may choose as a destination.
+type WritableFolder struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Path  string `json:"path"`
+	Owner string `json:"owner"`
+}
+
+// WritableFolders returns the caller's own folders and every folder shared
+// with the caller for writing, with readable paths for a picker.
+func (s *Service) WritableFolders(ctx context.Context, owner string) ([]WritableFolder, error) {
+	owner = strings.ToLower(strings.TrimSpace(owner))
+	if _, err := s.Root(ctx, owner); err != nil {
+		return nil, err
+	}
+	var own []store.DriveFolder
+	if err := s.db.SelectContext(ctx, &own, `
+		SELECT id, owner, parent_id, name, created_at, updated_at, trashed_at
+		FROM drive_folders
+		WHERE owner = $1 AND trashed_at IS NULL
+		ORDER BY lower(name)`, owner); err != nil {
+		return nil, fmt.Errorf("files: listing folders: %w", err)
+	}
+	byID := make(map[int64]*store.DriveFolder, len(own))
+	for i := range own {
+		byID[own[i].ID] = &own[i]
+	}
+	var pathOf func(store.DriveFolder) string
+	pathOf = func(f store.DriveFolder) string {
+		if f.ParentID == nil {
+			return f.Name
+		}
+		parent, ok := byID[*f.ParentID]
+		if !ok {
+			return f.Name
+		}
+		return pathOf(*parent) + " / " + f.Name
+	}
+	seen := make(map[int64]bool, len(own))
+	out := make([]WritableFolder, 0, len(own))
+	add := func(f store.DriveFolder, path string) {
+		if seen[f.ID] || f.TrashedAt != nil {
+			return
+		}
+		seen[f.ID] = true
+		out = append(out, WritableFolder{ID: f.ID, Name: f.Name, Path: path, Owner: f.Owner})
+	}
+	for _, f := range own {
+		add(f, pathOf(f))
+	}
+	shared, err := s.SharedFolders(ctx, owner)
+	if err != nil {
+		return nil, err
+	}
+	var addChildren func(store.DriveFolder, string)
+	addChildren = func(folder store.DriveFolder, prefix string) {
+		add(folder, prefix)
+		children, cerr := s.folders.Children(ctx, s.db, folder.ID)
+		if cerr != nil {
+			return
+		}
+		for _, child := range children {
+			addChildren(child, prefix+" / "+child.Name)
+		}
+	}
+	for _, sh := range shared {
+		if sh.Level != store.DriveShareWrite {
+			continue
+		}
+		addChildren(sh.Folder, sh.Folder.Name+" ("+sh.Folder.Owner+")")
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return strings.ToLower(out[i].Path) < strings.ToLower(out[j].Path)
+	})
+	return out, nil
 }
 
 // Browse returns one folder, its breadcrumb, its children and, for the owner,
@@ -1664,6 +1796,56 @@ func (s *Service) CraftOpenToken(ctx context.Context, owner string, fileID int64
 	return token, nil
 }
 
+// CraftWebDAVToken creates a short-lived capability token that lets a craft
+// editor read files in the folder of fileID over WebDAV. The token is scoped
+// to that folder subtree and cannot write.
+func (s *Service) CraftWebDAVToken(ctx context.Context, owner string, fileID int64) (string, error) {
+	file, err := s.files.Get(ctx, s.db, fileID)
+	if err != nil {
+		return "", translate(err)
+	}
+	if file.TrashedAt != nil {
+		return "", ErrNotFound
+	}
+	if err := s.requireRead(ctx, owner, file.FolderID); err != nil {
+		return "", err
+	}
+	token, err := newToken()
+	if err != nil {
+		return "", err
+	}
+	now := time.Now()
+	s.mu.Lock()
+	for key, grant := range s.davGrants {
+		if now.After(grant.expires) {
+			delete(s.davGrants, key)
+		}
+	}
+	s.davGrants[token] = davGrant{owner: owner, folderID: file.FolderID, expires: now.Add(craftDAVTTL)}
+	s.mu.Unlock()
+	return token, nil
+}
+
+// ResolveCraftWebDAVToken returns the owner and base folder of a live craft
+// WebDAV capability token.
+func (s *Service) ResolveCraftWebDAVToken(token string) (owner string, folderID int64, ok bool) {
+	if strings.TrimSpace(token) == "" {
+		return "", 0, false
+	}
+	now := time.Now()
+	s.mu.Lock()
+	grant, found := s.davGrants[token]
+	if found && now.After(grant.expires) {
+		delete(s.davGrants, token)
+		found = false
+	}
+	s.mu.Unlock()
+	if !found {
+		return "", 0, false
+	}
+	return grant.owner, grant.folderID, true
+}
+
 // CraftOpenData resolves a craft open token and returns the file's bytes.
 func (s *Service) CraftOpenData(ctx context.Context, token string) (store.DriveFile, []byte, error) {
 	s.mu.Lock()
@@ -2369,7 +2551,8 @@ func validCraftApp(app string) bool {
 	case "wordcraft", "gridcraft", "cadcraft", "deckcraft", "pdfcraft", "photocraft",
 		"vectorcraft", "filmcraft", "lightcraft", "effectcraft", "designcraft",
 		"figcraft", "texturecraft", "materialcraft", "soundcraft", "craft-anything",
-		"solidcraft":
+		"solidcraft", "scadcraft", "mathcraft", "electcraft", "latexcraft",
+		"fieldcraft", "camcraft":
 		return true
 	}
 	return false

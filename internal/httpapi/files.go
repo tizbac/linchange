@@ -57,6 +57,8 @@ func (s *Server) mountFiles(r chi.Router) {
 		r.Post("/files/{id}/stream-link", s.handleMediaStreamLink)
 		r.Post("/files/{id}/duplicate", s.handleDuplicateDriveFile)
 		r.Get("/craft/{app}/available", s.handleCraftAvailable)
+		r.Get("/writable-folders", s.handleDriveWritableFolders)
+		r.Post("/files/{id}/webdav-token", s.handleCraftWebDAVToken)
 		r.Put("/files/{id}/content", s.handleReplaceDriveFile)
 		r.Patch("/files/{id}", s.handleUpdateDriveFile)
 		r.Delete("/files/{id}", s.handleDeleteDriveFile)
@@ -121,6 +123,12 @@ type driveFileView struct {
 	// CraftAvailable is false when the optional linchange-craft package is not
 	// installed under the web root; the UI warns instead of opening a 404.
 	CraftAvailable bool `json:"craft_available"`
+	// GanttFile marks a .lingantt chart document editable in the built-in
+	// Gantt Charts app.
+	GanttFile bool `json:"gantt_file,omitempty"`
+	// CanWrite is set on a single-file lookup so an editor opened from Files
+	// knows whether the folder allows saving.
+	CanWrite bool `json:"can_write,omitempty"`
 	// Favorite marks a file the caller has starred.
 	Favorite bool `json:"favorite"`
 }
@@ -199,6 +207,7 @@ func (s *Server) viewDriveFile(r *http.Request, f store.DriveFile) driveFileView
 		SHA256:      hex.EncodeToString(f.BlobSHA256),
 		CraftApp:    app, CraftURL: url,
 		CraftAvailable: s.craftAvailable(app),
+		GanttFile:      strings.HasSuffix(strings.ToLower(strings.TrimSpace(f.Name)), ".lingantt"),
 	}
 	if f.TrashedAt != nil {
 		v.TrashedAt = f.TrashedAt.UTC().Format(time.RFC3339)
@@ -647,6 +656,29 @@ func (s *Server) handleCraftAvailable(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *Server) handleDriveWritableFolders(w http.ResponseWriter, r *http.Request) {
+	folders, err := s.drive.WritableFolders(r.Context(), Principal(r.Context()).Address)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]any{"folders": folders})
+}
+
+func (s *Server) handleCraftWebDAVToken(w http.ResponseWriter, r *http.Request) {
+	id, ok := driveID(w, r, "id")
+	if !ok {
+		return
+	}
+	token, err := s.drive.CraftWebDAVToken(r.Context(), Principal(r.Context()).Address, id)
+	if err != nil {
+		s.writeFileError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.writeJSON(w, http.StatusOK, map[string]any{"url": "/webdav/", "token": token})
+}
+
 func (s *Server) handleCraftOpen(w http.ResponseWriter, r *http.Request) {
 	token := chi.URLParam(r, "token")
 	file, data, err := s.drive.CraftOpenData(r.Context(), token)
@@ -728,7 +760,9 @@ func (s *Server) handleGetDriveFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("ETag", `"`+hex.EncodeToString(file.BlobSHA256)+`"`)
-	s.writeJSON(w, http.StatusOK, s.viewDriveFile(r, file))
+	view := s.viewDriveFile(r, file)
+	view.CanWrite = s.drive.RequireWrite(r.Context(), Principal(r.Context()).Address, file.FolderID) == nil
+	s.writeJSON(w, http.StatusOK, view)
 }
 
 func (s *Server) handleDownloadDriveFile(w http.ResponseWriter, r *http.Request) {
@@ -817,9 +851,9 @@ func (s *Server) writeConflict(w http.ResponseWriter, r *http.Request, id int64)
 	}
 	w.Header().Set("ETag", `"`+hex.EncodeToString(file.BlobSHA256)+`"`)
 	s.writeJSON(w, http.StatusPreconditionFailed, map[string]any{
-		"error":      "the file changed while you were editing it",
-		"conflict":   true,
-		"current":    s.viewDriveFile(r, file),
+		"error":    "the file changed while you were editing it",
+		"conflict": true,
+		"current":  s.viewDriveFile(r, file),
 	})
 }
 

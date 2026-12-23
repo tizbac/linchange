@@ -1,4 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
 
 const USER = process.env.E2E_USER ?? 'e2e-user@example.com';
 const PASS = process.env.E2E_PASSWORD ?? 'correct horse battery staple';
@@ -21,6 +23,12 @@ const APPS = [
   'soundcraft',
   'craft-anything',
   'solidcraft',
+  'scadcraft',
+  'mathcraft',
+  'electcraft',
+  'latexcraft',
+  'fieldcraft',
+  'camcraft',
 ];
 
 async function signIn(page: Page): Promise<void> {
@@ -62,9 +70,9 @@ test('a new WordCraft document opens from the drive and saves back', async ({ pa
   page.once('dialog', (dialog) => dialog.accept(name));
   await page.getByRole('button', { name: 'New' }).click();
   await page.locator('div.z-20').getByRole('button', { name: 'WordCraft document', exact: true }).click();
-  await expect(page.locator('div[data-select-kind="file"]').filter({ hasText: name })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-select-kind="file"]').filter({ hasText: name })).toBeVisible({ timeout: 20_000 });
 
-  await page.locator('div[data-select-kind="file"]').filter({ hasText: name }).first().click();
+  await page.locator('[data-select-kind="file"]').filter({ hasText: name }).first().click();
   await expect(page.locator('iframe').first()).toBeVisible({ timeout: 30_000 });
   const frame = page.frames().find((f) => f.url().includes('/craft/wordcraft'));
   expect(frame).toBeTruthy();
@@ -75,4 +83,105 @@ test('a new WordCraft document opens from the drive and saves back', async ({ pa
   await frame!.locator('body').press('Control+s');
   await page.waitForTimeout(2_000);
   await expect(page.getByText(/saved to the drive|saved/i).first()).toBeVisible({ timeout: 20_000 });
+});
+
+test('Apps lists every craft editor and opens it from there', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/apps');
+  for (const app of APPS) {
+    await expect(page.getByTestId(`craft-app-${app}`)).toBeVisible();
+  }
+  const probe = await page.request.get('/craft/wordcraft/index.html');
+  await page.getByTestId('craft-app-wordcraft').click();
+  if (probe.status() === 404) {
+    await expect(page.getByTestId('craft-standalone-error')).toContainText('not installed');
+  } else {
+    await expect(page.locator('iframe').first()).toBeVisible({ timeout: 30_000 });
+  }
+});
+
+// CADCraft's browser build reads DWG through the pure-Rust acadrust bridge
+// running in-process (the native child worker is unavailable in wasm).
+// e2e/fixtures/sample-bracket.dwg comes from storytold/cadcraft-corpus (MIT OR
+// Apache-2.0) and is opened from Files through the Craft host bridge.
+test('a DWG drawing opens in CADCraft in the browser', async ({ page }) => {
+  const probe = await page.request.get('/craft/cadcraft/index.html');
+  test.skip(probe.status() === 404, 'linchange-craft is not installed in this stack');
+
+  const name = `Bracket ${Date.now().toString(36)}.dwg`;
+  await signIn(page);
+  await page.goto('/files');
+  await page.getByRole('heading', { name: 'Files' }).waitFor();
+  const fixture = path.join(__dirname, 'fixtures', 'sample-bracket.dwg');
+  const upload = page.locator('label input[type="file"]').first();
+  await upload.setInputFiles({ name, mimeType: 'image/vnd.dwg', buffer: readFileSync(fixture) });
+  const row = page.locator('[data-select-kind="file"]').filter({ hasText: name }).first();
+  await row.waitFor({ timeout: 20_000 });
+  await row.click();
+  await expect(page.locator('iframe').first()).toBeVisible({ timeout: 30_000 });
+  const frame = page.frames().find((f) => f.url().includes('/craft/cadcraft'));
+  expect(frame, 'the CADCraft frame opened').toBeTruthy();
+  await expect.poll(() => frame!.evaluate(() => document.title), { timeout: 60_000 }).toContain(name);
+  await expect(page.getByText(/cannot be opened|failed to open/i)).toHaveCount(0);
+});
+
+// CamCraft's browser build opens and saves .camproj projects through the
+// Craft host bridge. The fixture is CamCraft's own MIT OR Apache-2.0 example.
+test('a CamCraft project opens from Files and saves back through the host bridge', async ({ page }) => {
+  const probe = await page.request.get('/craft/camcraft/index.html');
+  test.skip(probe.status() === 404, 'linchange-craft is not installed in this stack');
+
+  const name = `Part ${Date.now().toString(36)}.camproj`;
+  const buffer = readFileSync(path.join(__dirname, 'fixtures', 'camcraft-first-part.camproj'));
+  await signIn(page);
+  await page.goto('/files');
+  await page.getByRole('heading', { name: 'Files' }).waitFor();
+  await page.locator('label input[type="file"]').first().setInputFiles({ name, mimeType: 'application/json', buffer });
+  const row = page.locator('[data-select-kind="file"]').filter({ hasText: name }).first();
+  await row.waitFor({ timeout: 20_000 });
+  await row.click();
+  await expect(page.locator('iframe').first()).toBeVisible({ timeout: 30_000 });
+  const frame = page.frames().find((f) => f.url().includes('/craft/camcraft'));
+  expect(frame, 'the CamCraft frame opened').toBeTruthy();
+  await expect.poll(() => frame!.evaluate(() => document.title), { timeout: 60_000 }).toContain(name);
+  await expect.poll(() => frame!.evaluate(() => typeof (window as unknown as { camcraft?: { execute?: unknown } }).camcraft?.execute), { timeout: 30_000 }).toBe('function');
+  await frame!.evaluate(() => (window as unknown as { camcraft: { execute: (command: string, params: object) => Promise<unknown> } }).camcraft.execute('file.save', {}));
+  await expect(page.getByText(/saved to the drive/i).first()).toBeVisible({ timeout: 20_000 });
+});
+
+// FieldCraft's browser build loads a .fc/.fieldcraft model's sibling design
+// and mesh files through linchange's scoped read-only WebDAV capability before
+// opening the model, then saves through the Craft host bridge. The fixture is
+// FieldCraft's own MIT OR Apache-2.0 io-format test drawing.
+test('a FieldCraft model opens with WebDAV companions and saves back', async ({ page }) => {
+  const probe = await page.request.get('/craft/fieldcraft/index.html');
+  test.skip(probe.status() === 404, 'linchange-craft is not installed in this stack');
+
+  const name = `Model ${Date.now().toString(36)}.fieldcraft`;
+  const dir = path.join(__dirname, 'fixtures', 'fieldcraft');
+  await signIn(page);
+  await page.goto('/files');
+  await page.getByRole('heading', { name: 'Files' }).waitFor();
+  const input = page.locator('label input[type="file"]').first();
+  const uploads: Array<[string, Buffer]> = [
+    [name, readFileSync(path.join(dir, 'design-mesh-results.fieldcraft'))],
+    ['hollow-box.solidcraft', readFileSync(path.join(dir, 'hollow-box.solidcraft'))],
+    ['probe.3mf', readFileSync(path.join(dir, 'probe.3mf'))],
+  ];
+  for (const [fileName, data] of uploads) {
+    const existing = page.locator('[data-select-kind="file"]').filter({ hasText: fileName }).first();
+    if (fileName !== name && (await existing.count())) continue;
+    await input.setInputFiles({ name: fileName, mimeType: 'application/octet-stream', buffer: data });
+    await page.locator('[data-select-kind="file"]').filter({ hasText: fileName }).first().waitFor({ timeout: 20_000 });
+  }
+  const webdav = page.waitForResponse((r) => r.url().includes('/webdav/hollow-box.solidcraft') && r.status() === 200, { timeout: 60_000 });
+  await page.locator('[data-select-kind="file"]').filter({ hasText: name }).first().click();
+  await expect(page.locator('iframe').first()).toBeVisible({ timeout: 30_000 });
+  await webdav;
+  const frame = page.frames().find((f) => f.url().includes('/craft/fieldcraft'));
+  expect(frame, 'the FieldCraft frame opened').toBeTruthy();
+  await expect.poll(() => frame!.evaluate(() => typeof (window as unknown as { fieldcraft?: { execute?: unknown } }).fieldcraft?.execute), { timeout: 30_000 }).toBe('function');
+  await page.waitForTimeout(5000);
+  await frame!.evaluate(() => (window as unknown as { fieldcraft: { execute: (command: string, params: object) => Promise<unknown> } }).fieldcraft.execute('file.save', {}));
+  await expect(page.getByText(/saved to the drive/i).first()).toBeVisible({ timeout: 20_000 });
 });

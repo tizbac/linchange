@@ -383,6 +383,20 @@ export class MeetingRoomComponent implements OnInit, OnDestroy {
     return !!m && !!me && m.organizer.address.toLowerCase() === me.toLowerCase();
   });
 
+  // isPresenter is who speaks first in a webinar: the explicitly named host
+  // when there is one, otherwise the organiser. An invitee link (including an
+  // external host's own link) speaks as the address the link names.
+  readonly isPresenter = computed(() => {
+    const m = this.meeting();
+    const me =
+      this.mode() === 'invitee'
+        ? this.inviteeTo()
+        : this.auth.user() || this.chat.self();
+    if (!m || !me) return false;
+    const presenter = (m.oneWay && m.host) || m.organizer.address;
+    return presenter.toLowerCase() === me.toLowerCase();
+  });
+
   // myAnswer is this visitor's standing on the guest list, which is the only
   // thing that decides whether answer buttons appear at all: the organiser is
   // not on it, and neither is a signed-in stranger.
@@ -645,7 +659,7 @@ export class MeetingRoomComponent implements OnInit, OnDestroy {
     }
 
     const webinar = meeting.oneWay === true;
-    const presenter = this.isOrganizer();
+    const presenter = this.isPresenter();
     const stream = await this.acquireLocalMedia();
     this.localStream = stream;
 
@@ -728,7 +742,7 @@ export class MeetingRoomComponent implements OnInit, OnDestroy {
   toggleMic(): void {
     // A guest in a webinar has no microphone to toggle: the floor is the
     // presenter's to give, and raising a hand is how they ask for it.
-    if (this.meeting()?.oneWay && !this.isOrganizer() && !this.floorGranted()) {
+    if (this.meeting()?.oneWay && !this.isPresenter() && !this.floorGranted()) {
       this.callError.set('Raise your hand to ask the presenter for the floor.');
       return;
     }

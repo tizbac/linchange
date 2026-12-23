@@ -1,0 +1,28 @@
+[Unit]
+Description=linchange first-boot configuration
+Documentation=https://github.com/linchange/linchange
+Wants=network-online.target postgresql.service
+After=network-online.target postgresql.service
+Before=getty@tty1.service linchange.service
+Conflicts=getty@tty1.service
+# Installed systems only. In the live ISO /run/live/medium exists and the
+# live-menu unit is the one that should run; the wizard must configure the
+# installed disk, not the live overlay.
+ConditionPathExists=!/run/live/medium
+ConditionPathExists=!/lib/live/mount/medium
+ConditionPathExists=!/etc/linchange/linchange.yaml
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/linchange/firstboot
+ExecStopPost=-/bin/systemctl start getty@tty1.service
+TimeoutStartSec=0
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+
+[Install]
+WantedBy=multi-user.target

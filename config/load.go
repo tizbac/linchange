@@ -418,6 +418,12 @@ func New() *Config {
 				SoundCraftURL:    "/craft/soundcraft/",
 				CraftAnythingURL: "/craft/craft-anything/",
 				SolidCraftURL:    "/craft/solidcraft/",
+				ScadCraftURL:     "/craft/scadcraft/",
+				MathCraftURL:     "/craft/mathcraft/",
+				ElectCraftURL:    "/craft/electcraft/",
+				LatexCraftURL:    "/craft/latexcraft/",
+				FieldCraftURL:    "/craft/fieldcraft/",
+				CamCraftURL:      "/craft/camcraft/",
 			},
 		},
 		AI: AI{

@@ -355,7 +355,7 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
       // in the editable HTML and are converted to MIME parts on send.
       images_file_types: ALLOWED_IMAGE_FILE_TYPES.join(','),
       paste_data_images: true,
-      // Use GPL license for self-hosted deployment
+      // Use the GPL/AGPL self-hosted deployment license key for TinyMCE.
       license_key: 'gpl',
       // Block formats for the 'blocks' toolbar button
       block_formats: 'Paragraph=p; Heading 1=h1; Heading 2=h2; Heading 3=h3; Blockquote=blockquote; Preformatted=pre',

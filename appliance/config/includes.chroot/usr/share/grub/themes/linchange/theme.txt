@@ -1,0 +1,25 @@
+# linchange appliance GRUB theme.
+title-text: "linchange appliance"
+desktop-color: "#0b1220"
+desktop-image: "background.png"
+
++ boot_menu {
+    left = 25%
+    top = 56%
+    width = 50%
+    height = 30%
+    item_height = 36
+    item_padding = 8
+    item_spacing = 6
+    item_color = "#cbd5e1"
+    selected_item_color = "#ffffff"
+}
+
++ label {
+    top = 92%
+    left = 0
+    width = 100%
+    align = "center"
+    color = "#64748b"
+    text = "Debian-based mail & groupware appliance"
+}

@@ -33,6 +33,93 @@ export const routes: Routes = [
     title: $localize`:@@title.dashboard:Dashboard`,
   },
   {
+    path: 'apps',
+    canActivate: [requireAuth],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./apps/apps.component').then((m) => m.AppsComponent),
+        title: $localize`:@@title.apps:Apps`,
+      },
+      {
+        path: 'forms',
+        loadComponent: () => import('./forms/forms-list.component').then((m) => m.FormsListComponent),
+        title: $localize`:@@title.forms:Forms`,
+      },
+      {
+        path: 'forms/new',
+        loadComponent: () => import('./forms/form-builder.component').then((m) => m.FormBuilderComponent),
+        title: $localize`:@@title.newForm:New form`,
+      },
+      {
+        path: 'forms/:id',
+        loadComponent: () => import('./forms/form-builder.component').then((m) => m.FormBuilderComponent),
+        title: $localize`:@@title.editForm:Edit form`,
+      },
+      {
+        path: 'forms/:id/fill',
+        loadComponent: () => import('./forms/form-fill.component').then((m) => m.FormFillComponent),
+        title: $localize`:@@title.fillForm:Fill form`,
+      },
+      {
+        path: 'polls',
+        loadComponent: () => import('./polls/polls-list.component').then((m) => m.PollsListComponent),
+        title: $localize`:@@title.polls:Polls`,
+      },
+      {
+        path: 'polls/new',
+        loadComponent: () => import('./polls/poll-detail.component').then((m) => m.PollDetailComponent),
+        title: $localize`:@@title.newPoll:New poll`,
+      },
+      {
+        path: 'polls/:id',
+        loadComponent: () => import('./polls/poll-detail.component').then((m) => m.PollDetailComponent),
+        title: $localize`:@@title.poll:Poll`,
+      },
+      {
+        path: 'gantt',
+        loadComponent: () => import('./gantt/gantt-list.component').then((m) => m.GanttListComponent),
+        title: $localize`:@@title.gantt:Gantt Charts`,
+      },
+      {
+        path: 'gantt/file/:fileId',
+        loadComponent: () => import('./gantt/gantt-editor.component').then((m) => m.GanttEditorComponent),
+        title: $localize`:@@title.ganttChart:Gantt chart`,
+      },
+      {
+        path: 'gantt/:id',
+        loadComponent: () => import('./gantt/gantt-editor.component').then((m) => m.GanttEditorComponent),
+        title: $localize`:@@title.ganttChart:Gantt chart`,
+      },
+      {
+        path: 'craft/:app',
+        loadComponent: () => import('./files/files.component').then((m) => m.FilesComponent),
+        title: $localize`:@@title.craftEditor:Craft editor`,
+      },
+    ],
+  },
+  {
+    path: 'notifications',
+    canActivate: [requireAuth],
+    loadComponent: () => import('./notifications/notifications.component').then((m) => m.NotificationsComponent),
+    title: $localize`:@@title.notifications:Notifications`,
+  },
+  {
+    path: 'about',
+    canActivate: [requireAuth],
+    loadComponent: () => import('./about/about.component').then((m) => m.AboutComponent),
+    title: $localize`:@@title.about:About`,
+  },
+  // A public form link is intentionally unguarded: an external respondent
+  // has no account and the capability token, captcha and per-IP limit are the
+  // gate.
+  {
+    path: 'forms/:token',
+    loadComponent: () => import('./forms/form-fill.component').then((m) => m.FormFillComponent),
+    title: $localize`:@@title.form:Form`,
+  },
+  {
     path: 'mail',
     canActivate: [requireAuth],
     children: [

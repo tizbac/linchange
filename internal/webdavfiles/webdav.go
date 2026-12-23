@@ -32,6 +32,9 @@ import (
 
 type principalKey struct{}
 
+// rootFolderKey scopes a capability-token request to the document's folder.
+type rootFolderKey struct{}
+
 // Server is the WebDAV drive service.
 type Server struct {
 	prefix string
@@ -193,6 +196,28 @@ func headAsExistence(next http.Handler) http.Handler {
 // puts it on the request context the FileSystem reads.
 func (s *Server) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token := strings.TrimSpace(r.Header.Get("X-Linchange-WebDAV-Token"))
+		if token == "" {
+			token = strings.TrimSpace(r.URL.Query().Get("token"))
+		}
+		if token != "" {
+			owner, folderID, ok := s.files.ResolveCraftWebDAVToken(token)
+			if !ok {
+				w.Header().Set("WWW-Authenticate", `Bearer realm="linchange Drive"`)
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			switch r.Method {
+			case http.MethodGet, http.MethodHead, "PROPFIND":
+			default:
+				http.Error(w, "this WebDAV token is read-only", http.StatusForbidden)
+				return
+			}
+			ctx := context.WithValue(r.Context(), principalKey{}, owner)
+			ctx = context.WithValue(ctx, rootFolderKey{}, folderID)
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
 		if s.auth == nil {
 			w.Header().Set("WWW-Authenticate", `Basic realm="linchange Drive", charset="UTF-8"`)
 			w.WriteHeader(http.StatusUnauthorized)
@@ -241,8 +266,15 @@ type fileSystem struct {
 // missing leaf is ErrNotFound when lookup is required; for writing, the caller
 // resolves the parent.
 func (fs *fileSystem) resolve(ctx context.Context, owner, raw string) (node, error) {
+	baseFolder, scoped := ctx.Value(rootFolderKey{}).(int64)
+	start := func() (store.DriveFolder, error) {
+		if scoped && baseFolder > 0 {
+			return fs.svc.Folder(ctx, owner, baseFolder)
+		}
+		return fs.svc.Root(ctx, owner)
+	}
 	if raw == "" || raw == "/" {
-		root, err := fs.svc.Root(ctx, owner)
+		root, err := start()
 		if err != nil {
 			return node{}, err
 		}
@@ -255,11 +287,10 @@ func (fs *fileSystem) resolve(ctx context.Context, owner, raw string) (node, err
 	if len(segments) == 0 || segments[0] == "" {
 		return node{}, webdav.NewHTTPError(http.StatusNotFound, errors.New("no such file"))
 	}
-	root, err := fs.svc.Root(ctx, owner)
+	cur, err := start()
 	if err != nil {
 		return node{}, err
 	}
-	cur := root
 	for i, seg := range segments {
 		folder, err := fs.svc.FolderByName(ctx, cur.ID, seg)
 		if err == nil {

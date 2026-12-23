@@ -1,0 +1,30 @@
+#!/bin/sh
+# Appliance integration hook, run inside the chroot after packages.
+set -e
+
+# Executables shipped as plain files in includes.chroot.
+chmod 0755 /usr/lib/linchange/firstboot /usr/lib/linchange/live-menu
+chmod 0755 /usr/local/bin/linchange-appliance /usr/local/bin/linchange-grow-root
+
+# Make the service account able to read the configuration the wizard writes.
+# The wizard itself creates it 0600; firstboot applies group-read afterwards,
+# but the directory must already have the right group.
+install -d -o root -g linchange -m 0750 /etc/linchange
+install -d -o linchange -g linchange -m 0750 /var/lib/linchange
+install -d -o linchange -g linchange -m 0750 /var/log/linchange
+
+# The package enables linchange, but the service must not start before the
+# wizard has written a configuration. The drop-in adds the condition; remove
+# the early enablement so the first boot is deterministic.
+rm -f /etc/systemd/system/multi-user.target.wants/linchange.service
+
+# Enable the first-boot wizard and the live installer menu. Both units have
+# their own conditions; only the one that matches the running medium starts.
+install -d -m 0755 /etc/systemd/system/multi-user.target.wants
+ln -sf /etc/systemd/system/linchange-firstboot.service \
+    /etc/systemd/system/multi-user.target.wants/linchange-firstboot.service
+ln -sf /etc/systemd/system/linchange-live-menu.service \
+    /etc/systemd/system/multi-user.target.wants/linchange-live-menu.service
+
+# The installed system should boot to a console, not to a display manager.
+systemctl set-default multi-user.target >/dev/null 2>&1 || true

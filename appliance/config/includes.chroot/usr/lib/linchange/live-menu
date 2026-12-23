@@ -1,0 +1,65 @@
+#!/bin/bash
+# Console menu shown by the live appliance ISO.
+#
+# The heavy lifting is still Calamares: this menu only makes the choice
+# explicit on a server console and leaves a root shell available if the
+# graphical installer cannot start (serial console, no GPU, broken X).
+set -uo pipefail
+export TERM="${TERM:-linux}"
+# Match the GRUB/console palette instead of newt's default blue.
+export NEWT_COLORS='root=white,black;window=white,black;border=white,black;shadow=black,black;title=cyan,black;button=black,cyan;actbutton=black,cyan;compactbutton=white,black;listbox=white,black;actlistbox=black,cyan;selbutton=black,cyan;textbox=white,black;acttextbox=white,black;label=white,black;helpline=white,black'
+
+# If somebody boots the installed system with this unit still present, hand
+# over to the real first-boot wizard rather than showing an installer.
+if [ -e /etc/linchange/linchange.yaml ]; then
+    exec /usr/lib/linchange/firstboot --force
+fi
+
+while true; do
+    choice="$(whiptail --title "linchange appliance" --backtitle "Debian-based mail & groupware appliance" \
+        --menu "\nInstall Debian and linchange on this machine, or open a maintenance shell." \
+        18 78 6 \
+        1 "Debian + linchange to disk (graphical installer)" \
+        2 "Open a root shell" \
+        3 "Reboot" \
+        3>&1 1>&2 2>&3)" || choice=2
+
+    case "$choice" in
+        1)
+            clear
+            cat <<'EOF'
+Starting the Debian installer (Calamares).
+
+Choose the target disk, the user account and the hostname. The linchange
+configuration wizard runs automatically on the first boot of the installed
+system, after the network is up.
+EOF
+            sleep 3
+            if command -v startx >/dev/null 2>&1; then
+                startx /usr/bin/calamares
+            else
+                /usr/bin/calamares
+            fi
+            clear
+            echo
+            echo "The installer has exited. Remove the ISO and press Enter to reboot,"
+            echo "or press Ctrl-C to return to the menu."
+            read -r _ || true
+            reboot
+            ;;
+        2)
+            clear
+            echo "Root shell on the live appliance. Type 'exit' to return to the menu."
+            bash -l || true
+            ;;
+        3)
+            reboot
+            ;;
+        *)
+            # whiptail's cancel/escape means "leave me alone"; a shell is the
+            # least surprising result.
+            clear
+            exec bash -l
+            ;;
+    esac
+done

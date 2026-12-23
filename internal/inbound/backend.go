@@ -78,6 +78,11 @@ type Backend struct {
 	// It is best effort and must never fail a delivery: the message is already
 	// stored, and a contact is a convenience beside it.
 	UpdateContactName func(ctx context.Context, owner, fromAddress, fromName string)
+
+	// Notify creates a user-facing application notification after a message is
+	// stored for its recipient. Best effort: mail delivery must not fail if a
+	// notification cannot be written.
+	Notify func(ctx context.Context, owner, fromAddress, fromName, subject string)
 }
 
 // NewBackend builds the inbound backend.
@@ -592,6 +597,9 @@ func (s *session) deliver(ctx context.Context, digest blobstore.Digest, size int
 		if err := store.NewAddressCache().Record(ctx, s.backend.db, stored.ID); err != nil {
 			s.backend.log.Warn("address cache: recording received message",
 				"owner", owner, "error", err)
+		}
+		if s.backend.Notify != nil {
+			s.backend.Notify(ctx, owner, meta.FromAddress, meta.FromName, meta.Subject)
 		}
 		// An automatic reply goes out after the message is stored, and only
 		// once the store has claimed the correspondent for this period.

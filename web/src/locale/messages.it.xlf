@@ -6899,6 +6899,86 @@ carol@esterno.example</target></trans-unit>
         <source>Only <x id="PH" equiv-text="pct"/>% of your mail is indexed — results may be incomplete.</source>
         <target>Solo <x id="PH" equiv-text="pct"/>% delle tue mail è indicizzato — i risultati potrebbero essere incompleti.</target>
       </trans-unit>
+      <trans-unit id="nav.apps" datatype="html">
+        <source>Apps</source>
+        <target>App</target>
+      </trans-unit>
+      <trans-unit id="title.apps" datatype="html">
+        <source>Apps</source>
+        <target>App</target>
+      </trans-unit>
+      <trans-unit id="title.forms" datatype="html">
+        <source>Forms</source>
+        <target>Moduli</target>
+      </trans-unit>
+      <trans-unit id="title.newForm" datatype="html">
+        <source>New form</source>
+        <target>Nuovo modulo</target>
+      </trans-unit>
+      <trans-unit id="title.editForm" datatype="html">
+        <source>Edit form</source>
+        <target>Modifica modulo</target>
+      </trans-unit>
+      <trans-unit id="title.fillForm" datatype="html">
+        <source>Fill form</source>
+        <target>Compila modulo</target>
+      </trans-unit>
+      <trans-unit id="title.form" datatype="html">
+        <source>Form</source>
+        <target>Modulo</target>
+      </trans-unit>
+      <trans-unit id="title.polls" datatype="html">
+        <source>Polls</source>
+        <target>Sondaggi</target>
+      </trans-unit>
+      <trans-unit id="title.newPoll" datatype="html">
+        <source>New poll</source>
+        <target>Nuovo sondaggio</target>
+      </trans-unit>
+      <trans-unit id="title.poll" datatype="html">
+        <source>Poll</source>
+        <target>Sondaggio</target>
+      </trans-unit>
+      <trans-unit id="title.gantt" datatype="html">
+        <source>Gantt Charts</source>
+        <target>Diagrammi di Gantt</target>
+      </trans-unit>
+      <trans-unit id="title.ganttChart" datatype="html">
+        <source>Gantt chart</source>
+        <target>Diagramma di Gantt</target>
+      </trans-unit>
+      <trans-unit id="title.craftEditor" datatype="html">
+        <source>Craft editor</source>
+        <target>Editor Craft</target>
+      </trans-unit>
+      <trans-unit id="title.notifications" datatype="html">
+        <source>Notifications</source>
+        <target>Notifiche</target>
+      </trans-unit>
+      <trans-unit id="nav.about" datatype="html">
+        <source>About</source>
+        <target>Informazioni</target>
+      </trans-unit>
+      <trans-unit id="title.about" datatype="html">
+        <source>About</source>
+        <target>Informazioni</target>
+      </trans-unit>
+      <trans-unit id="about.title" datatype="html">
+        <source>About linchange</source>
+        <target>Informazioni su linchange</target>
+      </trans-unit>
+      <trans-unit id="about.contributors" datatype="html">
+        <source>Contributors</source>
+        <target>Contributori</target>
+      </trans-unit>
+      <trans-unit id="about.licenses" datatype="html">
+        <source>Open-source licence notices</source>
+        <target>Note sulle licenze open source</target>
+      </trans-unit>
+      <trans-unit id="about.licenceTexts" datatype="html">
+        <source>Licence texts</source>
+        <target>Testi delle licenze</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

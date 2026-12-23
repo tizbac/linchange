@@ -1,6 +1,6 @@
 #!/bin/sh
-# fetch-craft.sh fetches the pinned StoryTold craft web builds (WASM) and
-# unpacks them under the output directory as:
+# fetch-craft.sh fetches the pinned craft web builds (WASM) and unpacks
+# them under the output directory as:
 #
 #   <out>/<app>/... for every web build listed at the bottom.
 #
@@ -54,8 +54,6 @@ fetch wordcraft storytold/wordcraft \
     v0.21.0 wordcraft-web-0.21.0.zip
 fetch gridcraft storytold/gridcraft \
     v0.20.0 gridcraft-web-0.20.0.zip
-fetch cadcraft storytold/cadcraft \
-    v0.21.0 cadcraft-web-0.21.0.zip
 fetch deckcraft storytold/deckcraft \
     v0.20.0 deckcraft-web-0.20.0.zip
 fetch pdfcraft storytold/pdfcraft \
@@ -82,5 +80,19 @@ fetch soundcraft storytold/soundcraft \
     v0.21.0 soundcraft-web-0.21.0.zip
 fetch craft-anything storytold/craft-anything \
     v0.7.0 craft-anything-web-0.7.0.zip
+fetch scadcraft tizbac/scadcraft \
+    v0.1.0 scadcraft-web-0.1.0.zip
+fetch mathcraft tizbac/mathcraft \
+    v0.2.5 mathcraft-web-0.2.5.zip
+fetch electcraft tizbac/electcraft \
+    v0.1.0 electcraft-web-0.1.0.zip
+fetch latexcraft tizbac/latexcraft \
+    v0.1.0 latexcraft-web-0.1.0.zip
+fetch fieldcraft tizbac/fieldcraft \
+    v0.11.0-linchange.1 fieldcraft-web-0.11.0.zip
+fetch camcraft tizbac/Camcraft \
+    v0.23.0-linchange.1 camcraft-web-0.23.0.zip
+fetch cadcraft tizbac/cadcraft \
+    v0.22.1-linchange.1 cadcraft-web-0.22.1.zip
 fetch solidcraft tangency-labs/solidcraft \
     v0.66.0 solidcraft-web-0.66.0.zip

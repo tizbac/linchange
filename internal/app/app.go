@@ -33,6 +33,7 @@ import (
 	"github.com/linchange/linchange/internal/imapimport"
 	"github.com/linchange/linchange/internal/inbound"
 	"github.com/linchange/linchange/internal/ldapsync"
+	"github.com/linchange/linchange/internal/notifications"
 	"github.com/linchange/linchange/internal/pop3d"
 	"github.com/linchange/linchange/internal/smtpd"
 	"github.com/linchange/linchange/internal/store"
@@ -205,6 +206,20 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	// before submission: everything it accepts lands in a local mailbox.
 	{
 		backend := inbound.NewBackend(db, *cfg, log, blobs)
+		notifyService := notifications.New(db)
+		backend.Notify = func(ctx context.Context, owner, fromAddress, fromName, subject string) {
+			title := "New mail"
+			switch {
+			case fromName != "":
+				title = "New mail from " + fromName
+			case fromAddress != "":
+				title = "New mail from " + fromAddress
+			}
+			if err := notifyService.Create(ctx, owner, "mail", title, subject, "/mail"); err != nil {
+				log.Warn("notification: recording received mail failed",
+					"owner", owner, "error", err)
+			}
+		}
 
 		// An iTIP message in the inbound mail is acted on once it has been
 		// stored for its recipient: the REPLY an external mail client sends

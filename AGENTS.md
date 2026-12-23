@@ -161,3 +161,24 @@ server maps locale-less URLs to the preferred locale, and serves `/en/` and
   `cd web && npm run build`; run the Playwright suite with `npm run e2e` for
   UI changes.
 - Commit each feature separately, as requested.
+
+## License section and third-party notices
+
+- linchange is licensed under the **GNU Affero General Public License v3.0 or
+  later (AGPL-3.0-or-later)**. Keep the root `LICENSE`, the license sections of
+  `README.md` / `README.it.md`, `CONTRIBUTORS`, `packaging/debian/copyright`,
+  and the `License:` fields in `package.sh`, `Dockerfile.build` and
+  `Dockerfile.craft` in sync when the license text or project attribution
+  changes.
+- AGPL section 13 applies to network use: the About page must keep the notice
+  that operators of modified versions must offer the Corresponding Source, and
+  the upstream source link must stay present (`web/src/app/about`).
+- Third-party open-source notices live in the About page from
+  `web/src/app/about/third-party-notices.ts`. Regenerate that file with
+  `python3 web/scripts/generate-notices.py` after changing Go or npm
+  dependencies; do not hand-remove a dependency's copyright/license notice.
+- The optional craft editors in `linchange-craft` are listed in the About page
+  even when the package is not installed; keep their licence entries in
+  `web/scripts/generate-notices.py` current.
+- Packaging paths should keep shipping `LICENSE`, `CONTRIBUTORS` and
+  `packaging/debian/copyright` under `/usr/share/doc/linchange/`.

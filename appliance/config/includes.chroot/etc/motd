@@ -1,0 +1,6 @@
+linchange appliance — Debian-based mail and groupware server
+
+  Configure / reconfigure:  sudo linchange-appliance configure
+  Service status:           sudo linchange-appliance status
+  Logs:                     sudo linchange-appliance logs
+  Web interface:            https://<hostname>/ (after the first boot wizard)

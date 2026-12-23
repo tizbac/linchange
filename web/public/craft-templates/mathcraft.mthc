@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "notebook-blank",
+  "title": "Untitled notebook",
+  "cells": [
+    {
+      "id": "cell-blank",
+      "type": "input",
+      "source": "",
+      "outputs": [],
+      "error": null
+    }
+  ]
+}

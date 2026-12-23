@@ -1,0 +1,44 @@
+# Packages installed into the appliance live system.
+#
+# linchange is supplied as a local .deb in config/packages.chroot by build.sh.
+# The rest is what the installer, the console and the first-boot wizard need.
+linchange
+
+# Database and runtime
+postgresql
+postgresql-client
+ca-certificates
+curl
+openssl
+rsync
+sudo
+openssh-server
+locales
+console-setup
+keyboard-configuration
+systemd-timesyncd
+
+# Console user interface
+whiptail
+dialog
+
+# Calamares installer and the minimal X session it needs
+calamares
+calamares-settings-debian
+xserver-xorg
+xinit
+x11-xserver-utils
+xkb-data
+
+# Disk, boot and encryption support for the installer
+parted
+dosfstools
+e2fsprogs
+cloud-guest-utils
+lvm2
+cryptsetup
+os-prober
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed

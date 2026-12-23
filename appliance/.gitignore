@@ -1,0 +1,15 @@
+# The generated package, ISO and live-build work tree are build outputs.
+config/packages.chroot/*.deb
+work/
+out/
+chroot/
+binary/
+.build/
+auto/
+cache/
+local/
+live-image-*.iso
+live-image-*.hybrid.iso
+*.iso
+*.sha256
+test-results/

@@ -5,7 +5,8 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth/auth.service';
 import { errorMessage } from '../core/http-error';
-import { DriveFile, DriveFolder, DriveShare, DriveView, DriveVersion, DriveVersions, DriveTrash, FilesApi, FileConflictError } from '../core/files/files-api';
+import { DriveFile, DriveFolder, DriveShare, DriveView, DriveVersion, DriveVersions, DriveTrash, FilesApi, FileConflictError, WritableFolder } from '../core/files/files-api';
+import { CRAFT_DOCUMENTS, CraftApp } from '../core/files/craft-apps';
 import { FileConflictDialogComponent } from '../core/files/file-conflict-dialog.component';
 import { AiApi } from '../core/ai/ai-api';
 import { AiCoverage } from '../core/ai/ai.models';
@@ -33,25 +34,6 @@ interface SharePerson {
 // SortKey is a list-view column the server orders a folder by.
 type SortKey = 'name' | 'type' | 'size' | 'modified';
 
-type CraftApp =
-  | 'wordcraft'
-  | 'gridcraft'
-  | 'cadcraft'
-  | 'deckcraft'
-  | 'pdfcraft'
-  | 'photocraft'
-  | 'vectorcraft'
-  | 'filmcraft'
-  | 'lightcraft'
-  | 'effectcraft'
-  | 'designcraft'
-  | 'figcraft'
-  | 'texturecraft'
-  | 'materialcraft'
-  | 'soundcraft'
-  | 'craft-anything'
-  | 'solidcraft';
-
 interface CraftEditor {
   file: DriveFile;
   app: CraftApp;
@@ -64,6 +46,15 @@ interface CraftEditor {
   // A new document: create the drive file first, but let the craft app start
   // blank instead of asking it to parse an empty placeholder.
   fresh: boolean;
+  // Bytes handed to the editor for an unsaved document opened from Apps (a
+  // blank template, without a drive file behind it yet).
+  initialBytes?: ArrayBuffer;
+}
+
+interface CraftDestination {
+  ed: CraftEditor;
+  blob: Blob;
+  name: string;
 }
 
 // A save refused because the stored file changed meanwhile: the user's bytes
@@ -96,6 +87,16 @@ interface DroppedNode {
   imports: [FormsModule, VideoPlayerComponent, FileConflictDialogComponent],
   template: `
     <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      @if (craftStandalone() && !editor()) {
+        <div class="fixed inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-slate-50 p-6 text-center">
+          @if (error()) {
+            <p class="max-w-lg rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700" data-testid="craft-standalone-error">{{ error() }}</p>
+          } @else {
+            <p class="text-sm text-slate-500">Opening editor…</p>
+          }
+          <button type="button" (click)="goApps()" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">← Back to Apps</button>
+        </div>
+      }
       <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-2xl font-semibold tracking-tight text-slate-900" i18n="@@files.title">Files</h1>
@@ -659,6 +660,9 @@ interface DroppedNode {
                 <button type="button" (click)="openCraft(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craftLabel(menu.file) }}</button>
                 <button type="button" (click)="openCraftNewWindow(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in {{ craftLabel(menu.file) }} in new window</button>
               }
+              @if (menu.file.gantt_file || menu.file.name.toLowerCase().endsWith('.lingantt')) {
+                <button type="button" data-testid="open-gantt-file" (click)="openFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Open in Gantt Charts</button>
+              }
               <button i18n="@@files.share" type="button" (click)="shareFolderFor(menu.file.folder_id); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Share</button>
               <button i18n="@@files.rename" type="button" (click)="renameFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50">Rename</button>
               <button type="button" (click)="duplicateFile(menu.file); closeContext()" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-50" i18n="@@files.duplicate">Duplicate</button>
@@ -780,6 +784,29 @@ interface DroppedNode {
           (discard)="resolveConflictDiscard()"
         />
       }
+      @if (craftDestination(); as dest) {
+        <div class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" data-testid="craft-save-dialog">
+          <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl ring-1 ring-slate-200">
+            <h2 class="text-base font-semibold text-slate-900">Where do you want to save?</h2>
+            <p class="mt-1 text-xs text-slate-500">{{ craftName(dest.ed.app) }} · unsaved document</p>
+            <label class="mt-4 block text-xs font-medium text-slate-600">File name
+              <input type="text" [value]="destinationName()" (input)="destinationName.set($any($event.target).value)" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </label>
+            <label class="mt-3 block text-xs font-medium text-slate-600">Folder in Files
+              <select [value]="destinationFolderId()" (change)="destinationFolderId.set(+$any($event.target).value)" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                @for (folder of writableFolders(); track folder.id) {
+                  <option [value]="folder.id">{{ folder.path }}</option>
+                }
+              </select>
+            </label>
+            <div class="mt-4 flex flex-wrap justify-end gap-2">
+              <button type="button" (click)="cancelCraftDestination()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Cancel</button>
+              <button type="button" data-testid="craft-save-pc" (click)="saveDestinationToPC()" [disabled]="busy()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Save to my PC</button>
+              <button type="button" data-testid="craft-save-files" (click)="saveDestinationToFiles()" [disabled]="busy()" class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">Save to Files</button>
+            </div>
+          </div>
+        </div>
+      }
     </main>
   `,
   styles: [`
@@ -850,6 +877,12 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly previewFile = signal<FilePreview | null>(null);
   protected readonly editor = signal<CraftEditor | null>(null);
   protected readonly conflict = signal<ConflictSave | null>(null);
+  protected readonly craftStandalone = signal(false);
+  protected readonly craftDestination = signal<CraftDestination | null>(null);
+  protected readonly writableFolders = signal<WritableFolder[]>([]);
+  protected readonly destinationFolderId = signal(0);
+  protected readonly destinationName = signal('');
+  private pendingStandaloneApp: CraftApp | null = null;
   protected readonly contextMenu = signal<ContextMenu | null>(null);
   protected readonly viewMode = signal<'list' | 'grid'>('list');
   protected readonly filesTotal = signal(0);
@@ -888,7 +921,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly dropTotal = signal(0);
   protected readonly newMenu = signal(false);
   protected readonly craftMenu: Array<{ app: CraftApp; label: string; icon: string }> = Object.entries(CRAFT_DOCUMENTS).map(
-    ([app, spec]) => ({ app: app as CraftApp, label: spec.label, icon: craftAppIcon(app as CraftApp) }),
+    ([app, spec]) => ({ app: app as CraftApp, label: spec.label, icon: spec.icon }),
   );
 
   protected searchText = '';
@@ -912,6 +945,11 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected shareGroupID = 0;
 
   async ngOnInit(): Promise<void> {
+    const standaloneApp = this.route.snapshot.paramMap.get('app');
+    if (standaloneApp && standaloneApp in CRAFT_DOCUMENTS) {
+      this.pendingStandaloneApp = standaloneApp as CraftApp;
+      this.craftStandalone.set(true);
+    }
     // The folder is in the URL (?folder=ID), so reload, back/forward and a
     // shared link all land on the same folder. The subscription is the only
     // loader, which avoids loading twice on the first emission.
@@ -982,7 +1020,95 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       this.error.set(errorMessage(err));
     } finally {
       this.loading.set(false);
+      if (this.pendingStandaloneApp) {
+        const app = this.pendingStandaloneApp;
+        this.pendingStandaloneApp = null;
+        void this.openStandaloneCraft(app);
+      }
     }
+  }
+
+  // openStandaloneCraft opens a blank document from the Apps page. The user
+  // is asked where to save when the editor first saves: into Files or to
+  // their own computer.
+  private async openStandaloneCraft(app: CraftApp): Promise<void> {
+    const spec = CRAFT_DOCUMENTS[app];
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const backend = await this.gpuBackend();
+      if (backend === 'none') {
+        this.error.set(`${spec.label} needs WebGL2 or WebGPU, but this browser refused both.`);
+        return;
+      }
+      const availability = await this.api.craftAvailable(app);
+      if (!availability.available) {
+        this.error.set(`${spec.label} is not installed. Install the optional linchange-craft package first.`);
+        return;
+      }
+      try {
+        const folders = await this.api.writableFolders();
+        this.writableFolders.set(folders.folders ?? []);
+        const preferred = this.view()?.folder.id ?? this.writableFolders()[0]?.id ?? 0;
+        this.destinationFolderId.set(this.writableFolders().some((f) => f.id === preferred)
+          ? preferred : (this.writableFolders()[0]?.id ?? 0));
+      } catch {
+        this.writableFolders.set([]);
+      }
+      await this.applyCraftSettings(app);
+      let initialBytes: ArrayBuffer | undefined;
+      let fresh = true;
+      if (spec.template) {
+        const template = await this.api.template(spec.template);
+        initialBytes = await template.arrayBuffer();
+        fresh = false;
+      }
+      const now = new Date().toISOString();
+      const file: DriveFile = {
+        id: 0,
+        folder_id: this.destinationFolderId() || this.view()?.folder.id || 0,
+        name: spec.defaultName,
+        mime: spec.mime,
+        size: 0,
+        created_at: now,
+        updated_at: now,
+        download_url: '',
+        craft_app: app,
+        craft_url: availability.url,
+        craft_available: true,
+        sha256: '',
+      };
+      let src: string;
+      if (app === 'solidcraft') {
+        src = await this.solidCraftURL(file, true);
+      } else {
+        src = this.craftEditorURL(file, 'parent', backend);
+      }
+      this.editor.set({
+        file,
+        app,
+        src,
+        srcTrusted: this.sanitizer.bypassSecurityTrustResourceUrl(src),
+        dirty: false,
+        ready: false,
+        fresh,
+        initialBytes,
+      });
+      if (app === 'solidcraft') {
+        this.solidPathReady = false;
+        this.suppressSolidDownload = false;
+        window.setTimeout(() => this.installSolidBridge(), 800);
+      }
+      this.startAutosave();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async goApps(): Promise<void> {
+    await this.router.navigateByUrl('/apps');
   }
 
   protected async refresh(): Promise<void> {
@@ -1467,6 +1593,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected fileIcon(file: DriveFile): string {
+    if (file.gantt_file || file.name.toLowerCase().endsWith('.lingantt')) return '📅';
     if (file.craft_app) return craftAppIcon(file.craft_app);
     if (file.mime.startsWith('image/')) return '🖼️';
     if (file.mime.startsWith('video/')) return '🎬';
@@ -1497,6 +1624,12 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'soundcraft': return 'SoundCraft';
       case 'craft-anything': return 'Craft Anything';
       case 'solidcraft': return 'SolidCraft';
+      case 'scadcraft': return 'SCADCraft';
+      case 'mathcraft': return 'MathCraft';
+      case 'electcraft': return 'ElectCraft';
+      case 'latexcraft': return 'LaTeXCraft';
+      case 'fieldcraft': return 'FieldCraft';
+      case 'camcraft': return 'CamCraft';
     }
     return 'Craft';
   }
@@ -1506,6 +1639,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   // other craft document opens in its editor when the optional package is
   // installed, and everything else falls back to the inline preview.
   protected openFile(file: DriveFile): void {
+    if (file.gantt_file || file.name.toLowerCase().endsWith('.lingantt')) {
+      void this.router.navigate(['/apps/gantt/file', file.id]);
+      return;
+    }
     const kind = previewKind(file);
     if (kind === 'image' || kind === 'video' || kind === 'pdf') {
       void this.preview(file);
@@ -1701,7 +1838,9 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   protected async closeEditor(): Promise<void> {
     const ed = this.editor();
     if (!ed) return;
-    if (ed.dirty) {
+    if (this.craftStandalone() && ed.file.id === 0 && ed.dirty) {
+      if (!window.confirm('Close without saving? This document has not been saved yet.')) return;
+    } else if (ed.dirty) {
       // Closing with unsaved changes saves them into the drive first. The app
       // posts its bytes through the host bridge after the save command returns,
       // so the editor stays open until the dirty flag clears.
@@ -1718,6 +1857,11 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.persistCraftSettings(ed.app);
     this.stopAutosave();
     this.editor.set(null);
+    this.craftDestination.set(null);
+    if (this.craftStandalone()) {
+      this.craftStandalone.set(false);
+      await this.router.navigateByUrl('/apps');
+    }
   }
 
   // waitForEditorSave waits until the editor reports itself saved. The craft
@@ -1743,6 +1887,8 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.autosaveTimer = setInterval(() => {
       const ed = this.editor();
       if (!ed) return;
+      if (this.craftStandalone() && ed.file.id === 0) return;
+      if (this.craftDestination()) return;
       this.persistCraftSettings(ed.app);
       if (ed.app === 'solidcraft') {
         if (!ed.ready) this.installSolidBridge();
@@ -1945,12 +2091,21 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     const lower = name.toLowerCase();
-    const isDesign = lower.endsWith('.sc') || lower.endsWith('.scad') || lower.endsWith('.solidcraft');
+    const isDesign = lower.endsWith('.sc') || lower.endsWith('.solidcraft');
     if (!isDesign) {
       this.saveBlob(blob, name || 'solidcraft-export');
       return;
     }
     const bytes = await blob.arrayBuffer();
+    if (this.craftStandalone()) {
+      // A document opened from Apps asks for its destination in saveFromEditor.
+      await this.saveFromEditor(ed, {
+        name,
+        bytes,
+        saveAs: lower !== ed.file.name.toLowerCase(),
+      });
+      return;
+    }
     if (lower === ed.file.name.toLowerCase()) {
       await this.saveFromEditor(ed, { name, bytes });
     } else {
@@ -1982,6 +2137,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     switch (action) {
       case 'ready':
         void this.sendFileToEditor(ed);
+        if (ed.app === 'latexcraft' || ed.app === 'fieldcraft') void this.sendCraftWebDAV(ed);
         break;
       case 'save':
         void this.saveFromEditor(ed, event.data);
@@ -2003,6 +2159,28 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   };
 
+  // sendCraftWebDAV gives the craft editor a read-only WebDAV capability
+  // scoped to the open document's folder. LaTeXCraft loads referenced
+  // graphics/includes for zip export; FieldCraft preloads the design and mesh
+  // files its .fc model names. The token travels over the same-origin host
+  // bridge, never in the iframe URL.
+  private async sendCraftWebDAV(ed: CraftEditor): Promise<void> {
+    if ((ed.app !== 'latexcraft' && ed.app !== 'fieldcraft') || ed.file.id <= 0) return;
+    let access: { url: string; token: string } = { url: '', token: '' };
+    try {
+      access = await this.api.webdavToken(ed.file.id);
+    } catch {
+      // Referenced files are optional; an empty capability lets the editor open without them.
+    }
+    const current = this.editor();
+    const frame = this.craftFrame()?.nativeElement;
+    if (!current || current.app !== ed.app || current.file.id !== ed.file.id || !frame?.contentWindow) return;
+    frame.contentWindow.postMessage(
+      { type: `${ed.app}:webdav`, url: access.url, token: access.token },
+      window.location.origin,
+    );
+  }
+
   private async sendFileToEditor(ed: CraftEditor): Promise<void> {
     const frame = this.craftFrame()?.nativeElement;
     if (!frame || !frame.contentWindow) return;
@@ -2013,8 +2191,13 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     try {
-      const blob = await this.api.download(ed.file.id);
-      const bytes = await blob.arrayBuffer();
+      let bytes: ArrayBuffer;
+      if (ed.initialBytes) {
+        bytes = ed.initialBytes;
+      } else {
+        const blob = await this.api.download(ed.file.id);
+        bytes = await blob.arrayBuffer();
+      }
       frame.contentWindow.postMessage(
         { type: `${ed.app}:open`, name: ed.file.name, bytes },
         window.location.origin,
@@ -2044,6 +2227,23 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     // (Untitled, Design.figcraft…) must not rename the document otherwise.
     const storedName = ed.file.id === 0 || !saveAs ? ed.file.name : name;
     const blob = new Blob([bytes], { type: mimeFor(storedName) });
+    if (this.craftStandalone() && (ed.file.id === 0 || saveAs)) {
+      const spec = CRAFT_DOCUMENTS[ed.app];
+      const suggested = ed.file.id === 0 ? storedName : (name || storedName);
+      this.destinationName.set(ensureCraftExtension(suggested, spec.defaultName));
+      if (this.writableFolders().length === 0) {
+        try {
+          this.writableFolders.set((await this.api.writableFolders()).folders ?? []);
+        } catch {
+          // The user can still save to their PC.
+        }
+      }
+      if (!this.writableFolders().some((f) => f.id === this.destinationFolderId())) {
+        this.destinationFolderId.set(this.writableFolders()[0]?.id ?? 0);
+      }
+      this.craftDestination.set({ ed, blob, name: storedName });
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     try {
@@ -2077,6 +2277,86 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected cancelCraftDestination(): void {
+    this.craftDestination.set(null);
+  }
+
+  protected async saveDestinationToFiles(): Promise<void> {
+    const dest = this.craftDestination();
+    if (!dest || this.busy()) return;
+    const spec = CRAFT_DOCUMENTS[dest.ed.app];
+    const name = ensureCraftExtension(this.destinationName().trim() || dest.ed.file.name, spec.defaultName);
+    const folderID = this.destinationFolderId();
+    if (!folderID) {
+      this.error.set('Choose a folder in Files.');
+      return;
+    }
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const blobWithType = new Blob([dest.blob], { type: mimeFor(name) });
+      const file = new File([blobWithType], name, { type: blobWithType.type });
+      const saved = await this.api.upload(folderID, file);
+      const ed = this.editor();
+      if (ed) this.editor.set({ ...ed, file: { ...saved, name: saved.name }, dirty: false });
+      if (dest.ed.app === 'solidcraft') this.solidPathReady = false;
+      if (dest.ed.app === 'latexcraft' || dest.ed.app === 'fieldcraft') {
+        const current = this.editor();
+        if (current) void this.sendCraftWebDAV(current);
+      }
+      this.craftDestination.set(null);
+      this.setOk(`“${saved.name}” saved to Files.`);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async saveDestinationToPC(): Promise<void> {
+    const dest = this.craftDestination();
+    if (!dest || this.busy()) return;
+    const spec = CRAFT_DOCUMENTS[dest.ed.app];
+    const name = ensureCraftExtension(this.destinationName().trim() || dest.ed.file.name, spec.defaultName);
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const saved = await this.saveBlobToPC(dest.blob, name);
+      if (!saved) return;
+      const ed = this.editor();
+      if (ed) this.editor.set({ ...ed, file: { ...ed.file, name }, dirty: false });
+      this.craftDestination.set(null);
+      this.setOk(`“${name}” saved to your computer.`);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async saveBlobToPC(blob: Blob, name: string): Promise<boolean> {
+    const picker = (window as unknown as {
+      showSaveFilePicker?: (opts: { suggestedName?: string }) => Promise<{
+        createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
+      }>;
+    }).showSaveFilePicker;
+    if (picker) {
+      try {
+        const handle = await picker({ suggestedName: name });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return true;
+      } catch (err) {
+        if ((err as { name?: string })?.name === 'AbortError') return false;
+        // Fall back to a normal download when the picker is unavailable.
+      }
+    }
+    this.saveBlob(blob, name);
+    return true;
   }
 
   // --- conflicts --------------------------------------------------------------
@@ -2170,6 +2450,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         [bytes],
       );
       this.editor.set({ ...ed, file, dirty: false });
+      if (ed.app === 'latexcraft' || ed.app === 'fieldcraft') void this.sendCraftWebDAV({ ...ed, file });
     } catch (err) {
       this.error.set(errorMessage(err));
     }
@@ -2981,7 +3262,11 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
 }
 
 function previewKind(file: DriveFile): FilePreview['kind'] {
-  if (file.mime === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) return 'pdf';
+  const lowerName = file.name.toLowerCase();
+  if (file.mime === 'application/pdf' || lowerName.endsWith('.pdf')) return 'pdf';
+  // Browser file pickers may label CAD drawings as image/vnd.dxf or
+  // image/vnd.dwg; they are documents for CADCraft, not previewable pictures.
+  if (lowerName.endsWith('.dxf') || lowerName.endsWith('.dwg') || lowerName.endsWith('.dwt')) return 'other';
   if (file.mime.startsWith('image/')) return 'image';
   // Videos preview in a <video> element; match by mime and by extension because
   // a server may store a generic mime for a container the browser still plays.
@@ -2996,107 +3281,19 @@ function previewKind(file: DriveFile): FilePreview['kind'] {
   return 'other';
 }
 
-const CRAFT_DOCUMENTS: Record<CraftApp, { label: string; defaultName: string; mime: string; template?: string }> = {
-  wordcraft: {
-    label: 'WordCraft document',
-    defaultName: 'Document.docx',
-    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    template: 'craft-templates/wordcraft.docx',
-  },
-  gridcraft: {
-    label: 'GridCraft spreadsheet',
-    defaultName: 'Spreadsheet.xlsx',
-    mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    template: 'craft-templates/gridcraft.xlsx',
-  },
-  cadcraft: {
-    label: 'CADCraft drawing',
-    defaultName: 'Drawing.dxf',
-    mime: 'application/dxf',
-    template: 'craft-templates/cadcraft.dxf',
-  },
-  deckcraft: {
-    label: 'DeckCraft presentation',
-    defaultName: 'Presentation.pptx',
-    mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    template: 'craft-templates/deckcraft.pptx',
-  },
-  pdfcraft: {
-    label: 'PdfCraft document',
-    defaultName: 'Document.pdf',
-    mime: 'application/pdf',
-    template: 'craft-templates/pdfcraft.pdf',
-  },
-  photocraft: {
-    label: 'PhotoCraft image',
-    defaultName: 'Image.psd',
-    mime: 'image/vnd.adobe.photoshop',
-  },
-  vectorcraft: {
-    label: 'VectorCraft artwork',
-    defaultName: 'Artwork.vectorcraft',
-    mime: 'application/json',
-    template: 'craft-templates/vectorcraft.vectorcraft',
-  },
-  filmcraft: {
-    label: 'FilmCraft project',
-    defaultName: 'Project.fcproj',
-    mime: 'application/json',
-    template: 'craft-templates/filmcraft.fcproj',
-  },
-  lightcraft: {
-    label: 'LightCraft library',
-    defaultName: 'Library.lightcraft',
-    mime: 'application/json',
-  },
-  effectcraft: {
-    label: 'EffectCraft composition',
-    defaultName: 'Composition.ecproj',
-    mime: 'application/json',
-    template: 'craft-templates/effectcraft.ecproj',
-  },
-  designcraft: {
-    label: 'DesignCraft document',
-    defaultName: 'Document.designcraft',
-    mime: 'application/json',
-  },
-  figcraft: {
-    label: 'FigCraft design',
-    defaultName: 'Design.figcraft',
-    mime: 'application/json',
-  },
-  texturecraft: {
-    label: 'TextureCraft texture',
-    defaultName: 'Texture.texturecraft',
-    mime: 'application/octet-stream',
-  },
-  materialcraft: {
-    label: 'MaterialCraft material',
-    defaultName: 'Material.sbs',
-    mime: 'application/json',
-  },
-  soundcraft: {
-    label: 'SoundCraft session',
-    defaultName: 'Session.soundcraft',
-    mime: 'application/octet-stream',
-    template: 'craft-templates/soundcraft.soundcraft',
-  },
-  'craft-anything': {
-    label: 'Craft Anything project',
-    defaultName: 'Project.craftanything',
-    mime: 'application/json',
-  },
-  solidcraft: {
-    label: 'SolidCraft model',
-    defaultName: 'Model.scad',
-    mime: 'application/octet-stream',
-  },
-};
-
 // FILE_TYPES and MIME_TYPES name the file kinds the drive handles. Add an
 // entry here when a new document type maps to a craft app or a preview; the
 // fallback below keeps unknown files as "File" rather than a raw MIME value.
 const FILE_TYPES: Record<string, string> = {
+  lingantt: 'Gantt chart',
+  scad: 'OpenSCAD model',
+  mthc: 'MathCraft notebook',
+  ecsch: 'ElectCraft schematic',
+  lyx: 'LyX document',
+  fc: 'FieldCraft model',
+  fieldcraft: 'FieldCraft model',
+  camproj: 'CamCraft project',
+  dwt: 'CAD drawing template',
   doc: 'Word document',
   docx: 'Word document',
   docm: 'Word document',
@@ -3160,7 +3357,6 @@ const FILE_TYPES: Record<string, string> = {
   rar: 'RAR archive',
   dxf: 'CAD drawing',
   dwg: 'CAD drawing',
-  scad: '3D model',
   stl: '3D model',
   step: '3D model',
   stp: '3D model',
@@ -3202,33 +3398,28 @@ const MIME_TYPES: Record<string, string> = {
   'text/vcard': 'Contact card',
 };
 
-const CRAFT_ICONS: Record<CraftApp, string> = {
-  wordcraft: '📝',
-  gridcraft: '📊',
-  cadcraft: '📐',
-  deckcraft: '📽️',
-  pdfcraft: '📕',
-  photocraft: '🖼️',
-  vectorcraft: '🎨',
-  filmcraft: '🎞️',
-  lightcraft: '📷',
-  effectcraft: '✨',
-  designcraft: '📰',
-  figcraft: '🧩',
-  texturecraft: '🖌️',
-  materialcraft: '🧱',
-  soundcraft: '🎵',
-  'craft-anything': '🛠️',
-  solidcraft: '🧊',
-};
-
 function craftAppIcon(app: CraftApp): string {
-  return CRAFT_ICONS[app] ?? '📄';
+  return CRAFT_DOCUMENTS[app]?.icon ?? '📄';
+}
+
+function ensureCraftExtension(name: string, defaultName: string): string {
+  const dot = defaultName.lastIndexOf('.');
+  const ext = dot >= 0 ? defaultName.slice(dot) : '';
+  if (!ext) return name;
+  if (name.toLowerCase().endsWith(ext.toLowerCase())) return name;
+  return name + ext;
 }
 
 function mimeFor(name: string): string {
   const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
   switch (ext) {
+    case 'lingantt': return 'application/vnd.linchange.gantt+json';
+    case 'scad': return 'text/plain';
+    case 'mthc': return 'application/json';
+    case 'ecsch': return 'application/x-electcraft-ecsch+json';
+    case 'lyx': return 'text/plain';
+    case 'fc': case 'fieldcraft': return 'application/octet-stream';
+    case 'camproj': return 'application/json';
     case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     case 'xlsx': return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     case 'dxf': return 'application/dxf';
