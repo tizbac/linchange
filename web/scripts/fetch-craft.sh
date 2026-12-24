@@ -27,7 +27,9 @@ fetch() {
     curl -fsSL "$base/$asset" -o "$tmp/$asset"
     line="$(grep "  $asset\$" "$tmp/SHA256SUMS.txt" || true)"
     if [ -n "$line" ]; then
-        (cd "$tmp" && sha256sum -c SHA256SUMS.txt --ignore-missing >/dev/null)
+        # Verify only the downloaded asset: newer releases list SHA256SUMS.txt
+        # itself in the manifest, which can never match its own contents.
+        (cd "$tmp" && printf '%s\n' "$line" | sha256sum -c - >/dev/null)
     else
         echo "craft: no checksum entry for $asset; refusing" >&2
         exit 1
@@ -83,11 +85,11 @@ fetch craft-anything storytold/craft-anything \
 fetch scadcraft tizbac/scadcraft \
     v0.1.0 scadcraft-web-0.1.0.zip
 fetch mathcraft tizbac/mathcraft \
-    v0.2.5 mathcraft-web-0.2.5.zip
+    v0.2.9 mathcraft-web-0.2.9.zip
 fetch electcraft tizbac/electcraft \
     v0.1.0 electcraft-web-0.1.0.zip
 fetch latexcraft tizbac/latexcraft \
-    v0.1.0 latexcraft-web-0.1.0.zip
+    v0.2.0 latexcraft-web-0.2.0.zip
 fetch fieldcraft tizbac/fieldcraft \
     v0.11.0-linchange.1 fieldcraft-web-0.11.0.zip
 fetch camcraft tizbac/Camcraft \
