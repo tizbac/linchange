@@ -9126,6 +9126,10 @@ carol@outside.example</source>
       
         <target>Organizator</target>
       </trans-unit>
+      <trans-unit id="craft.loading" datatype="html">
+        <source>Loading editor…</source>
+        <target>Ładowanie edytora…</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

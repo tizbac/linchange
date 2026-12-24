@@ -43,6 +43,9 @@ interface CraftEditor {
   srcTrusted: SafeResourceUrl;
   dirty: boolean;
   ready: boolean;
+  // True after the app reported that it failed to start, so the loading
+  // overlay does not mask the host's error message.
+  failed?: boolean;
   // A new document: create the drive file first, but let the craft app start
   // blank instead of asking it to parse an empty placeholder.
   fresh: boolean;
@@ -769,13 +772,24 @@ interface DroppedNode {
                through the bridge, so they are not sandboxed. A sandbox with both
                allow-scripts and allow-same-origin is pointless anyway and only
                produces a browser warning. -->
-          <iframe
-            #craftFrame
-            [src]="ed.srcTrusted"
-            title="{{ craftName(ed.app) }}"
-            class="h-full w-full flex-1 border-0"
-            allow="fullscreen; clipboard-read; clipboard-write"
-          ></iframe>
+          <div class="relative flex min-h-0 flex-1">
+            <iframe
+              #craftFrame
+              [src]="ed.srcTrusted"
+              title="{{ craftName(ed.app) }}"
+              class="h-full w-full flex-1 border-0"
+              allow="fullscreen; clipboard-read; clipboard-write"
+            ></iframe>
+            @if (ed.app !== 'solidcraft' && !ed.ready && !ed.failed) {
+              <div class="craft-loading absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/95 px-4 text-center" role="status" aria-live="polite" data-testid="craft-loading">
+                <p class="text-sm font-medium text-slate-700" i18n="@@craft.loading">Loading editor…</p>
+                <p class="text-xs text-slate-500">{{ craftName(ed.app) }}</p>
+                <div class="craft-loading-track h-1.5 w-56 max-w-full overflow-hidden rounded-full bg-slate-200">
+                  <div class="craft-loading-bar h-full rounded-full bg-brand-600"></div>
+                </div>
+              </div>
+            }
+          </div>
         </div>
       }
       @if (conflict(); as c) {
@@ -841,6 +855,19 @@ interface DroppedNode {
       border-color: #475569;
     }
     :host-context([data-theme="dark"]) .drive-select:hover { border-color: #94a3b8; }
+    .craft-loading { backdrop-filter: blur(2px); }
+    :host-context([data-theme="dark"]) .craft-loading { background: rgba(15, 23, 42, 0.94); }
+    .craft-loading-bar {
+      width: 45%;
+      animation: craft-loading-slide 1.25s ease-in-out infinite;
+    }
+    @keyframes craft-loading-slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(235%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .craft-loading-bar { width: 100%; animation: none; }
+    }
   `],
 })
 export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
@@ -2161,9 +2188,14 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         if (blob) void this.handleSolidDownload(ed, blob, name);
         break;
       }
-      case 'failed':
+      case 'failed': {
+        const current = this.editor();
+        if (current && current.app === ed.app && current.file.id === ed.file.id) {
+          this.editor.set({ ...current, failed: true });
+        }
         this.error.set(String(event.data?.error ?? `${this.craftName(ed.app)} could not start.`));
         break;
+      }
     }
   };
 

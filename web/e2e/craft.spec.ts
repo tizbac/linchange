@@ -60,6 +60,33 @@ test('every bundled craft app starts and paints a canvas', async ({ page }) => {
   }
 });
 
+// Craft editors show a loading indicator over the frame until the app reports
+// ready (SolidCraft uses its own loader and is deliberately excluded).
+test('a craft loading indicator shows until the editor is ready', async ({ page }) => {
+  const probe = await page.request.get('/craft/marktext/index.html');
+  test.skip(probe.status() === 404, 'linchange-craft is not installed in this stack');
+
+  const name = `Loading ${Date.now().toString(36)}.md`;
+  await signIn(page);
+  await page.route('**/craft/marktext/index.html*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await route.continue();
+  });
+  await page.goto('/files');
+  await page.getByRole('heading', { name: 'Files' }).waitFor();
+  await page.locator('label input[type="file"]').first().setInputFiles({
+    name,
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# Loading\n'),
+  });
+  const row = page.locator('[data-select-kind="file"]').filter({ hasText: name }).first();
+  await row.waitFor({ timeout: 20_000 });
+  await row.click();
+  const loading = page.getByTestId('craft-loading');
+  await expect(loading).toBeVisible({ timeout: 5_000 });
+  await expect(loading).toHaveCount(0, { timeout: 30_000 });
+});
+
 // Markdown files open in MarkText (Muya) and save back through the Craft host
 // bridge, without needing WebGL or WebGPU.
 test('a Markdown document opens in MarkText and saves back', async ({ page }) => {

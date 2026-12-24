@@ -8370,6 +8370,10 @@ carol@esterno.example</target></trans-unit>
         <source>Organiser</source>
         <target>Organizzatore</target>
       </trans-unit>
+      <trans-unit id="craft.loading" datatype="html">
+        <source>Loading editor…</source>
+        <target>Caricamento dell'editor…</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

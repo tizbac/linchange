@@ -51,6 +51,7 @@ interface MailCraftEditor {
   srcTrusted: SafeResourceUrl;
   ready: boolean;
   dirty: boolean;
+  failed?: boolean;
 }
 
 // A save of the mail attachment copy refused because the stored file changed
@@ -327,7 +328,17 @@ interface MailConflictSave {
             </div>
             <button i18n="@@mailReader.close" type="button" (click)="closeCraft()" class="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-900">Close</button>
           </header>
-          <iframe data-mail-craft [src]="ed.srcTrusted" title="{{ ed.file.name }}" class="min-h-0 w-full flex-1 border-0"></iframe>
+          <div class="relative flex min-h-0 flex-1">
+            <iframe data-mail-craft [src]="ed.srcTrusted" title="{{ ed.file.name }}" class="min-h-0 w-full flex-1 border-0"></iframe>
+            @if (ed.app !== 'solidcraft' && !ed.ready && !ed.failed) {
+              <div class="craft-loading absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/95 px-4 text-center" role="status" aria-live="polite" data-testid="craft-loading">
+                <p class="text-sm font-medium text-slate-700" i18n="@@craft.loading">Loading editor…</p>
+                <div class="craft-loading-track h-1.5 w-56 max-w-full overflow-hidden rounded-full bg-slate-200">
+                  <div class="craft-loading-bar h-full rounded-full bg-brand-600"></div>
+                </div>
+              </div>
+            }
+          </div>
         </div>
       }
       @if (conflict(); as c) {
@@ -366,6 +377,19 @@ interface MailConflictSave {
       font-size: 12px;
       font-weight: 500;
       color: #334155;
+    }
+    .craft-loading { backdrop-filter: blur(2px); }
+    :host-context([data-theme="dark"]) .craft-loading { background: rgba(15, 23, 42, 0.94); }
+    .craft-loading-bar {
+      width: 45%;
+      animation: craft-loading-slide 1.25s ease-in-out infinite;
+    }
+    @keyframes craft-loading-slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(235%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .craft-loading-bar { width: 100%; animation: none; }
     }
     :host-context([data-theme="dark"]) .mail-btn {
       border-color: #334155;
@@ -608,6 +632,7 @@ export class MailReaderComponent implements OnDestroy {
       return;
     }
     if (action === 'failed') {
+      this.craftEditor.set({ ...editor, failed: true });
       this.error.set(String(event.data?.error ?? `${editor.app} could not start.`));
     }
   };
