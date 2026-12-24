@@ -172,6 +172,24 @@ body {
 [data-theme="dark"] .bg-brand-50\/50 {
   background-color: rgb(37 48 107 / 0.5);
 }
+
+/* The Gantt editor (dhtmlx-gantt) reads its palette from its own variables and
+   its built-in dark skin uses near-black greys. Blend them into the app's
+   slate surfaces so the chart reads as part of the dark theme instead of a
+   separate island. The selector outranks the library's :root skin rule. */
+:root[data-theme="dark"][data-gantt-theme="dark"] {
+  --dhx-gantt-base-colors-background: #1e293b;
+  --dhx-gantt-base-colors-background-alt: #334155;
+  --dhx-gantt-base-colors-border: #334155;
+  --dhx-gantt-base-colors-border-light: #334155;
+  --dhx-gantt-base-colors-disabled: #334155;
+  --dhx-gantt-base-colors-hover-color: #334155;
+  --dhx-gantt-base-colors-select: #25306b;
+  --dhx-gantt-base-colors-text-base: #f1f5f9;
+  --dhx-gantt-base-colors-text-light: #cbd5e1;
+  --dhx-gantt-popup-background: #1e293b;
+  --dhx-gantt-popup-border: 1px solid #334155;
+}
 [data-theme="dark"] .text-brand-700,
 [data-theme="dark"] .text-brand-800 {
   color: #a5b4fc;

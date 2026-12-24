@@ -136,6 +136,14 @@ export class AuthService {
           : 'light'
         : kind;
     document.documentElement.dataset['theme'] = resolved;
+    // dhtmlx-gantt (the Gantt editor) reads its palette from its own attribute
+    // on the root; keep it in step so the chart follows the resolved theme
+    // instead of staying light inside a dark page.
+    if (resolved === 'dark') {
+      document.documentElement.dataset['ganttTheme'] = 'dark';
+    } else {
+      document.documentElement.removeAttribute('data-gantt-theme');
+    }
 
     const css = this._me()?.theme_css ?? '';
     let link = document.getElementById('lc-theme-css') as HTMLLinkElement | null;
