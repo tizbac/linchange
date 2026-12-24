@@ -30,6 +30,7 @@ const APPS = [
   'fieldcraft',
   'camcraft',
   'marktext',
+  'blender',
 ];
 
 async function signIn(page: Page): Promise<void> {
@@ -85,6 +86,72 @@ test('a craft loading indicator shows until the editor is ready', async ({ page 
   const loading = page.getByTestId('craft-loading');
   await expect(loading).toBeVisible({ timeout: 5_000 });
   await expect(loading).toHaveCount(0, { timeout: 30_000 });
+});
+
+// Blender's pthreads WebAssembly build needs a cross-origin isolated page and
+// the offline wrapper exposes the same Craft control API as the other editors.
+test('Blender loads offline in a cross-origin isolated page with its host bridge', async ({ page }) => {
+  const probe = await page.request.get('/craft/blender/index.html');
+  test.skip(probe.status() === 404, 'linchange-blender is not installed in this stack');
+
+  await page.goto('/craft/blender/');
+  await expect(page.locator('#canvas')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => crossOriginIsolated), { timeout: 30_000 }).toBe(true);
+  expect(await page.evaluate(() => typeof SharedArrayBuffer)).toBe('function');
+  await expect.poll(
+    () => page.evaluate(() => typeof (window as unknown as { blender?: { execute?: unknown } }).blender?.execute),
+    { timeout: 30_000 },
+  ).toBe('function');
+  await expect.poll(() => page.evaluate(() => document.querySelector('#stage-card')?.getAttribute('data-phase')), {
+    timeout: 60_000,
+  }).toBe('ready');
+  expect(await page.locator('.top-nav, .credit-badge').count()).toBe(0);
+});
+
+// The Blender bridge mounts the folder through WebDAV and routes saves through
+// the Craft host bridge. This checks the bridge-to-drive save path even on a
+// headless browser without a WebGPU adapter, where the Blender runtime itself
+// stops at its GPU gate.
+test('a Blender document opens from Files and routes saves back through the bridge', async ({ page }) => {
+  const probe = await page.request.get('/craft/blender/index.html');
+  test.skip(probe.status() === 404, 'linchange-blender is not installed in this stack');
+
+  const name = `Scene ${Date.now().toString(36)}.blend`;
+  await signIn(page);
+  await page.goto('/files');
+  await page.getByRole('heading', { name: 'Files' }).waitFor();
+  await page.locator('label input[type="file"]').first().setInputFiles({
+    name,
+    mimeType: 'application/x-blender',
+    buffer: Buffer.from('BLENDER-v300 fake scene'),
+  });
+  const row = page.locator('[data-select-kind="file"]').filter({ hasText: name }).first();
+  await row.waitFor({ timeout: 20_000 });
+  await row.click();
+  await expect(page.locator('iframe').first()).toBeVisible({ timeout: 30_000 });
+  const frame = page.frames().find((f) => f.url().includes('/craft/blender'));
+  expect(frame, 'the Blender frame opened').toBeTruthy();
+  await expect.poll(
+    () => frame!.evaluate(() => (window as unknown as { __linchangeBlender?: { hostMode?: boolean } }).__linchangeBlender?.hostMode),
+    { timeout: 30_000 },
+  ).toBe(true);
+
+  const content = 'BLENDER-v300 saved by bridge';
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'PUT' && r.url().includes('/api/v1/files/files/') && r.url().endsWith('/content'),
+    { timeout: 20_000 },
+  );
+  await frame!.evaluate(async (text) => {
+    const api = (window as unknown as {
+      __linchangeBlender: { provider: { writeFile: (path: string, data: Uint8Array) => Promise<void> } };
+    }).__linchangeBlender;
+    await api.provider.writeFile('scene.blend', new TextEncoder().encode(text));
+  }, content);
+  const response = await saved;
+  expect(response.status()).toBe(200);
+  const body = (await response.json()) as { size: number };
+  expect(body.size).toBe(content.length);
+  await expect(page.getByText(/saved to the drive/i).first()).toBeVisible({ timeout: 20_000 });
 });
 
 // Markdown files open in MarkText (Muya) and save back through the Craft host

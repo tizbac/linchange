@@ -30,8 +30,9 @@ RUN npm run build
 # The runtime image serves the craft apps locally as well, so a Docker
 # deployment can edit drive files without installing the separate
 # linchange-craft package. The .deb path keeps them optional and separate.
-RUN apk add --no-cache curl unzip openssl
+RUN apk add --no-cache curl unzip openssl ca-certificates
 RUN sh scripts/fetch-craft.sh
+RUN sh scripts/fetch-blender.sh
 
 # =============================================================================
 # Stage 2: Build the Go backend

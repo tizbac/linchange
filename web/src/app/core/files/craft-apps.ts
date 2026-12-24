@@ -22,7 +22,8 @@ export type CraftApp =
   | 'latexcraft'
   | 'fieldcraft'
   | 'camcraft'
-  | 'marktext';
+  | 'marktext'
+  | 'blender';
 
 export interface CraftDocumentSpec {
   /** Brand name shown on the Apps page (the label names the document type). */
@@ -157,6 +158,11 @@ export const CRAFT_DOCUMENTS: Record<CraftApp, CraftDocumentSpec> = {
     name: 'MarkText',
     label: 'MarkText document', defaultName: 'Document.md',
     mime: 'text/markdown', icon: '📄',
+  },
+  blender: {
+    name: 'Blender',
+    label: 'Blender scene', defaultName: 'Scene.blend',
+    mime: 'application/x-blender', icon: '🟠',
   },
 };
 

@@ -936,7 +936,8 @@ func (s *Server) craftAssets() http.Handler {
 		} else if strings.HasSuffix(r.URL.Path, ".js") {
 			w.Header().Set("Content-Type", "text/javascript")
 		}
-		if strings.Contains(r.URL.Path, "/") && !strings.HasSuffix(r.URL.Path, "index.html") {
+		if strings.Contains(r.URL.Path, "/") && !strings.HasSuffix(r.URL.Path, "/") &&
+			!strings.HasSuffix(r.URL.Path, "index.html") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
@@ -1046,6 +1047,14 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, target string
 		return
 	}
 	defer f.Close()
+	// Blender runs in a same-origin iframe and needs SharedArrayBuffer, which
+	// requires the top-level page to be cross-origin isolated too. Only the
+	// HTML shell gets the isolation headers; the API and static assets do not
+	// need them.
+	if filepath.Base(target) == "index.html" {
+		w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
+		w.Header().Set("Cross-Origin-Embedder-Policy", "require-corp")
+	}
 	if stat, err := f.Stat(); err == nil {
 		http.ServeContent(w, r, filepath.Base(target), stat.ModTime(), f)
 		return
@@ -1183,10 +1192,25 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 			// The craft apps are embedded in a same-origin iframe by the Files
 			// page. Their CSP must allow being framed, and the browser needs
 			// WebAssembly compilation and the inline bootstrap script.
-			h.Set("Content-Security-Policy",
-				"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; "+
-					"style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "+
-					"connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'")
+			if strings.HasPrefix(r.URL.Path, "/craft/blender/") {
+				// The zstd decoder is embedded as a data: WebAssembly module;
+				// connect-src must allow fetching it.
+				h.Set("Content-Security-Policy",
+					"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; "+
+						"style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "+
+						"connect-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'self'")
+			} else {
+				h.Set("Content-Security-Policy",
+					"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; "+
+						"style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "+
+						"connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'")
+			}
+			// The SPA shell is cross-origin isolated so Blender's iframe can
+			// use SharedArrayBuffer; every same-origin craft frame embedded by
+			// it also needs COEP and CORP to be allowed to load.
+			h.Set("Cross-Origin-Opener-Policy", "same-origin")
+			h.Set("Cross-Origin-Embedder-Policy", "require-corp")
+			h.Set("Cross-Origin-Resource-Policy", "same-origin")
 			h.Set("X-Content-Type-Options", "nosniff")
 			h.Set("X-Frame-Options", "SAMEORIGIN")
 			h.Set("Referrer-Policy", "no-referrer")

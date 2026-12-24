@@ -15,7 +15,11 @@ applications — fetched as pinned, checksum-verified release archives by
 `web/scripts/fetch-craft.sh` and served statically at `/craft/<app>/`
 (`Dockerfile.craft`, the optional `linchange-craft` package). MarkText is a
 linchange-owned DOM wrapper around the pinned `@muyajs/core` Muya editor,
-assembled into the same package and served at `/craft/marktext/`.
+assembled into the same package and served at `/craft/marktext/`. Blender is
+the pinned HeyPuter/blender-wasm WebAssembly build with linchange's offline
+host bridge (`web/craft-src/blender`, `web/scripts/fetch-blender.sh`), shipped
+separately as the optional `linchange-blender` package and served at
+`/craft/blender/` with cross-origin isolation headers.
 
 The drive embeds each one in an iframe and talks to it through a small
 postMessage protocol (`web/src/app/files/files.component.ts`):

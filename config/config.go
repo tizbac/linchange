@@ -167,6 +167,7 @@ type Craft struct {
 	FieldCraftURL    string `yaml:"fieldcraft_url"`
 	CamCraftURL      string `yaml:"camcraft_url"`
 	MarkTextURL      string `yaml:"marktext_url"`
+	BlenderURL       string `yaml:"blender_url"`
 }
 
 // Web holds presentation defaults for the browser UI.

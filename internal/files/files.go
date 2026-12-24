@@ -108,6 +108,7 @@ type CraftApps struct {
 	FieldCraftURL    string
 	CamCraftURL      string
 	MarkTextURL      string
+	BlenderURL       string
 }
 
 // Service implements the drive over the database and blob store.
@@ -261,6 +262,7 @@ func New(opts Options) (*Service, error) {
 			FieldCraftURL:    opts.Craft.FieldCraftURL,
 			CamCraftURL:      opts.Craft.CamCraftURL,
 			MarkTextURL:      opts.Craft.MarkTextURL,
+			BlenderURL:       opts.Craft.BlenderURL,
 		},
 		folders:    store.NewDriveFolders(),
 		files:      store.NewDriveFiles(),
@@ -337,6 +339,8 @@ func (s *Service) CraftAppURL(app string) string {
 		return s.craft.CamCraftURL
 	case "marktext":
 		return s.craft.MarkTextURL
+	case "blender":
+		return s.craft.BlenderURL
 	}
 	return ""
 }
@@ -395,6 +399,8 @@ func (s *Service) CraftAppFor(name string) (app, url string) {
 		return "fieldcraft", s.craft.FieldCraftURL
 	case ".camproj":
 		return "camcraft", s.craft.CamCraftURL
+	case ".blend":
+		return "blender", s.craft.BlenderURL
 	case ".sc", ".stl", ".step", ".solidcraft":
 		return "solidcraft", s.craft.SolidCraftURL
 	}
@@ -2558,7 +2564,7 @@ func validCraftApp(app string) bool {
 		"vectorcraft", "filmcraft", "lightcraft", "effectcraft", "designcraft",
 		"figcraft", "texturecraft", "materialcraft", "soundcraft", "craft-anything",
 		"solidcraft", "scadcraft", "mathcraft", "electcraft", "latexcraft",
-		"fieldcraft", "camcraft", "marktext":
+		"fieldcraft", "camcraft", "marktext", "blender":
 		return true
 	}
 	return false

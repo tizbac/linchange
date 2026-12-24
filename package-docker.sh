@@ -28,7 +28,8 @@ Options:
 
 Environment:
   NO_CACHE=1               Disable Docker layer caching (slower, from scratch)
-  SKIP_CRAFT=1             Build only the main package, not linchange-craft
+  SKIP_CRAFT=1             Build only the main package, not the optional craft packages
+  SKIP_BLENDER=1           Skip the optional linchange-blender package
 EOF
 }
 
@@ -159,7 +160,14 @@ echo "Start with:     sudo systemctl start linchange"
 # The craft apps live in a separate package. Building it here keeps the main
 # and optional packages from drifting apart; SKIP_CRAFT=1 leaves it out when
 # the extra download and disk use are not wanted.
-if [ -z "${SKIP_CRAFT:-}" ]; then
+if [ -z "${SKIP_CRAFT:-}" ] && [ -z "${SKIP_BLENDER:-}" ]; then
+    echo "Building the optional linchange-craft and linchange-blender packages too"
+    "${SCRIPT_DIR}/package-craft-docker.sh" "${VERSION}" --output-dir "${OUTPUT_DIR}"
+    "${SCRIPT_DIR}/package-blender-docker.sh" "${VERSION}" --output-dir "${OUTPUT_DIR}"
+elif [ -z "${SKIP_CRAFT:-}" ]; then
     echo "Building the optional linchange-craft package too"
     "${SCRIPT_DIR}/package-craft-docker.sh" "${VERSION}" --output-dir "${OUTPUT_DIR}"
+elif [ -z "${SKIP_BLENDER:-}" ]; then
+    echo "Building the optional linchange-blender package too"
+    "${SCRIPT_DIR}/package-blender-docker.sh" "${VERSION}" --output-dir "${OUTPUT_DIR}"
 fi

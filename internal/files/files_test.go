@@ -338,6 +338,7 @@ func TestCraftAppForExtensions(t *testing.T) {
 		"model.fc":       "fieldcraft",
 		"old.fieldcraft": "fieldcraft",
 		"job.camproj":    "camcraft",
+		"scene.blend":    "blender",
 		"plan.dwg":       "cadcraft",
 		"model.stl":      "solidcraft",
 	} {

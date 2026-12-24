@@ -1,0 +1,41 @@
+# Dockerfile.blender builds the optional linchange-blender package: the
+# pinned HeyPuter/blender-wasm release and linchange's offline Craft bridge,
+# installed separately from linchange-craft under
+# /usr/share/linchange/web/craft/blender.
+
+FROM debian:trixie-slim AS fetcher
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    ca-certificates \
+    tar \
+    gzip \
+    coreutils \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /craft
+COPY web/scripts/fetch-blender.sh /src/web/scripts/fetch-blender.sh
+COPY web/craft-src/blender /src/web/craft-src/blender
+RUN mkdir -p /craft/apps && sh /src/web/scripts/fetch-blender.sh /craft/apps
+
+FROM debian:trixie-slim AS packager
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    dpkg-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /package
+
+COPY --from=fetcher /craft/apps/blender /package/usr/share/linchange/web/craft/blender
+RUN chown -R root:root /package/usr/share/linchange/web/craft/blender
+
+ARG VERSION=dev
+ARG ARCH=amd64
+
+RUN mkdir -p /package/DEBIAN /package/usr/share/doc/linchange-blender
+COPY LICENSE CONTRIBUTORS /package/usr/share/doc/linchange-blender/
+COPY packaging/debian/copyright /package/usr/share/doc/linchange-blender/copyright
+COPY web/craft-src/blender/LICENSE.txt /package/usr/share/doc/linchange-blender/BLENDER-LICENSE.txt
+RUN printf 'Package: linchange-blender\nVersion: %s\nArchitecture: %s\nMaintainer: linchange <admin@linchange.example>\nDescription: Blender WebAssembly editor for linchange Files\n Blender compiled to WebAssembly with a WebGPU backend (HeyPuter/blender-wasm),\n with linchange Craft host bridge and WebDAV access to the document folder.\n Served by linchange at /craft/blender. Install to edit .blend files in Files.\nHomepage: https://github.com/linchange/linchange\nLicense: AGPL-3.0-or-later\nDepends: linchange\nSection: graphics\nPriority: optional\n' "${VERSION}" "${ARCH}" > /package/DEBIAN/control
+
+RUN dpkg-deb --build /package /package.deb

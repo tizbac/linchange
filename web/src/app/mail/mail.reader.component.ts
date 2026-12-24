@@ -588,8 +588,9 @@ export class MailReaderComponent implements OnDestroy {
         src = `${file.craft_url}${file.craft_url.includes('?') ? '&' : '?'}${params.toString()}`;
       } else {
         const params = new URLSearchParams({ host: 'parent', author: this.auth.user() ?? '' });
-        // MarkText (Muya) is a DOM editor and takes no WebGL flag.
-        if (backend === 'webgl2' && file.craft_app !== 'marktext') params.set('webgl', '1');
+        // MarkText (Muya) is a DOM editor and takes no WebGL flag; Blender
+        // chooses WebGPU itself.
+        if (backend === 'webgl2' && file.craft_app !== 'marktext' && file.craft_app !== 'blender') params.set('webgl', '1');
         src = `${file.craft_url}${file.craft_url.includes('?') ? '&' : '?'}${params.toString()}`;
       }
       this.craftEditor.set({
@@ -647,7 +648,7 @@ export class MailReaderComponent implements OnDestroy {
         [bytes],
       );
       this.craftEditor.set({ ...editor, ready: true });
-      if ((editor.app === 'latexcraft' || editor.app === 'fieldcraft') && editor.file.id > 0) {
+      if ((editor.app === 'latexcraft' || editor.app === 'fieldcraft' || editor.app === 'blender') && editor.file.id > 0) {
         let access: { url: string; token: string } = { url: '', token: '' };
         try {
           access = await this.files.webdavToken(editor.file.id);
@@ -744,7 +745,7 @@ export class MailReaderComponent implements OnDestroy {
         [bytes],
       );
       this.craftEditor.set({ ...c.editor, dirty: false });
-      if (c.editor.app === 'latexcraft' || c.editor.app === 'fieldcraft') {
+      if (c.editor.app === 'latexcraft' || c.editor.app === 'fieldcraft' || c.editor.app === 'blender') {
         let access: { url: string; token: string } = { url: '', token: '' };
         try {
           access = await this.files.webdavToken(c.editor.file.id);
@@ -1170,6 +1171,7 @@ function craftForAttachment(filename: string): { app: string; label: string } | 
     lyx: { app: 'latexcraft', label: 'LaTeXCraft' },
     fc: { app: 'fieldcraft', label: 'FieldCraft' }, fieldcraft: { app: 'fieldcraft', label: 'FieldCraft' },
     camproj: { app: 'camcraft', label: 'CamCraft' },
+    blend: { app: 'blender', label: 'Blender' },
   };
   return table[ext] ?? null;
 }

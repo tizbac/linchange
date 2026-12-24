@@ -1660,6 +1660,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'fieldcraft': return 'FieldCraft';
       case 'camcraft': return 'CamCraft';
       case 'marktext': return 'MarkText';
+      case 'blender': return 'Blender';
     }
     return 'Craft';
   }
@@ -1781,8 +1782,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     // URLSearchParams encodes the value once; encoding it here as well would
     // store the escaped form as the author name in the craft app.
     params.set('author', this.auth.user() ?? '');
-    // MarkText (Muya) is a DOM editor and has no WebGL/WebGPU backend.
-    if (backend === 'webgl2' && file.craft_app !== 'solidcraft' && file.craft_app !== 'marktext') {
+    // MarkText (Muya) is a DOM editor and has no WebGL/WebGPU backend; Blender
+    // selects WebGPU on its own and ignores the StoryTold webgl flag.
+    if (backend === 'webgl2' && file.craft_app !== 'solidcraft' &&
+        file.craft_app !== 'marktext' && file.craft_app !== 'blender') {
       params.set('webgl', '1');
     }
     const separator = file.craft_url?.includes('?') ? '&' : '?';
@@ -2172,7 +2175,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     switch (action) {
       case 'ready':
         void this.sendFileToEditor(ed);
-        if (ed.app === 'latexcraft' || ed.app === 'fieldcraft') void this.sendCraftWebDAV(ed);
+        if (ed.app === 'latexcraft' || ed.app === 'fieldcraft' || ed.app === 'blender') void this.sendCraftWebDAV(ed);
         break;
       case 'save':
         void this.saveFromEditor(ed, event.data);
@@ -2202,10 +2205,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   // sendCraftWebDAV gives the craft editor a read-only WebDAV capability
   // scoped to the open document's folder. LaTeXCraft loads referenced
   // graphics/includes for zip export; FieldCraft preloads the design and mesh
-  // files its .fc model names. The token travels over the same-origin host
-  // bridge, never in the iframe URL.
+  // files its .fc model names; Blender lists the folder for File > Open.
+  // The token travels over the same-origin host bridge, never in the URL.
   private async sendCraftWebDAV(ed: CraftEditor): Promise<void> {
-    if ((ed.app !== 'latexcraft' && ed.app !== 'fieldcraft') || ed.file.id <= 0) return;
+    if ((ed.app !== 'latexcraft' && ed.app !== 'fieldcraft' && ed.app !== 'blender') || ed.file.id <= 0) return;
     let access: { url: string; token: string } = { url: '', token: '' };
     try {
       access = await this.api.webdavToken(ed.file.id);
@@ -2226,6 +2229,14 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!frame || !frame.contentWindow) return;
     if (ed.fresh) {
       // The app shows its start screen and creates its own blank document.
+      // Blender needs an explicit new-document signal before it starts its
+      // expensive WebAssembly runtime.
+      if (ed.app === 'blender' && frame.contentWindow) {
+        frame.contentWindow.postMessage(
+          { type: 'blender:new', name: ed.file.name },
+          window.location.origin,
+        );
+      }
       const current = this.editor();
       if (current) this.editor.set({ ...current, ready: true });
       return;
@@ -2342,7 +2353,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       const ed = this.editor();
       if (ed) this.editor.set({ ...ed, file: { ...saved, name: saved.name }, dirty: false });
       if (dest.ed.app === 'solidcraft') this.solidPathReady = false;
-      if (dest.ed.app === 'latexcraft' || dest.ed.app === 'fieldcraft') {
+      if (dest.ed.app === 'latexcraft' || dest.ed.app === 'fieldcraft' || dest.ed.app === 'blender') {
         const current = this.editor();
         if (current) void this.sendCraftWebDAV(current);
       }
@@ -2490,7 +2501,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
         [bytes],
       );
       this.editor.set({ ...ed, file, dirty: false });
-      if (ed.app === 'latexcraft' || ed.app === 'fieldcraft') void this.sendCraftWebDAV({ ...ed, file });
+      if (ed.app === 'latexcraft' || ed.app === 'fieldcraft' || ed.app === 'blender') void this.sendCraftWebDAV({ ...ed, file });
     } catch (err) {
       this.error.set(errorMessage(err));
     }
@@ -3333,6 +3344,7 @@ const FILE_TYPES: Record<string, string> = {
   fc: 'FieldCraft model',
   fieldcraft: 'FieldCraft model',
   camproj: 'CamCraft project',
+  blend: 'Blender scene',
   dwt: 'CAD drawing template',
   doc: 'Word document',
   docx: 'Word document',
@@ -3429,6 +3441,7 @@ const MIME_TYPES: Record<string, string> = {
   'application/vnd.dxf': 'CAD drawing',
   'model/stl': '3D model',
   'model/step': '3D model',
+  'application/x-blender': 'Blender scene',
   'text/plain': 'Text document',
   'text/markdown': 'Markdown document',
   'text/csv': 'CSV spreadsheet',
@@ -3460,6 +3473,7 @@ function mimeFor(name: string): string {
     case 'lyx': return 'text/plain';
     case 'fc': case 'fieldcraft': return 'application/octet-stream';
     case 'camproj': return 'application/json';
+    case 'blend': return 'application/x-blender';
     case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     case 'xlsx': return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     case 'dxf': return 'application/dxf';
