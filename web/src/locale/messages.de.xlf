@@ -7909,16 +7909,7 @@ carol@outside.example</source>
       <trans-unit id="apps.ganttDesc" datatype="html">
         <source> Interactive project timelines with organization sharing and conflict-safe saves. </source>
         <target>Interaktive Projektzeitpläne mit Organisationsfreigabe und konfliktsicheren Speicherungen.</target>
-      </trans-unit>
-      <trans-unit id="apps.craftTitle" datatype="html">
-        <source>Craft editors</source>
-        <target>Craft-Editoren</target>
-      </trans-unit>
-      <trans-unit id="apps.craftDesc" datatype="html">
-        <source> Open a craft editor from here and choose where to save your document: in Files or on your computer. </source>
-        <target>Öffne hier einen Craft-Editor und wähle, wo das Dokument gespeichert wird: in Dateien oder auf dem Computer.</target>
-      </trans-unit>
-      <trans-unit id="apps.notInstalled" datatype="html">
+      </trans-unit>      <trans-unit id="apps.notInstalled" datatype="html">
         <source>Not installed</source>
         <target>Nicht installiert</target>
       </trans-unit>

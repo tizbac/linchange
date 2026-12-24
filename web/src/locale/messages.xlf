@@ -1858,70 +1858,56 @@
         <source>Forms</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/apps/apps.component.ts</context>
-          <context context-type="linenumber">30,31</context>
+          <context context-type="linenumber">32,33</context>
         </context-group>
       </trans-unit>
       <trans-unit id="apps.formsDesc" datatype="html">
         <source> Build shareable forms with rich text and write every answer into a spreadsheet in Files. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/apps/apps.component.ts</context>
-          <context context-type="linenumber">32,34</context>
+          <context context-type="linenumber">34,36</context>
         </context-group>
       </trans-unit>
       <trans-unit id="apps.polls" datatype="html">
         <source>Polls</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/apps/apps.component.ts</context>
-          <context context-type="linenumber">48,49</context>
+          <context context-type="linenumber">50,51</context>
         </context-group>
       </trans-unit>
       <trans-unit id="apps.pollsDesc" datatype="html">
         <source> Run organization polls with multiple runs, single or multiple choice, and anonymous voting. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/apps/apps.component.ts</context>
-          <context context-type="linenumber">50,52</context>
+          <context context-type="linenumber">52,54</context>
         </context-group>
       </trans-unit>
       <trans-unit id="apps.gantt" datatype="html">
         <source>Gantt Charts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/apps/apps.component.ts</context>
-          <context context-type="linenumber">64,65</context>
+          <context context-type="linenumber">66,67</context>
         </context-group>
       </trans-unit>
       <trans-unit id="apps.ganttDesc" datatype="html">
         <source> Interactive project timelines with organization sharing and conflict-safe saves. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/apps/apps.component.ts</context>
-          <context context-type="linenumber">66,68</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="apps.craftTitle" datatype="html">
-        <source>Craft editors</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/apps/apps.component.ts</context>
-          <context context-type="linenumber">72,73</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="apps.craftDesc" datatype="html">
-        <source> Open a craft editor from here and choose where to save your document: in Files or on your computer. </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/apps/apps.component.ts</context>
-          <context context-type="linenumber">74,76</context>
+          <context context-type="linenumber">68,70</context>
         </context-group>
       </trans-unit>
       <trans-unit id="apps.notInstalled" datatype="html">
         <source>Not installed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/apps/apps.component.ts</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="apps.craftCreate" datatype="html">
         <source>Create and save a new document</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/apps/apps.component.ts</context>
-          <context context-type="linenumber">88,89</context>
+          <context context-type="linenumber">82,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="calendar.month" datatype="html">

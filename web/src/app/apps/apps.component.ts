@@ -16,6 +16,8 @@ import { FilesApi } from '../core/files/files-api';
         </p>
       </header>
 
+      <!-- One unified list: the built-in tools and the craft editors share the
+           same card grid, so "Apps" is the single place everything lives. -->
       <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <a
           routerLink="/apps/forms"
@@ -66,32 +68,22 @@ import { FilesApi } from '../core/files/files-api';
             Interactive project timelines with organization sharing and conflict-safe saves.
           </p>
         </a>
-      </div>
 
-      <section class="mt-8">
-        <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500" i18n="@@apps.craftTitle">Craft editors</h2>
-        <p class="mt-1 text-sm text-slate-500" i18n="@@apps.craftDesc">
-          Open a craft editor from here and choose where to save your document: in Files or on your computer.
-        </p>
-        <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          @for (c of craftApps; track c.app) {
-            <a
-              [routerLink]="['/apps/craft', c.app]"
-              class="group flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-300 hover:shadow-md"
-              [class.opacity-60]="availability()[c.app] === false"
-              [attr.data-testid]="'craft-app-' + c.app"
-            >
-              <span class="text-2xl" aria-hidden="true">{{ c.icon }}</span>
-              <span class="min-w-0">
-                <span class="block truncate text-sm font-semibold text-slate-900 group-hover:text-brand-700">{{ c.label }}</span>
-                <span class="mt-0.5 block text-xs text-slate-500">
-                  @if (availability()[c.app] === false) { <span i18n="@@apps.notInstalled">Not installed</span> } @else { <span i18n="@@apps.craftCreate">Create and save a new document</span> }
-                </span>
-              </span>
-            </a>
-          }
-        </div>
-      </section>
+        @for (c of craftApps; track c.app) {
+          <a
+            [routerLink]="['/apps/craft', c.app]"
+            class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow-md"
+            [class.opacity-60]="availability()[c.app] === false"
+            [attr.data-testid]="'craft-app-' + c.app"
+          >
+            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-2xl" aria-hidden="true">{{ c.icon }}</div>
+            <h2 class="mt-4 text-base font-semibold text-slate-900 group-hover:text-brand-700">{{ c.name }}</h2>
+            <p class="mt-1 text-sm text-slate-500">
+              @if (availability()[c.app] === false) { <span i18n="@@apps.notInstalled">Not installed</span> } @else { <span i18n="@@apps.craftCreate">Create and save a new document</span> }
+            </p>
+          </a>
+        }
+      </div>
     </main>
   `,
 })

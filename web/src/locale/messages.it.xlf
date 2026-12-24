@@ -7150,16 +7150,7 @@ carol@esterno.example</target></trans-unit>
       <trans-unit id="apps.ganttDesc" datatype="html">
         <source> Interactive project timelines with organization sharing and conflict-safe saves. </source>
         <target>Cronoprogrammi di progetto interattivi con condivisione organizzativa e salvataggi sicuri da conflitti.</target>
-      </trans-unit>
-      <trans-unit id="apps.craftTitle" datatype="html">
-        <source>Craft editors</source>
-        <target>Editor craft</target>
-      </trans-unit>
-      <trans-unit id="apps.craftDesc" datatype="html">
-        <source> Open a craft editor from here and choose where to save your document: in Files or on your computer. </source>
-        <target>Apri un editor craft da qui e scegli dove salvare il documento: in File o sul computer.</target>
-      </trans-unit>
-      <trans-unit id="apps.notInstalled" datatype="html">
+      </trans-unit>      <trans-unit id="apps.notInstalled" datatype="html">
         <source>Not installed</source>
         <target>Non installato</target>
       </trans-unit>
