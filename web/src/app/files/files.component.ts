@@ -1038,7 +1038,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.busy.set(true);
     this.error.set('');
     try {
-      const backend = await this.gpuBackend();
+      const backend = app === 'marktext' ? 'webgl2' : await this.gpuBackend();
       if (backend === 'none') {
         this.error.set(`${spec.label} needs WebGL2 or WebGPU, but this browser refused both.`);
         return;
@@ -1332,7 +1332,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.busy.set(true);
     this.error.set('');
     try {
-      const backend = await this.gpuBackend();
+      const backend = app === 'marktext' ? 'webgl2' : await this.gpuBackend();
       if (backend === 'none') {
         this.error.set(
           `${spec.label} needs WebGL2 or WebGPU, but this browser refused both. Enable hardware acceleration (or try a browser with WebGL2) first.`,
@@ -1632,6 +1632,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'latexcraft': return 'LaTeXCraft';
       case 'fieldcraft': return 'FieldCraft';
       case 'camcraft': return 'CamCraft';
+      case 'marktext': return 'MarkText';
     }
     return 'Craft';
   }
@@ -1753,7 +1754,10 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
     // URLSearchParams encodes the value once; encoding it here as well would
     // store the escaped form as the author name in the craft app.
     params.set('author', this.auth.user() ?? '');
-    if (backend === 'webgl2' && file.craft_app !== 'solidcraft') params.set('webgl', '1');
+    // MarkText (Muya) is a DOM editor and has no WebGL/WebGPU backend.
+    if (backend === 'webgl2' && file.craft_app !== 'solidcraft' && file.craft_app !== 'marktext') {
+      params.set('webgl', '1');
+    }
     const separator = file.craft_url?.includes('?') ? '&' : '?';
     return `${file.craft_url}${separator}${params.toString()}`;
   }
@@ -1788,7 +1792,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       );
       return;
     }
-    const backend = await this.gpuBackend();
+    const backend = file.craft_app === 'marktext' ? 'webgl2' : await this.gpuBackend();
     if (backend === 'none') {
       this.error.set(
         `${this.craftName(file.craft_app)} needs WebGL2 or WebGPU, but this browser refused both. Enable hardware acceleration (or try a browser with WebGL2) to edit the file, or download it and use the desktop app.`,
@@ -1827,7 +1831,9 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       );
       return;
     }
-    const backend = document.createElement('canvas').getContext('webgl2') ? 'webgl2' : 'webgpu';
+    const backend = file.craft_app === 'marktext'
+      ? 'webgl2'
+      : (document.createElement('canvas').getContext('webgl2') ? 'webgl2' : 'webgpu');
     window.open(this.craftEditorURL(file, 'window', backend), '_blank', 'noopener');
   }
 
@@ -3428,7 +3434,8 @@ function mimeFor(name: string): string {
     case 'stl': return 'model/stl';
     case 'step': return 'model/step';
     case 'pdf': return 'application/pdf';
-    case 'txt': case 'md': return 'text/plain';
+    case 'txt': return 'text/plain';
+    case 'md': case 'markdown': return 'text/markdown';
     case 'csv': return 'text/csv';
     case 'json': return 'application/json';
     default: return 'application/octet-stream';

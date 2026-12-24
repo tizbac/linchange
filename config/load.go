@@ -424,6 +424,7 @@ func New() *Config {
 				LatexCraftURL:    "/craft/latexcraft/",
 				FieldCraftURL:    "/craft/fieldcraft/",
 				CamCraftURL:      "/craft/camcraft/",
+				MarkTextURL:      "/craft/marktext/",
 			},
 		},
 		AI: AI{

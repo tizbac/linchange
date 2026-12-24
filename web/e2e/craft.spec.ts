@@ -29,6 +29,7 @@ const APPS = [
   'latexcraft',
   'fieldcraft',
   'camcraft',
+  'marktext',
 ];
 
 async function signIn(page: Page): Promise<void> {
@@ -50,9 +51,43 @@ test('every bundled craft app starts and paints a canvas', async ({ page }) => {
 
   for (const app of APPS) {
     await page.goto(`/craft/${app}/?host=parent&author=e2e&webgl=1`);
-    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[id$="_loading"]')).toHaveCount(0, { timeout: 60_000 });
+    if (app === 'marktext') {
+      await expect(page.locator('.mu-editor').first()).toBeVisible({ timeout: 60_000 });
+    } else {
+      await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator('[id$="_loading"]')).toHaveCount(0, { timeout: 60_000 });
+    }
   }
+});
+
+// Markdown files open in MarkText (Muya) and save back through the Craft host
+// bridge, without needing WebGL or WebGPU.
+test('a Markdown document opens in MarkText and saves back', async ({ page }) => {
+  const probe = await page.request.get('/craft/marktext/index.html');
+  test.skip(probe.status() === 404, 'linchange-craft is not installed in this stack');
+
+  const name = `Notes ${Date.now().toString(36)}.md`;
+  await signIn(page);
+  await page.goto('/files');
+  await page.getByRole('heading', { name: 'Files' }).waitFor();
+  await page.locator('label input[type="file"]').first().setInputFiles({
+    name,
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# Heading\n\nOriginal **markdown**.\n'),
+  });
+  const row = page.locator('[data-select-kind="file"]').filter({ hasText: name }).first();
+  await row.waitFor({ timeout: 20_000 });
+  await row.click();
+  await expect(page.locator('iframe').first()).toBeVisible({ timeout: 30_000 });
+  const frame = page.frames().find((f) => f.url().includes('/craft/marktext'));
+  expect(frame, 'the MarkText frame opened').toBeTruthy();
+  await expect.poll(() => frame!.evaluate(() => document.title), { timeout: 30_000 }).toContain(name);
+  await expect(frame!.locator('.mu-editor').first()).toBeVisible();
+  await expect.poll(() => frame!.evaluate(() => typeof (window as unknown as { marktext?: { execute?: unknown } }).marktext?.execute), { timeout: 30_000 }).toBe('function');
+  await frame!.locator('.mu-editor').first().click();
+  await page.keyboard.type(' Edited');
+  await frame!.evaluate(() => (window as unknown as { marktext: { execute: (command: string, params: object) => Promise<unknown> } }).marktext.execute('file.save', {}));
+  await expect(page.getByText(/saved to the drive/i).first()).toBeVisible({ timeout: 20_000 });
 });
 
 // A WordCraft document created in the Files page is stored and can be saved

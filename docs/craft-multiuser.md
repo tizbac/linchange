@@ -13,7 +13,9 @@ TextureCraft, MaterialCraft, SoundCraft, Craft-Anything, SolidCraft, SCADCraft,
 MathCraft, ElectCraft, LaTeXCraft, FieldCraft, CamCraft and CADCraft) are not linchange code. They are third-party WebAssembly builds — Rust/eframe (egui)
 applications — fetched as pinned, checksum-verified release archives by
 `web/scripts/fetch-craft.sh` and served statically at `/craft/<app>/`
-(`Dockerfile.craft`, the optional `linchange-craft` package).
+(`Dockerfile.craft`, the optional `linchange-craft` package). MarkText is a
+linchange-owned DOM wrapper around the pinned `@muyajs/core` Muya editor,
+assembled into the same package and served at `/craft/marktext/`.
 
 The drive embeds each one in an iframe and talks to it through a small
 postMessage protocol (`web/src/app/files/files.component.ts`):

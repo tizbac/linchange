@@ -564,7 +564,8 @@ export class MailReaderComponent implements OnDestroy {
         src = `${file.craft_url}${file.craft_url.includes('?') ? '&' : '?'}${params.toString()}`;
       } else {
         const params = new URLSearchParams({ host: 'parent', author: this.auth.user() ?? '' });
-        if (backend === 'webgl2') params.set('webgl', '1');
+        // MarkText (Muya) is a DOM editor and takes no WebGL flag.
+        if (backend === 'webgl2' && file.craft_app !== 'marktext') params.set('webgl', '1');
         src = `${file.craft_url}${file.craft_url.includes('?') ? '&' : '?'}${params.toString()}`;
       }
       this.craftEditor.set({
@@ -1093,7 +1094,7 @@ function craftForAttachment(filename: string): { app: string; label: string } | 
   const table: Record<string, { app: string; label: string }> = {
     docx: { app: 'wordcraft', label: 'WordCraft' }, doc: { app: 'wordcraft', label: 'WordCraft' },
     odt: { app: 'wordcraft', label: 'WordCraft' }, rtf: { app: 'wordcraft', label: 'WordCraft' },
-    md: { app: 'wordcraft', label: 'WordCraft' }, markdown: { app: 'wordcraft', label: 'WordCraft' },
+    md: { app: 'marktext', label: 'MarkText' }, markdown: { app: 'marktext', label: 'MarkText' },
     txt: { app: 'wordcraft', label: 'WordCraft' },
     xlsx: { app: 'gridcraft', label: 'GridCraft' }, xls: { app: 'gridcraft', label: 'GridCraft' },
     ods: { app: 'gridcraft', label: 'GridCraft' }, csv: { app: 'gridcraft', label: 'GridCraft' },

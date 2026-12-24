@@ -21,7 +21,8 @@ export type CraftApp =
   | 'electcraft'
   | 'latexcraft'
   | 'fieldcraft'
-  | 'camcraft';
+  | 'camcraft'
+  | 'marktext';
 
 export interface CraftDocumentSpec {
   /** Brand name shown on the Apps page (the label names the document type). */
@@ -151,6 +152,11 @@ export const CRAFT_DOCUMENTS: Record<CraftApp, CraftDocumentSpec> = {
     name: 'CamCraft',
     label: 'CamCraft project', defaultName: 'Project.camproj',
     mime: 'application/json', icon: '🔧',
+  },
+  marktext: {
+    name: 'MarkText',
+    label: 'MarkText document', defaultName: 'Document.md',
+    mime: 'text/markdown', icon: '📄',
   },
 };
 

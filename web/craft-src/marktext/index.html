@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MarkText</title>
+  <link rel="stylesheet" href="./muya.css">
+  <link rel="stylesheet" href="./marktext.css">
+</head>
+<body>
+  <div id="app">
+    <header id="toolbar">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">M</span>
+        <span>MarkText</span>
+      </div>
+      <div class="actions">
+        <button id="open-btn" type="button" title="Open a Markdown file from this computer">Open</button>
+        <button id="save-btn" type="button" title="Save (Ctrl+S)">Save</button>
+      </div>
+      <span id="status" role="status" aria-live="polite"></span>
+      <input id="file-input" type="file" accept=".md,.markdown,text/markdown,text/plain" hidden>
+    </header>
+    <main id="editor-scroll">
+      <div id="muya-editor"></div>
+    </main>
+    <div id="error" hidden></div>
+  </div>
+  <!-- Generated from the pinned @muyajs/core package: icon globals before the UMD bundle. -->
+  <script src="./marktext-assets.js"></script>
+  <script src="./muya.js"></script>
+  <script src="./marktext.js"></script>
+</body>
+</html>

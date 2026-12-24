@@ -107,6 +107,7 @@ type CraftApps struct {
 	LatexCraftURL    string
 	FieldCraftURL    string
 	CamCraftURL      string
+	MarkTextURL      string
 }
 
 // Service implements the drive over the database and blob store.
@@ -259,6 +260,7 @@ func New(opts Options) (*Service, error) {
 			LatexCraftURL:    opts.Craft.LatexCraftURL,
 			FieldCraftURL:    opts.Craft.FieldCraftURL,
 			CamCraftURL:      opts.Craft.CamCraftURL,
+			MarkTextURL:      opts.Craft.MarkTextURL,
 		},
 		folders:    store.NewDriveFolders(),
 		files:      store.NewDriveFiles(),
@@ -333,6 +335,8 @@ func (s *Service) CraftAppURL(app string) string {
 		return s.craft.FieldCraftURL
 	case "camcraft":
 		return s.craft.CamCraftURL
+	case "marktext":
+		return s.craft.MarkTextURL
 	}
 	return ""
 }
@@ -342,8 +346,10 @@ func (s *Service) CraftAppURL(app string) string {
 func (s *Service) CraftAppFor(name string) (app, url string) {
 	ext := strings.ToLower(strings.TrimSpace(filepathExt(name)))
 	switch ext {
-	case ".docx", ".doc", ".odt", ".rtf", ".md", ".markdown", ".txt":
+	case ".docx", ".doc", ".odt", ".rtf", ".txt":
 		return "wordcraft", s.craft.WordCraftURL
+	case ".md", ".markdown":
+		return "marktext", s.craft.MarkTextURL
 	case ".xlsx", ".xls", ".ods", ".csv", ".tsv":
 		return "gridcraft", s.craft.GridCraftURL
 	case ".dxf", ".dwg", ".dwt":
@@ -2552,7 +2558,7 @@ func validCraftApp(app string) bool {
 		"vectorcraft", "filmcraft", "lightcraft", "effectcraft", "designcraft",
 		"figcraft", "texturecraft", "materialcraft", "soundcraft", "craft-anything",
 		"solidcraft", "scadcraft", "mathcraft", "electcraft", "latexcraft",
-		"fieldcraft", "camcraft":
+		"fieldcraft", "camcraft", "marktext":
 		return true
 	}
 	return false

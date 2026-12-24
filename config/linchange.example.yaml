@@ -245,6 +245,7 @@ files:
     latexcraft_url: ""
     fieldcraft_url: ""
     camcraft_url: ""
+    marktext_url: ""
 
 mail:
   # Attachments totalling more than this are stored in Files and the message

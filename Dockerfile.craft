@@ -8,11 +8,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     unzip \
     ca-certificates \
+    openssl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /craft
-COPY web/scripts/fetch-craft.sh /fetch-craft.sh
-RUN mkdir -p /craft/apps && sh /fetch-craft.sh /craft/apps
+COPY web/scripts/fetch-craft.sh /src/web/scripts/fetch-craft.sh
+COPY web/craft-src /src/web/craft-src
+RUN mkdir -p /craft/apps && sh /src/web/scripts/fetch-craft.sh /craft/apps
 
 FROM debian:trixie-slim AS packager
 
@@ -28,6 +30,6 @@ ARG VERSION=dev
 ARG ARCH=amd64
 
 RUN mkdir -p /package/DEBIAN
-RUN printf 'Package: linchange-craft\nVersion: %s\nArchitecture: %s\nMaintainer: linchange <admin@linchange.example>\nDescription: Bundled ArtCraft craft web apps for linchange Files\n WordCraft, GridCraft, CADCraft, DeckCraft, PdfCraft, PhotoCraft, VectorCraft,\n FilmCraft, LightCraft, EffectCraft, DesignCraft, FigCraft, TextureCraft,\n MaterialCraft, SoundCraft, Craft Anything, SolidCraft, SCADCraft, MathCraft,\n ElectCraft, LaTeXCraft, FieldCraft, CamCraft and CADCraft (WebAssembly builds),\n served by linchange at /craft. Install to edit drive files in the craft apps.\nHomepage: https://github.com/linchange/linchange\nLicense: AGPL-3.0-or-later\nDepends: linchange\nSection: mail\nPriority: optional\n' "${VERSION}" "${ARCH}" > /package/DEBIAN/control
+RUN printf 'Package: linchange-craft\nVersion: %s\nArchitecture: %s\nMaintainer: linchange <admin@linchange.example>\nDescription: Bundled ArtCraft craft web apps for linchange Files\n WordCraft, GridCraft, CADCraft, DeckCraft, PdfCraft, PhotoCraft, VectorCraft,\n FilmCraft, LightCraft, EffectCraft, DesignCraft, FigCraft, TextureCraft,\n MaterialCraft, SoundCraft, Craft Anything, SolidCraft, SCADCraft, MathCraft,\n ElectCraft, LaTeXCraft, FieldCraft, CamCraft, MarkText and CADCraft\n (WebAssembly and DOM editors), served by linchange at /craft.\n Install to edit drive files in the craft apps.\nHomepage: https://github.com/linchange/linchange\nLicense: AGPL-3.0-or-later\nDepends: linchange\nSection: mail\nPriority: optional\n' "${VERSION}" "${ARCH}" > /package/DEBIAN/control
 
 RUN dpkg-deb --build /package /package.deb

@@ -325,6 +325,9 @@ func TestCraftAppForExtensions(t *testing.T) {
 	// .mthc to MathCraft.
 	for name, app := range map[string]string{
 		"notes.docx":     "wordcraft",
+		"notes.txt":      "wordcraft",
+		"notes.md":       "marktext",
+		"notes.markdown": "marktext",
 		"sheet.xlsx":     "gridcraft",
 		"plan.dxf":       "cadcraft",
 		"model.sc":       "solidcraft",
