@@ -123,7 +123,10 @@ test('main pages fit phone and tablet viewports without horizontal page scroll',
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1024 });
     for (const route of routes) {
       await page.goto(route);
-      await page.waitForTimeout(900);
+      // Lazy route chunks can take a moment on a cold stack; measure only once
+      // the app shell has rendered, otherwise there is no header to measure.
+      await expect(page.getByTestId('primary-nav')).toBeVisible({ timeout: 20_000 });
+      await page.waitForTimeout(600);
       const overflow = await page.evaluate(() => {
         const doc = document.documentElement;
         const header = document.querySelector('header')?.getBoundingClientRect();

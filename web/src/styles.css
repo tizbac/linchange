@@ -70,6 +70,11 @@ body {
 [data-theme="dark"] .bg-slate-50\/60 {
   background-color: rgb(30 41 59 / 0.6);
 }
+/* The desktop-notification prompt banner is a translucent surface; without
+   this remap it stays light and its light text becomes gray-on-gray. */
+[data-theme="dark"] .bg-slate-100\/80 {
+  background-color: rgb(30 41 59 / 0.8);
+}
 
 [data-theme="dark"] .text-slate-900,
 [data-theme="dark"] .text-slate-800,
@@ -94,6 +99,14 @@ body {
 }
 [data-theme="dark"] .border-slate-200\/80 {
   border-color: rgb(51 65 85 / 0.8);
+}
+/* Panel and menu separators (borders and divide utilities) stay light in the
+   light palette; in dark mode they must not draw light lines on dark surfaces. */
+[data-theme="dark"] .border-slate-100 {
+  border-color: #334155;
+}
+[data-theme="dark"] .divide-slate-100 > :not(:last-child) {
+  border-color: #334155;
 }
 [data-theme="dark"] .ring-slate-200 {
   --tw-ring-color: #334155;
@@ -152,6 +165,12 @@ body {
 [data-theme="dark"] .bg-brand-50,
 [data-theme="dark"] .bg-brand-100 {
   background-color: #25306b;
+}
+/* The unread-notification highlight is an opacity variant of brand-50, so the
+   rule above does not match it; keep it a dark tint so the light row text stays
+   readable instead of white-on-gray. */
+[data-theme="dark"] .bg-brand-50\/50 {
+  background-color: rgb(37 48 107 / 0.5);
 }
 [data-theme="dark"] .text-brand-700,
 [data-theme="dark"] .text-brand-800 {
