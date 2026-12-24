@@ -58,11 +58,6 @@ export const routes: Routes = [
         title: $localize`:@@title.editForm:Edit form`,
       },
       {
-        path: 'forms/:id/fill',
-        loadComponent: () => import('./forms/form-fill.component').then((m) => m.FormFillComponent),
-        title: $localize`:@@title.fillForm:Fill form`,
-      },
-      {
         path: 'polls',
         loadComponent: () => import('./polls/polls-list.component').then((m) => m.PollsListComponent),
         title: $localize`:@@title.polls:Polls`,

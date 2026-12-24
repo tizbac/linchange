@@ -40,6 +40,7 @@ var (
 const (
 	MaxFormsPerOwner      = 100
 	MaxSubmissionsPerForm = 10000
+	MaxLinksPerForm       = 20
 )
 
 // Field types. Each has its own input shape on the client and its own
@@ -143,30 +144,62 @@ func shareRank(level string) int {
 	}
 }
 
+// FormLink is one collection point of a form ("run"): a capability URL with
+// its own audience and its own target CSV or XLSX file in Files. Responses
+// recorded through the link are written to that link's target.
+type FormLink struct {
+	ID              int64     `json:"id" db:"id"`
+	FormID          int64     `json:"-" db:"form_id"`
+	Token           string    `json:"token" db:"token"`
+	Label           string    `json:"label" db:"label"`
+	Audience        string    `json:"audience" db:"audience"`
+	TargetFolderID  int64     `json:"targetFolderId" db:"target_folder_id"`
+	TargetFileID    int64     `json:"targetFileId" db:"target_file_id"`
+	TargetName      string    `json:"targetName" db:"target_name"`
+	Format          string    `json:"format" db:"format"`
+	CreatedBy       string    `json:"createdBy" db:"created_by"`
+	CreatedAt       time.Time `json:"createdAt" db:"created_at"`
+	SubmissionCount int64     `json:"submissionCount"`
+	URL             string    `json:"url,omitempty"`
+}
+
+// LinkInput is what the builder posts to create a link.
+type LinkInput struct {
+	Label          string
+	Audience       string
+	TargetFolderID int64
+	TargetName     string
+	Format         string
+}
+
 // Form is the owner's full view of a form.
 type Form struct {
-	ID              int64     `json:"id" db:"id"`
-	PublicToken     string    `json:"publicToken" db:"public_token"`
-	Owner           string    `json:"owner" db:"owner"`
-	Title           string    `json:"title" db:"title"`
-	Description     string    `json:"description" db:"description"`
-	TargetFolderID  int64     `json:"targetFolderId" db:"target_folder_id"`
-	OutputFileID    int64     `json:"outputFileId" db:"output_file_id"`
-	OutputName      string    `json:"outputName" db:"output_name"`
-	Format          string    `json:"format" db:"format"`
-	PublicEnabled   bool      `json:"publicEnabled" db:"public_enabled"`
-	LimitOneUser    bool      `json:"limitOnePerUser" db:"limit_one_user"`
-	IPLimit         int       `json:"ipLimit" db:"ip_limit"`
-	CreatedAt       time.Time `json:"createdAt" db:"created_at"`
-	UpdatedAt       time.Time `json:"updatedAt" db:"updated_at"`
-	Fields          []Field   `json:"fields"`
-	Shares          []Share   `json:"shares,omitempty"`
-	SubmissionCount int64     `json:"submissionCount"`
-	PublicURL       string    `json:"publicUrl,omitempty"`
-	OutputFileURL   string    `json:"outputFileUrl,omitempty"`
-	AccessLevel     string    `json:"accessLevel"`
-	CanEdit         bool      `json:"canEdit"`
-	CanManage       bool      `json:"canManage"`
+	ID              int64      `json:"id" db:"id"`
+	Owner           string     `json:"owner" db:"owner"`
+	Title           string     `json:"title" db:"title"`
+	Description     string     `json:"description" db:"description"`
+	LimitOneUser    bool       `json:"limitOnePerUser" db:"limit_one_user"`
+	IPLimit         int        `json:"ipLimit" db:"ip_limit"`
+	CreatedAt       time.Time  `json:"createdAt" db:"created_at"`
+	UpdatedAt       time.Time  `json:"updatedAt" db:"updated_at"`
+	Fields          []Field    `json:"fields"`
+	Shares          []Share    `json:"shares,omitempty"`
+	Links           []FormLink `json:"links,omitempty"`
+	SubmissionCount int64      `json:"submissionCount"`
+	AccessLevel     string     `json:"accessLevel"`
+	CanEdit         bool       `json:"canEdit"`
+	CanManage       bool       `json:"canManage"`
+}
+
+// Link audiences. "anyone" answers anonymously behind a captcha; "internal"
+// only accepts signed-in users of this instance.
+const (
+	LinkAudienceAnyone   = "anyone"
+	LinkAudienceInternal = "internal"
+)
+
+func validAudience(a string) bool {
+	return a == LinkAudienceAnyone || a == LinkAudienceInternal
 }
 
 // Submission is one complete response, as the owner sees it.
@@ -191,28 +224,24 @@ type FieldInput struct {
 	Condition   *Condition     `json:"condition,omitempty"`
 }
 
-// CreateInput is what the builder posts to create a form.
+// CreateInput is what the builder posts to create a form. The output file is
+// not part of it: links (see FormLink) carry the target of every response.
 type CreateInput struct {
-	Title          string
-	Description    string
-	TargetFolderID int64
-	OutputName     string
-	Format         string
-	PublicEnabled  bool
-	LimitOneUser   bool
-	IPLimit        int
-	Fields         []FieldInput
+	Title        string
+	Description  string
+	LimitOneUser bool
+	IPLimit      int
+	Fields       []FieldInput
 }
 
-// UpdateInput edits a form's content and settings; the output file and folder
-// are fixed at creation time. Nil settings keep their current values.
+// UpdateInput edits a form's content and settings. Nil settings keep their
+// current values.
 type UpdateInput struct {
-	Title         string
-	Description   string
-	PublicEnabled *bool
-	LimitOneUser  *bool
-	IPLimit       *int
-	Fields        []FieldInput
+	Title        string
+	Description  string
+	LimitOneUser *bool
+	IPLimit      *int
+	Fields       []FieldInput
 }
 
 // Options configures the forms service.
@@ -257,13 +286,14 @@ func (s *Service) formLock(id int64) *sync.Mutex {
 	return l
 }
 
-const formColumns = `id, public_token, owner, title, description, target_folder_id,
-	output_file_id, output_name, format, public_enabled, limit_one_user, ip_limit,
+const formColumns = `id, owner, title, description, limit_one_user, ip_limit,
 	created_at, updated_at`
 
-const formColumnsF = `f.id, f.public_token, f.owner, f.title, f.description, f.target_folder_id,
-	f.output_file_id, f.output_name, f.format, f.public_enabled, f.limit_one_user, f.ip_limit,
+const formColumnsF = `f.id, f.owner, f.title, f.description, f.limit_one_user, f.ip_limit,
 	f.created_at, f.updated_at`
+
+const linkColumns = `id, form_id, token, label, audience, target_folder_id,
+	target_file_id, target_name, format, created_by, created_at`
 
 const fieldColumns = `id, form_id, name, type, required, placeholder, help_text,
 	options, settings, condition, position, deleted_at`
@@ -352,6 +382,36 @@ func (s *Service) loadShares(ctx context.Context, q store.Querier, formID int64)
 	return out, rows.Err()
 }
 
+func (s *Service) loadLinks(ctx context.Context, q store.Querier, formID int64) ([]FormLink, error) {
+	rows, err := q.QueryxContext(ctx, `
+		SELECT `+linkColumns+` FROM form_links WHERE form_id = $1 ORDER BY id`, formID)
+	if err != nil {
+		return nil, fmt.Errorf("forms: loading links: %w", err)
+	}
+	defer rows.Close()
+	out := make([]FormLink, 0)
+	for rows.Next() {
+		var l FormLink
+		if err := rows.Scan(&l.ID, &l.FormID, &l.Token, &l.Label, &l.Audience,
+			&l.TargetFolderID, &l.TargetFileID, &l.TargetName, &l.Format,
+			&l.CreatedBy, &l.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) linkByToken(ctx context.Context, token string) (FormLink, error) {
+	var l FormLink
+	err := s.db.GetContext(ctx, &l, `SELECT `+linkColumns+` FROM form_links WHERE token = $1`,
+		strings.TrimSpace(token))
+	if store.IsNotFound(err) {
+		return FormLink{}, ErrNotFound
+	}
+	return l, err
+}
+
 // accessLevel resolves the caller's permission on a form: owner, manage, edit,
 // fill, or "" when no grant applies.
 func (s *Service) accessLevel(ctx context.Context, f Form, requester string) (string, error) {
@@ -435,23 +495,24 @@ func (s *Service) view(ctx context.Context, f Form, requester string) (Form, err
 			return Form{}, err
 		}
 		f.Shares = shares
-	}
-	if strings.EqualFold(f.Owner, requester) {
-		f.PublicURL = s.publicURL + "/forms/" + f.PublicToken
-		if f.OutputFileID != 0 {
-			f.OutputFileURL = "/api/v1/files/files/" + strconv.FormatInt(f.OutputFileID, 10) + "/download"
+		links, err := s.loadLinks(ctx, s.db, f.ID)
+		if err != nil {
+			return Form{}, err
 		}
+		for i := range links {
+			links[i].URL = s.publicURL + "/forms/" + links[i].Token
+			var n int64
+			if err := s.db.GetContext(ctx, &n,
+				`SELECT count(*) FROM form_submissions WHERE form_id = $1 AND link_id = $2`,
+				f.ID, links[i].ID); err != nil {
+				return Form{}, err
+			}
+			links[i].SubmissionCount = n
+		}
+		f.Links = links
 	} else {
-		f.PublicToken = ""
-		f.TargetFolderID = 0
-		f.OutputFileID = 0
-		f.OutputName = ""
-		f.Format = ""
-		f.PublicEnabled = false
 		f.IPLimit = 0
 		f.LimitOneUser = false
-		f.PublicURL = ""
-		f.OutputFileURL = ""
 	}
 	return f, nil
 }
@@ -523,24 +584,45 @@ func (s *Service) GetFor(ctx context.Context, id int64, requester string) (Form,
 	return s.view(ctx, f, requester)
 }
 
-// PublicForm is the minimal shape a public link renders: no owner, token,
-// shares, output file or limits.
+// PublicForm is the minimal shape a link renders: no owner, token,
+// shares or limits.
 type PublicForm struct {
 	ID              int64   `json:"id"`
 	Title           string  `json:"title"`
 	Description     string  `json:"description"`
 	Fields          []Field `json:"fields"`
 	CaptchaRequired bool    `json:"captchaRequired"`
+	Audience        string  `json:"audience"`
 }
 
-// GetPublic returns the active definition of a form reachable by its public link.
+// GetPublic returns the active definition of a form reachable by a public
+// link. Only "anyone" links are reachable anonymously; an internal link
+// answers with ErrDenied so the fill page can offer a sign-in instead.
 func (s *Service) GetPublic(ctx context.Context, token string) (PublicForm, error) {
-	f, err := s.loadForm(ctx, s.db, `public_token = $1`, strings.TrimSpace(token))
+	link, err := s.linkByToken(ctx, token)
 	if err != nil {
 		return PublicForm{}, err
 	}
-	if !f.PublicEnabled {
-		return PublicForm{}, ErrNotFound
+	if link.Audience != LinkAudienceAnyone {
+		return PublicForm{}, ErrDenied
+	}
+	return s.publicView(ctx, link.FormID, link.Audience)
+}
+
+// GetLinkForUser returns the definition behind a link to a signed-in user of
+// either audience: internal links are only reachable this way.
+func (s *Service) GetLinkForUser(ctx context.Context, token string) (PublicForm, error) {
+	link, err := s.linkByToken(ctx, token)
+	if err != nil {
+		return PublicForm{}, err
+	}
+	return s.publicView(ctx, link.FormID, link.Audience)
+}
+
+func (s *Service) publicView(ctx context.Context, formID int64, audience string) (PublicForm, error) {
+	f, err := s.loadForm(ctx, s.db, `id = $1`, formID)
+	if err != nil {
+		return PublicForm{}, err
 	}
 	fields, err := s.loadFields(ctx, s.db, f.ID, false)
 	if err != nil {
@@ -548,7 +630,7 @@ func (s *Service) GetPublic(ctx context.Context, token string) (PublicForm, erro
 	}
 	return PublicForm{
 		ID: f.ID, Title: f.Title, Description: f.Description,
-		Fields: fields, CaptchaRequired: true,
+		Fields: fields, CaptchaRequired: true, Audience: audience,
 	}, nil
 }
 
@@ -731,30 +813,8 @@ func (s *Service) Create(ctx context.Context, owner string, in CreateInput) (For
 	if err != nil {
 		return Form{}, err
 	}
-	format, err := normaliseFormat(in.Format)
-	if err != nil {
-		return Form{}, err
-	}
-	outName, err := normaliseOutputName(in.OutputName, format)
-	if err != nil {
-		return Form{}, err
-	}
 	fields, err := normaliseFields(in.Fields)
 	if err != nil {
-		return Form{}, err
-	}
-	if in.TargetFolderID <= 0 {
-		return Form{}, fmt.Errorf("%w: choose a folder in Files for the output file", ErrInvalid)
-	}
-	if s.drive == nil {
-		return Form{}, errors.New("forms: drive is not configured")
-	}
-	if err := s.drive.RequireWrite(ctx, owner, in.TargetFolderID); err != nil {
-		return Form{}, fmt.Errorf("%w: the output folder is not writable", ErrDenied)
-	}
-	if _, err := s.drive.LookupByName(ctx, in.TargetFolderID, outName); err == nil {
-		return Form{}, fmt.Errorf("%w: a file named %q already exists in that folder", ErrConflict, outName)
-	} else if !errors.Is(err, files.ErrNotFound) {
 		return Form{}, err
 	}
 	if in.IPLimit < 0 {
@@ -762,10 +822,6 @@ func (s *Service) Create(ctx context.Context, owner string, in CreateInput) (For
 	}
 	if in.IPLimit > 100000 {
 		return Form{}, fmt.Errorf("%w: the per-IP limit is too large", ErrInvalid)
-	}
-	token, err := randomToken()
-	if err != nil {
-		return Form{}, err
 	}
 	var formID int64
 	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
@@ -781,12 +837,10 @@ func (s *Service) Create(ctx context.Context, owner string, in CreateInput) (For
 			return fmt.Errorf("%w: you already have %d forms (the limit is %d)", ErrLimit, owned, MaxFormsPerOwner)
 		}
 		err := tx.QueryRowxContext(ctx, `
-			INSERT INTO forms (public_token, owner, title, description, target_folder_id,
-				output_name, format, public_enabled, limit_one_user, ip_limit)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+			INSERT INTO forms (owner, title, description, limit_one_user, ip_limit)
+			VALUES ($1,$2,$3,$4,$5)
 			RETURNING id`,
-			token, owner, title, desc, in.TargetFolderID, outName, format,
-			in.PublicEnabled, in.LimitOneUser, in.IPLimit).Scan(&formID)
+			owner, title, desc, in.LimitOneUser, in.IPLimit).Scan(&formID)
 		if err != nil {
 			return fmt.Errorf("forms: creating form: %w", err)
 		}
@@ -807,17 +861,6 @@ func (s *Service) Create(ctx context.Context, owner string, in CreateInput) (For
 		return Form{}, err
 	}
 	f, err := s.loadForm(ctx, s.db, `id = $1`, formID)
-	if err != nil {
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM forms WHERE id = $1`, formID)
-		return Form{}, err
-	}
-	// Create the empty output file immediately so the destination exists in
-	// Files from the moment the form is created.
-	if err := s.regenerateOutputLocked(ctx, &f); err != nil {
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM forms WHERE id = $1`, formID)
-		return Form{}, err
-	}
-	f, err = s.loadForm(ctx, s.db, `id = $1`, formID)
 	if err != nil {
 		return Form{}, err
 	}
@@ -949,10 +992,6 @@ func (s *Service) Update(ctx context.Context, owner string, id int64, in UpdateI
 	if err != nil {
 		return Form{}, err
 	}
-	publicEnabled := f.PublicEnabled
-	if in.PublicEnabled != nil {
-		publicEnabled = *in.PublicEnabled
-	}
 	limitOne := f.LimitOneUser
 	if in.LimitOneUser != nil {
 		limitOne = *in.LimitOneUser
@@ -969,9 +1008,9 @@ func (s *Service) Update(ctx context.Context, owner string, id int64, in UpdateI
 	defer lock.Unlock()
 	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
 		if _, err := tx.ExecContext(ctx, `
-			UPDATE forms SET title=$2, description=$3, public_enabled=$4,
-				limit_one_user=$5, ip_limit=$6, updated_at=now()
-			WHERE id=$1`, id, title, desc, publicEnabled, limitOne, ipLimit); err != nil {
+			UPDATE forms SET title=$2, description=$3,
+				limit_one_user=$4, ip_limit=$5, updated_at=now()
+			WHERE id=$1`, id, title, desc, limitOne, ipLimit); err != nil {
 			return fmt.Errorf("forms: updating form: %w", err)
 		}
 		existing, err := s.loadFields(ctx, tx, id, true)
@@ -1039,11 +1078,9 @@ func (s *Service) Update(ctx context.Context, owner string, id int64, in UpdateI
 	if err != nil {
 		return Form{}, err
 	}
-	if err := s.regenerateOutputLocked(ctx, &f); err != nil {
-		return Form{}, err
-	}
-	f, err = s.loadForm(ctx, s.db, `id = $1`, id)
-	if err != nil {
+	// Field edits change the columns of every link's target file; rewrite them
+	// all so headers and data stay in step.
+	if err := s.regenerateAllLinkOutputs(ctx, f.ID); err != nil {
 		return Form{}, err
 	}
 	return s.view(ctx, f, owner)
@@ -1191,48 +1228,39 @@ func (s *Service) loadSubmissions(ctx context.Context, q store.Querier, formID i
 	return out, rows.Err()
 }
 
-// SubmitAuth records a signed-in user's response. Only the owner or a shared
-// local recipient may answer; when the default limit is on, a user may submit
-// once per form.
-func (s *Service) SubmitAuth(ctx context.Context, formID int64, address, ip string, answers map[string]any) error {
-	address = strings.ToLower(strings.TrimSpace(address))
-	return s.Submit(ctx, formID, address, ip, answers)
-}
-
-// SubmitPublic records an anonymous response through the public link and
+// SubmitPublic records an anonymous response through an "anyone" link and
 // enforces the per-IP limit configured by the creator.
 func (s *Service) SubmitPublic(ctx context.Context, token, ip string, answers map[string]any) error {
-	f, err := s.loadForm(ctx, s.db, `public_token = $1`, strings.TrimSpace(token))
+	link, err := s.linkByToken(ctx, token)
 	if err != nil {
 		return err
 	}
-	if !f.PublicEnabled {
-		return ErrNotFound
+	if link.Audience != LinkAudienceAnyone {
+		return ErrDenied
 	}
-	return s.Submit(ctx, f.ID, "", ip, answers)
+	return s.submitViaLink(ctx, link, "", ip, answers)
 }
 
-// Submit is the shared implementation for both signed-in and public answers.
-func (s *Service) Submit(ctx context.Context, formID int64, submitter, ip string, answers map[string]any) error {
-	lock := s.formLock(formID)
+// SubmitLinkAuth records a signed-in user's response through a link of either
+// audience: internal links are only reachable this way.
+func (s *Service) SubmitLinkAuth(ctx context.Context, token, address, ip string, answers map[string]any) error {
+	link, err := s.linkByToken(ctx, token)
+	if err != nil {
+		return err
+	}
+	return s.submitViaLink(ctx, link, strings.ToLower(strings.TrimSpace(address)), ip, answers)
+}
+
+// submitViaLink validates and stores one response and rewrites the target file
+// of the link that collected it.
+func (s *Service) submitViaLink(ctx context.Context, link FormLink, submitter, ip string, answers map[string]any) error {
+	lock := s.formLock(link.FormID)
 	lock.Lock()
 	defer lock.Unlock()
 
-	f, err := s.loadForm(ctx, s.db, `id = $1`, formID)
+	f, err := s.loadForm(ctx, s.db, `id = $1`, link.FormID)
 	if err != nil {
 		return err
-	}
-	if submitter != "" && !strings.EqualFold(f.Owner, submitter) {
-		level, err := s.accessLevel(ctx, f, submitter)
-		if err != nil {
-			return err
-		}
-		if shareRank(level) == 0 {
-			return ErrDenied
-		}
-	}
-	if submitter == "" && !f.PublicEnabled {
-		return ErrNotFound
 	}
 	fields, err := s.loadFields(ctx, s.db, f.ID, false)
 	if err != nil {
@@ -1244,7 +1272,9 @@ func (s *Service) Submit(ctx context.Context, formID int64, submitter, ip string
 	}
 	if submitter != "" && f.LimitOneUser {
 		var n int64
-		if err := s.db.GetContext(ctx, &n, `SELECT count(*) FROM form_submissions WHERE form_id = $1 AND submitted_by = $2`, f.ID, submitter); err != nil {
+		if err := s.db.GetContext(ctx, &n, `
+			SELECT count(*) FROM form_submissions
+			WHERE form_id = $1 AND link_id = $2 AND submitted_by = $3`, f.ID, link.ID, submitter); err != nil {
 			return err
 		}
 		if n > 0 {
@@ -1253,7 +1283,9 @@ func (s *Service) Submit(ctx context.Context, formID int64, submitter, ip string
 	}
 	if submitter == "" && f.IPLimit > 0 {
 		var n int64
-		if err := s.db.GetContext(ctx, &n, `SELECT count(*) FROM form_submissions WHERE form_id = $1 AND submitted_by = '' AND ip = $2`, f.ID, ip); err != nil {
+		if err := s.db.GetContext(ctx, &n, `
+			SELECT count(*) FROM form_submissions
+			WHERE form_id = $1 AND link_id = $2 AND submitted_by = '' AND ip = $3`, f.ID, link.ID, ip); err != nil {
 			return err
 		}
 		if n >= int64(f.IPLimit) {
@@ -1273,12 +1305,12 @@ func (s *Service) Submit(ctx context.Context, formID int64, submitter, ip string
 	}
 	var subID int64
 	err = s.db.QueryRowxContext(ctx, `
-		INSERT INTO form_submissions (form_id, submitted_by, ip, data)
-		VALUES ($1, $2, $3, $4) RETURNING id`, f.ID, submitter, ip, dataJSON).Scan(&subID)
+		INSERT INTO form_submissions (form_id, link_id, submitted_by, ip, data)
+		VALUES ($1, $2, $3, $4, $5) RETURNING id`, f.ID, link.ID, submitter, ip, dataJSON).Scan(&subID)
 	if err != nil {
 		return fmt.Errorf("forms: storing submission: %w", err)
 	}
-	if err := s.regenerateOutputLocked(ctx, &f); err != nil {
+	if err := s.regenerateLinkOutput(ctx, &link); err != nil {
 		_, _ = s.db.ExecContext(ctx, `DELETE FROM form_submissions WHERE id = $1`, subID)
 		return err
 	}
@@ -1523,15 +1555,184 @@ func validateValue(f Field, raw any) (any, bool, error) {
 
 // regenerateOutputLocked rewrites the whole output file from the current
 // columns and submissions. The caller must hold the form lock or be in Create.
-func (s *Service) regenerateOutputLocked(ctx context.Context, f *Form) error {
-	fields, err := s.loadFields(ctx, s.db, f.ID, true)
+// CreateLink adds one collection link ("run") to a form and creates its target
+// file with the header row, so the destination exists in Files from the start.
+func (s *Service) CreateLink(ctx context.Context, actor string, formID int64, in LinkInput) (Form, error) {
+	actor = strings.ToLower(strings.TrimSpace(actor))
+	f, err := s.loadForm(ctx, s.db, `id = $1`, formID)
+	if err != nil {
+		return Form{}, err
+	}
+	level, err := s.accessLevel(ctx, f, actor)
+	if err != nil {
+		return Form{}, err
+	}
+	if level != "owner" && shareRank(level) < shareRank(ShareManage) {
+		return Form{}, ErrDenied
+	}
+	label := strings.Join(strings.Fields(in.Label), " ")
+	if len([]rune(label)) > 200 {
+		return Form{}, fmt.Errorf("%w: the link label is too long", ErrInvalid)
+	}
+	audience := strings.ToLower(strings.TrimSpace(in.Audience))
+	if audience == "" {
+		audience = LinkAudienceAnyone
+	}
+	if !validAudience(audience) {
+		return Form{}, fmt.Errorf("%w: the audience must be anyone or internal", ErrInvalid)
+	}
+	format, err := normaliseFormat(in.Format)
+	if err != nil {
+		return Form{}, err
+	}
+	name, err := normaliseOutputName(in.TargetName, format)
+	if err != nil {
+		return Form{}, err
+	}
+	if in.TargetFolderID <= 0 {
+		return Form{}, fmt.Errorf("%w: choose a folder in Files for the link's target file", ErrInvalid)
+	}
+	if s.drive == nil {
+		return Form{}, errors.New("forms: drive is not configured")
+	}
+	if err := s.drive.RequireWrite(ctx, actor, in.TargetFolderID); err != nil {
+		return Form{}, fmt.Errorf("%w: the target folder is not writable", ErrDenied)
+	}
+	if _, err := s.drive.LookupByName(ctx, in.TargetFolderID, name); err == nil {
+		return Form{}, fmt.Errorf("%w: a file named %q already exists in that folder", ErrConflict, name)
+	} else if !errors.Is(err, files.ErrNotFound) {
+		return Form{}, err
+	}
+	lock := s.formLock(formID)
+	lock.Lock()
+	defer lock.Unlock()
+	token, err := randomToken()
+	if err != nil {
+		return Form{}, err
+	}
+	var linkID int64
+	err = store.InTx(ctx, s.db, func(tx *sqlx.Tx) error {
+		var n int
+		if err := tx.GetContext(ctx, &n, `SELECT count(*) FROM form_links WHERE form_id = $1`, formID); err != nil {
+			return err
+		}
+		if n >= MaxLinksPerForm {
+			return fmt.Errorf("%w: this form already has %d links (the limit is %d)", ErrLimit, n, MaxLinksPerForm)
+		}
+		return tx.QueryRowxContext(ctx, `
+			INSERT INTO form_links (form_id, token, label, audience, target_folder_id, target_name, format, created_by)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+			formID, token, label, audience, in.TargetFolderID, name, format, actor).Scan(&linkID)
+	})
+	if err != nil {
+		return Form{}, fmt.Errorf("forms: creating link: %w", err)
+	}
+	link := FormLink{
+		ID: linkID, FormID: formID, Token: token, Label: label, Audience: audience,
+		TargetFolderID: in.TargetFolderID, TargetName: name, Format: format, CreatedBy: actor,
+	}
+	if err := s.regenerateLinkOutput(ctx, &link); err != nil {
+		_, _ = s.db.ExecContext(ctx, `DELETE FROM form_links WHERE id = $1`, linkID)
+		return Form{}, err
+	}
+	f, err = s.loadForm(ctx, s.db, `id = $1`, formID)
+	if err != nil {
+		return Form{}, err
+	}
+	return s.view(ctx, f, actor)
+}
+
+// DeleteLink removes one collection link. The responses it collected stay in
+// the database but no longer belong to any link's target file.
+func (s *Service) DeleteLink(ctx context.Context, actor string, formID, linkID int64) (Form, error) {
+	actor = strings.ToLower(strings.TrimSpace(actor))
+	f, err := s.loadForm(ctx, s.db, `id = $1`, formID)
+	if err != nil {
+		return Form{}, err
+	}
+	level, err := s.accessLevel(ctx, f, actor)
+	if err != nil {
+		return Form{}, err
+	}
+	if level != "owner" && shareRank(level) < shareRank(ShareManage) {
+		return Form{}, ErrDenied
+	}
+	res, err := s.db.ExecContext(ctx, `DELETE FROM form_links WHERE id = $1 AND form_id = $2`, linkID, formID)
+	if err != nil {
+		return Form{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return Form{}, ErrNotFound
+	}
+	return s.GetFor(ctx, formID, actor)
+}
+
+// regenerateAllLinkOutputs rewrites every link target of a form, used after
+// field edits change the columns.
+func (s *Service) regenerateAllLinkOutputs(ctx context.Context, formID int64) error {
+	links, err := s.loadLinks(ctx, s.db, formID)
 	if err != nil {
 		return err
 	}
-	subs, err := s.loadSubmissions(ctx, s.db, f.ID)
+	for i := range links {
+		if err := s.regenerateLinkOutput(ctx, &links[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// regenerateLinkOutput rewrites one link's target file from the responses its
+// link collected.
+func (s *Service) regenerateLinkOutput(ctx context.Context, link *FormLink) error {
+	fields, err := s.loadFields(ctx, s.db, link.FormID, true)
 	if err != nil {
 		return err
 	}
+	subs, err := s.loadLinkSubmissions(ctx, s.db, link.FormID, link.ID)
+	if err != nil {
+		return err
+	}
+	fileID, err := s.writeOutput(ctx, link.CreatedBy, link.TargetFolderID, link.TargetFileID,
+		link.TargetName, link.Format, outputColumns(fields), outputRows(fields, subs))
+	if err != nil {
+		return err
+	}
+	if fileID != link.TargetFileID {
+		if _, err := s.db.ExecContext(ctx, `UPDATE form_links SET target_file_id=$2 WHERE id=$1`, link.ID, fileID); err != nil {
+			return err
+		}
+		link.TargetFileID = fileID
+	}
+	return nil
+}
+
+func (s *Service) loadLinkSubmissions(ctx context.Context, q store.Querier, formID, linkID int64) ([]Submission, error) {
+	rows, err := q.QueryxContext(ctx, `
+		SELECT id, submitted_by::text, ip, data, created_at
+		FROM form_submissions WHERE form_id = $1 AND link_id = $2 ORDER BY id ASC`, formID, linkID)
+	if err != nil {
+		return nil, fmt.Errorf("forms: loading link submissions: %w", err)
+	}
+	defer rows.Close()
+	out := make([]Submission, 0)
+	for rows.Next() {
+		var sub Submission
+		var raw []byte
+		if err := rows.Scan(&sub.ID, &sub.SubmittedBy, &sub.IP, &raw, &sub.CreatedAt); err != nil {
+			return nil, err
+		}
+		sub.Data = map[string]any{}
+		if len(raw) > 0 {
+			_ = jsonUnmarshal(raw, &sub.Data)
+		}
+		out = append(out, sub)
+	}
+	return out, rows.Err()
+}
+
+// outputRows flattens submissions into the cell strings of the target file.
+func outputRows(fields []Field, subs []Submission) [][]string {
 	columns := outputColumns(fields)
 	rows := make([][]string, 0, len(subs))
 	for _, sub := range subs {
@@ -1552,46 +1753,46 @@ func (s *Service) regenerateOutputLocked(ctx context.Context, f *Form) error {
 		}
 		rows = append(rows, row)
 	}
+	return rows
+}
+
+// writeOutput renders and stores the target file, creating or replacing it in
+// the chosen folder, and returns the file id it ended up in.
+func (s *Service) writeOutput(ctx context.Context, actor string, folderID, fileID int64, name, format string, columns []outputColumn, rows [][]string) (int64, error) {
 	var data []byte
 	var mime string
-	if f.Format == "csv" {
+	var err error
+	if format == "csv" {
 		data, mime, err = renderCSV(columns, rows)
 	} else {
 		data, mime, err = renderXLSX(columns, rows)
 	}
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if s.drive == nil {
-		return errors.New("forms: drive is not configured")
+		return 0, errors.New("forms: drive is not configured")
 	}
-	if f.OutputFileID != 0 {
-		if _, rerr := s.drive.Replace(ctx, f.Owner, f.OutputFileID, mime, data, nil); rerr == nil {
-			return nil
+	if fileID != 0 {
+		if _, rerr := s.drive.Replace(ctx, actor, fileID, mime, data, nil); rerr == nil {
+			return fileID, nil
 		} else if !errors.Is(rerr, files.ErrNotFound) && !errors.Is(rerr, files.ErrDenied) {
-			return rerr
+			return 0, rerr
 		}
 	}
-	// The output file was moved/trashed or never existed: create it (or
+	// The target file was moved/trashed or never existed: create it (or
 	// replace an existing same-named file) in the chosen folder.
-	if existing, lerr := s.drive.LookupByName(ctx, f.TargetFolderID, f.OutputName); lerr == nil {
-		nf, rerr := s.drive.Replace(ctx, f.Owner, existing.ID, mime, data, nil)
-		if rerr != nil {
-			return rerr
+	if existing, lerr := s.drive.LookupByName(ctx, folderID, name); lerr == nil {
+		if _, rerr := s.drive.Replace(ctx, actor, existing.ID, mime, data, nil); rerr != nil {
+			return 0, rerr
 		}
-		_, err = s.db.ExecContext(ctx, `UPDATE forms SET output_file_id=$2 WHERE id=$1`, f.ID, nf.ID)
-		f.OutputFileID = nf.ID
-		return err
+		return existing.ID, nil
 	}
-	nf, err := s.drive.Upload(ctx, f.Owner, f.TargetFolderID, f.OutputName, mime, data)
+	nf, err := s.drive.Upload(ctx, actor, folderID, name, mime, data)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE forms SET output_file_id=$2 WHERE id=$1`, f.ID, nf.ID); err != nil {
-		return err
-	}
-	f.OutputFileID = nf.ID
-	return nil
+	return nf.ID, nil
 }
 
 type outputColumn struct {

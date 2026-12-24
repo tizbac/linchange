@@ -2716,44 +2716,7 @@ carol@outside.example</source>
         </context-group>
       
         <target>Ty: <x id="INTERPOLATION" equiv-text="{{ answer(m.myPartStat) }}"/></target>
-      </trans-unit>
-      <trans-unit id="meetings.pageSummary" datatype="html">
-        <source> <x id="INTERPOLATION" equiv-text="{{ total() }}"/> meetings · page <x id="INTERPOLATION_1" equiv-text="{{ page() + 1 }}"/> of <x id="INTERPOLATION_2" equiv-text="{{ pageCount() }}"/> </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/meetings/meetings.component.ts</context>
-          <context context-type="linenumber">367,368</context>
-        </context-group>
-      
-        <target><x id="INTERPOLATION" equiv-text="{{ total() }}"/> spotkań · strona <x id="INTERPOLATION_1" equiv-text="{{ page() + 1 }}"/> z <x id="INTERPOLATION_2" equiv-text="{{ pageCount() }}"/></target>
-      </trans-unit>
-      <trans-unit id="meetings.previous" datatype="html">
-        <source> Previous </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/meetings/meetings.component.ts</context>
-          <context context-type="linenumber">377,378</context>
-        </context-group>
-      
-        <target>Poprzednia</target>
-      </trans-unit>
-      <trans-unit id="meetings.next" datatype="html">
-        <source> Next </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/meetings/meetings.component.ts</context>
-          <context context-type="linenumber">386,387</context>
-        </context-group>
-      
-        <target>Następna</target>
-      </trans-unit>
-      <trans-unit id="meetings.organiser" datatype="html">
-        <source>Organiser</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/meetings/meetings.component.ts</context>
-          <context context-type="linenumber">401</context>
-        </context-group>
-      
-        <target>Organizator</target>
-      </trans-unit>
-      <trans-unit id="meetings.guest" datatype="html">
+      </trans-unit>      <trans-unit id="meetings.guest" datatype="html">
         <source>Guest</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/meetings/meetings.component.ts</context>
@@ -5707,16 +5670,7 @@ carol@outside.example</source>
           <context context-type="linenumber">116,118</context>
         </context-group>
       
-      <target>Skrzynki</target></trans-unit>
-    <trans-unit id="mail.move-to" datatype="html">
-        <source>Move to…</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
-          <context context-type="linenumber">385,386</context>
-        </context-group>
-      
-      <target>Przenieś do…</target></trans-unit>
-    <trans-unit id="mail.name" datatype="html">
+      <target>Skrzynki</target></trans-unit>    <trans-unit id="mail.name" datatype="html">
         <source>Name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mail/mail.component.ts</context>
@@ -7677,12 +7631,7 @@ carol@outside.example</source>
       <trans-unit id="title.editForm" datatype="html">
         <source>Edit form</source>
         <target>Edytuj formularz</target>
-      </trans-unit>
-      <trans-unit id="title.fillForm" datatype="html">
-        <source>Fill form</source>
-        <target>Wypełnij formularz</target>
-      </trans-unit>
-      <trans-unit id="title.form" datatype="html">
+      </trans-unit>      <trans-unit id="title.form" datatype="html">
         <source>Form</source>
         <target>Formularz</target>
       </trans-unit>
@@ -8120,44 +8069,10 @@ carol@outside.example</source>
       <trans-unit id="formBuilder.max" datatype="html">
         <source>Max</source>
         <target>Maks</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.sharingTitle" datatype="html">
-        <source>Sharing and responses</source>
-        <target>Udostępnianie i odpowiedzi</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.outputFolder" datatype="html">
-        <source>Output folder in Files</source>
-        <target>Folder wyjściowy w Plikach</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.outputFileName" datatype="html">
-        <source>Output file name</source>
-        <target>Nazwa pliku wyjściowego</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.outputFileNamePlaceholder" datatype="html">
-        <source>form-responses.xlsx</source>
-        <target>odpowiedzi-formularza.xlsx</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.outputFormat" datatype="html">
-        <source>Output format</source>
-        <target>Format wyjściowy</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.formatXlsx" datatype="html">
-        <source>Excel workbook (.xlsx)</source>
-        <target>Skoroszyt Excela (.xlsx)</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.formatCsv" datatype="html">
+      </trans-unit>      <trans-unit id="formBuilder.formatCsv" datatype="html">
         <source>CSV (.csv)</source>
         <target>CSV (.csv)</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.outputFileLabel" datatype="html">
-        <source>Output file:</source>
-        <target>Plik wyjściowy:</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.publicLinkEnabled" datatype="html">
-        <source>Public link enabled (unauthenticated visitors must solve a captcha)</source>
-        <target>Link publiczny włączony (niezalogowani użytkownicy muszą rozwiązać captchę)</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.limitOne" datatype="html">
+      </trans-unit>      <trans-unit id="formBuilder.limitOne" datatype="html">
         <source>Limit to one submission per signed-in user (on by default)</source>
         <target>Ogranicz do jednej odpowiedzi na zalogowanego użytkownika (domyślnie włączone)</target>
       </trans-unit>
@@ -8172,12 +8087,7 @@ carol@outside.example</source>
       <trans-unit id="formBuilder.shareTitle" datatype="html">
         <source>Share with people and groups</source>
         <target>Udostępnij osobom i grupom</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.shareHint" datatype="html">
-        <source>Fill: view and submit · Edit: also change the form · Manage: also manage shares and read responses.</source>
-        <target>Wypełnianie: podgląd i wysyłanie · Edycja: może też zmieniać formularz · Zarządzanie: może też zarządzać udostępnianiem i czytać odpowiedzi.</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.shareWith" datatype="html">
+      </trans-unit>      <trans-unit id="formBuilder.shareWith" datatype="html">
         <source>Share with</source>
         <target>Udostępnij</target>
       </trans-unit>
@@ -8204,12 +8114,7 @@ carol@outside.example</source>
       <trans-unit id="formBuilder.permission" datatype="html">
         <source>Permission</source>
         <target>Uprawnienie</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.permissionFill" datatype="html">
-        <source>Fill</source>
-        <target>Wypełnianie</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.permissionEdit" datatype="html">
+      </trans-unit>      <trans-unit id="formBuilder.permissionEdit" datatype="html">
         <source>Edit</source>
         <target>Edycja</target>
       </trans-unit>
@@ -8292,12 +8197,7 @@ carol@outside.example</source>
       <trans-unit id="formBuilder.defaultSection" datatype="html">
         <source>Section</source>
         <target>Sekcja</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.chooseFolderError" datatype="html">
-        <source>Choose a folder in Files for the output file.</source>
-        <target>Wybierz folder w Plikach dla pliku wyjściowego.</target>
-      </trans-unit>
-      <trans-unit id="formBuilder.enterEmail" datatype="html">
+      </trans-unit>      <trans-unit id="formBuilder.enterEmail" datatype="html">
         <source>Enter an email address.</source>
         <target>Podaj adres e-mail.</target>
       </trans-unit>
@@ -8408,32 +8308,10 @@ carol@outside.example</source>
       <trans-unit id="formsList.edit" datatype="html">
         <source>Edit</source>
         <target>Edytuj</target>
-      </trans-unit>
-      <trans-unit id="formsList.open" datatype="html">
-        <source>Open</source>
-        <target>Otwórz</target>
-      </trans-unit>
-      <trans-unit id="formsList.outputFile" datatype="html">
-        <source>Output file</source>
-        <target>Plik wyjściowy</target>
-      </trans-unit>
-      <trans-unit id="formsList.delete" datatype="html">
+      </trans-unit>      <trans-unit id="formsList.delete" datatype="html">
         <source>Delete</source>
         <target>Usuń</target>
-      </trans-unit>
-      <trans-unit id="formsList.publicLink" datatype="html">
-        <source>Public link</source>
-        <target>Link publiczny</target>
-      </trans-unit>
-      <trans-unit id="formsList.openPublic" datatype="html">
-        <source> Open </source>
-        <target>Otwórz</target>
-      </trans-unit>
-      <trans-unit id="formsList.sharedWithMe" datatype="html">
-        <source>Shared with me</source>
-        <target>Udostępnione mi</target>
-      </trans-unit>
-      <trans-unit id="formsList.sharedEmpty" datatype="html">
+      </trans-unit>      <trans-unit id="formsList.sharedEmpty" datatype="html">
         <source>No forms have been shared with you yet.</source>
         <target>Nie udostępniono Ci jeszcze żadnych formularzy.</target>
       </trans-unit>
@@ -9164,6 +9042,89 @@ carol@outside.example</source>
       <trans-unit id="mail.newMessage" datatype="html">
         <source>New message</source>
         <target>Nowa wiadomość</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.linksTitle" datatype="html">
+        <target>Łącza i odpowiedzi</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.linksHint" datatype="html">
+        <target>Każde łącze zbiera odpowiedzi w swoim pliku. Każdy może odpowiedzieć na publiczne łącze; wewnętrzne łącze przyjmuje tylko zalogowanych użytkowników.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.linksAfterSave" datatype="html">
+        <target>Zapisz najpierw formularz, a następnie dodaj jego łącza.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.removeLink" datatype="html">
+        <target>Usuń</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.noLinks" datatype="html">
+        <target>Brak łączy. Dodaj jedno, aby zacząć zbierać odpowiedzi.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.linkLabel" datatype="html">
+        <target>Nazwa łącza (opcjonalna)</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.linkAudience" datatype="html">
+        <target>Kto może odpowiadać</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.audienceAnyone" datatype="html">
+        <target>Ktokolwiek (publiczne łącze)</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.audienceInternal" datatype="html">
+        <target>Tylko użytkownicy wewnętrzni</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.linkFolder" datatype="html">
+        <target>Folder docelowy w Plikach</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.linkFileName" datatype="html">
+        <target>Nazwa pliku docelowego</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.linkFormat" datatype="html">
+        <target>Format</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.addLink" datatype="html">
+        <target>Dodaj łącze</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.audienceInternalBadge" datatype="html">
+        <target>Wewnętrzne</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.audienceAnyoneBadge" datatype="html">
+        <target>Publiczne</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.chooseLinkFolder" datatype="html">
+        <target>Wybierz folder w Plikach dla pliku docelowego łącza.</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.shareHintLinks" datatype="html">
+        <target>Podgląd: czyta formularz · Edycja: może też zmieniać formularz · Zarządzanie: zarządza też udostępnieniami i łączy oraz czyta odpowiedzi.</target>
+      </trans-unit>
+      <trans-unit id="formFill.internalTitle" datatype="html">
+        <target>To łącze jest dla użytkowników wewnętrznych</target>
+      </trans-unit>
+      <trans-unit id="formFill.internalText" datatype="html">
+        <target>Tylko zalogowani użytkownicy tej instancji Linchange mogą odpowiadać przez wewnętrzne łącze.</target>
+      </trans-unit>
+      <trans-unit id="formFill.signIn" datatype="html">
+        <target>Zaloguj się</target>
+      </trans-unit>
+      <trans-unit id="formsList.oneLink" datatype="html">
+        <target>1 łącze</target>
+      </trans-unit>
+      <trans-unit id="formsList.nLinks" datatype="html">
+        <target><x id="PH" equiv-text="n"/> łącza</target>
+      </trans-unit>
+      <trans-unit id="formBuilder.formatXlsx" datatype="html">
+        <source>Excel workbook (.xlsx)</source>
+        <target>Skoroszyt Excela (.xlsx)</target>
+      </trans-unit>
+      <trans-unit id="formsList.sharedWithMe" datatype="html">
+        <source>Shared with me</source>
+        <target>Udostępnione mi</target>
+      </trans-unit>
+      <trans-unit id="meetings.organiser" datatype="html">
+        <source>Organiser</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/meetings/meetings.component.ts</context>
+          <context context-type="linenumber">401</context>
+        </context-group>
+      
+        <target>Organizator</target>
       </trans-unit>
     </body>
   </file>

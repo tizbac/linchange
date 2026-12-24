@@ -1461,327 +1461,320 @@
           <context context-type="linenumber">58</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="title.fillForm" datatype="html">
-        <source>Fill form</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">63</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="title.polls" datatype="html">
         <source>Polls</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">68</context>
+          <context context-type="linenumber">63</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.newPoll" datatype="html">
         <source>New poll</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">73</context>
+          <context context-type="linenumber">68</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.poll" datatype="html">
         <source>Poll</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">78</context>
+          <context context-type="linenumber">73</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.gantt" datatype="html">
         <source>Gantt Charts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">83</context>
+          <context context-type="linenumber">78</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.ganttChart" datatype="html">
         <source>Gantt chart</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">83</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">93</context>
+          <context context-type="linenumber">88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.craftEditor" datatype="html">
         <source>Craft editor</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">98</context>
+          <context context-type="linenumber">93</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.notifications" datatype="html">
         <source>Notifications</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">106</context>
+          <context context-type="linenumber">101</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.about" datatype="html">
         <source>About</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">112</context>
+          <context context-type="linenumber">107</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.form" datatype="html">
         <source>Form</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">120</context>
+          <context context-type="linenumber">115</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.mail" datatype="html">
         <source>Mail</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">130</context>
+          <context context-type="linenumber">125</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.compose" datatype="html">
         <source>Compose</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">135</context>
+          <context context-type="linenumber">130</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.rules" datatype="html">
         <source>Rules</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">140</context>
+          <context context-type="linenumber">135</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.signature" datatype="html">
         <source>Signature</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">145</context>
+          <context context-type="linenumber">140</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.import" datatype="html">
         <source>Import</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">154</context>
+          <context context-type="linenumber">149</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.importImap" datatype="html">
         <source>Import from IMAP</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">159</context>
+          <context context-type="linenumber">154</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.importPst" datatype="html">
         <source>Import from PST</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">165</context>
+          <context context-type="linenumber">160</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.calendar" datatype="html">
         <source>Calendar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">175</context>
+          <context context-type="linenumber">170</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.contacts" datatype="html">
         <source>Contacts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">181</context>
+          <context context-type="linenumber">176</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.files" datatype="html">
         <source>Files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">187</context>
+          <context context-type="linenumber">182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.meetings" datatype="html">
         <source>Meetings</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">193</context>
+          <context context-type="linenumber">188</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.ai" datatype="html">
         <source>AI</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">205</context>
+          <context context-type="linenumber">200</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">210</context>
+          <context context-type="linenumber">205</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.profile" datatype="html">
         <source>Profile</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">218</context>
+          <context context-type="linenumber">213</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.appAuth" datatype="html">
         <source>Allow a mail client</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">224</context>
+          <context context-type="linenumber">219</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.room" datatype="html">
         <source>Meeting room</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">232</context>
+          <context context-type="linenumber">227</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.meeting" datatype="html">
         <source>Meeting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">242</context>
+          <context context-type="linenumber">237</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.changePassword" datatype="html">
         <source>Change password</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">250</context>
+          <context context-type="linenumber">245</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.login" datatype="html">
         <source>Sign in</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">256</context>
+          <context context-type="linenumber">251</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.secondFactor" datatype="html">
         <source>Two-factor authentication</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">262</context>
+          <context context-type="linenumber">257</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.forgotPassword" datatype="html">
         <source>Forgot password</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">268</context>
+          <context context-type="linenumber">263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.resetPassword" datatype="html">
         <source>Reset password</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">273</context>
+          <context context-type="linenumber">268</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminOrganizations" datatype="html">
         <source>Organizations</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">284</context>
+          <context context-type="linenumber">279</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminOrganization" datatype="html">
         <source>Organization</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">291</context>
+          <context context-type="linenumber">286</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminThemes" datatype="html">
         <source>Themes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">297</context>
+          <context context-type="linenumber">292</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminDomains" datatype="html">
         <source>Domains</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">303</context>
+          <context context-type="linenumber">298</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminUsers" datatype="html">
         <source>Users</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">308</context>
+          <context context-type="linenumber">303</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminUserEdit" datatype="html">
         <source>Edit mailbox</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">314</context>
+          <context context-type="linenumber">309</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminAliases" datatype="html">
         <source>Aliases</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">319</context>
+          <context context-type="linenumber">314</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminSharedMailboxes" datatype="html">
         <source>Shared mailboxes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">325</context>
+          <context context-type="linenumber">320</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminImpersonation" datatype="html">
         <source>Impersonation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">332</context>
+          <context context-type="linenumber">327</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminQueue" datatype="html">
         <source>Outbound queue</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">338</context>
+          <context context-type="linenumber">333</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminHealth" datatype="html">
         <source>Health</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">344</context>
+          <context context-type="linenumber">339</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminAudit" datatype="html">
         <source>Audit log</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">350</context>
+          <context context-type="linenumber">345</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminPstImports" datatype="html">
         <source>PST import</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">357</context>
+          <context context-type="linenumber">352</context>
         </context-group>
       </trans-unit>
       <trans-unit id="title.adminImports" datatype="html">
         <source>Imports</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">363</context>
+          <context context-type="linenumber">358</context>
         </context-group>
       </trans-unit>
       <trans-unit id="nav.mailMenu" datatype="html">
@@ -4493,702 +4486,772 @@
         <source>← Forms</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">26,27</context>
+          <context context-type="linenumber">27,28</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.openForm" datatype="html">
         <source>Open form</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">36,38</context>
+          <context context-type="linenumber">37,39</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.saved" datatype="html">
         <source>Form saved.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">55,58</context>
+          <context context-type="linenumber">56,59</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.loading" datatype="html">
         <source>Loading form…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">59,61</context>
+          <context context-type="linenumber">60,62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.titleLabel" datatype="html">
         <source>Title</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">63,65</context>
+          <context context-type="linenumber">64,66</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.titlePlaceholder" datatype="html">
         <source>Untitled form</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">69</context>
+          <context context-type="linenumber">70</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.descriptionLabel" datatype="html">
         <source>Description</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">74,75</context>
+          <context context-type="linenumber">75,76</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.descriptionHint" datatype="html">
         <source>Rich text shown at the top of the form.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">75,76</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.descriptionPlaceholder" datatype="html">
         <source>Explain what this form is for…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">80,81</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.fields" datatype="html">
         <source>Fields</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">94,95</context>
+          <context context-type="linenumber">95,96</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.fieldsHint" datatype="html">
         <source>Added fields become new columns; deleted fields keep their old column and existing answers.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">96,98</context>
+          <context context-type="linenumber">97,99</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.addField" datatype="html">
         <source>+ Add field</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">105,107</context>
+          <context context-type="linenumber">106,108</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.addSection" datatype="html">
         <source>+ Add section</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">110,112</context>
+          <context context-type="linenumber">111,113</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.fieldName" datatype="html">
         <source>Field name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">121,122</context>
+          <context context-type="linenumber">122,123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.fieldNamePlaceholder" datatype="html">
         <source>Question or column name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">127</context>
+          <context context-type="linenumber">128</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.typeLabel" datatype="html">
         <source>Type</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">134,135</context>
+          <context context-type="linenumber">135,136</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.required" datatype="html">
         <source>Required</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">157,158</context>
+          <context context-type="linenumber">158,159</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.moveUp" datatype="html">
         <source>Move up</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">161</context>
+          <context context-type="linenumber">162</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.moveDown" datatype="html">
         <source>Move down</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">162</context>
+          <context context-type="linenumber">163</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.deleteField" datatype="html">
         <source>Delete</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">163,165</context>
+          <context context-type="linenumber">164,166</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.placeholderLabel" datatype="html">
         <source>Placeholder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">171,173</context>
+          <context context-type="linenumber">172,174</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.conditionalDisplay" datatype="html">
         <source>Conditional display</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">195,196</context>
+          <context context-type="linenumber">196,197</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.showIf" datatype="html">
         <source>Show this field only if</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">197,198</context>
+          <context context-type="linenumber">198,199</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.alwaysShow" datatype="html">
         <source>Always show</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">203,204</context>
+          <context context-type="linenumber">204,205</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.condition" datatype="html">
         <source>Condition</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">211,212</context>
+          <context context-type="linenumber">212,213</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.condChecked" datatype="html">
         <source>is checked</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">218,219</context>
+          <context context-type="linenumber">219,220</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.condUnchecked" datatype="html">
         <source>is not checked</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">219,220</context>
+          <context context-type="linenumber">220,221</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.condIncludes" datatype="html">
         <source>includes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">221,222</context>
+          <context context-type="linenumber">222,223</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.condNotIncludes" datatype="html">
         <source>does not include</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">222,223</context>
+          <context context-type="linenumber">223,224</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.condEquals" datatype="html">
         <source>equals</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">224,225</context>
+          <context context-type="linenumber">225,226</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.condNotEquals" datatype="html">
         <source>does not equal</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">225,226</context>
+          <context context-type="linenumber">226,227</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.optionLabel" datatype="html">
         <source>Option</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">230,231</context>
+          <context context-type="linenumber">231,232</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.optionsLabel" datatype="html">
         <source>Options (one per line)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">250,252</context>
+          <context context-type="linenumber">251,253</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.min" datatype="html">
         <source>Min</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">263,264</context>
+          <context context-type="linenumber">264,265</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.max" datatype="html">
         <source>Max</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">273,274</context>
+          <context context-type="linenumber">274,275</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="formBuilder.sharingTitle" datatype="html">
-        <source>Sharing and responses</source>
+      <trans-unit id="formBuilder.linksTitle" datatype="html">
+        <source>Links and responses</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">290,293</context>
+          <context context-type="linenumber">291,292</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="formBuilder.outputFolder" datatype="html">
-        <source>Output folder in Files</source>
+      <trans-unit id="formBuilder.linksHint" datatype="html">
+        <source> Each link collects answers into its own file. Anyone can answer a public link; an internal link only accepts signed-in users. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">295,297</context>
+          <context context-type="linenumber">293,296</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="formBuilder.outputFileName" datatype="html">
-        <source>Output file name</source>
+      <trans-unit id="formBuilder.linksAfterSave" datatype="html">
+        <source>Save the form first, then add its links.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">307,309</context>
+          <context context-type="linenumber">297,298</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="formBuilder.outputFileNamePlaceholder" datatype="html">
-        <source>form-responses.xlsx</source>
+      <trans-unit id="formBuilder.removeLink" datatype="html">
+        <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">312</context>
+          <context context-type="linenumber">308,310</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="formBuilder.outputFormat" datatype="html">
-        <source>Output format</source>
+      <trans-unit id="formBuilder.noLinks" datatype="html">
+        <source>No links yet. Add one to start collecting responses.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">317,319</context>
+          <context context-type="linenumber">319,321</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formBuilder.linkLabel" datatype="html">
+        <source>Link name (optional)</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
+          <context context-type="linenumber">324,325</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formBuilder.linkAudience" datatype="html">
+        <source>Who can answer</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
+          <context context-type="linenumber">328,329</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formBuilder.audienceAnyone" datatype="html">
+        <source>Anyone (public link)</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
+          <context context-type="linenumber">330,331</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formBuilder.audienceInternal" datatype="html">
+        <source>Only internal users</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
+          <context context-type="linenumber">331,333</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formBuilder.linkFolder" datatype="html">
+        <source>Target folder in Files</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
+          <context context-type="linenumber">335,336</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formBuilder.linkFileName" datatype="html">
+        <source>Target file name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
+          <context context-type="linenumber">343,344</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formBuilder.linkFormat" datatype="html">
+        <source>Format</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
+          <context context-type="linenumber">347,348</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.formatXlsx" datatype="html">
         <source>Excel workbook (.xlsx)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">323,324</context>
+          <context context-type="linenumber">349,350</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.formatCsv" datatype="html">
         <source>CSV (.csv)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">324,326</context>
+          <context context-type="linenumber">350,352</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="formBuilder.outputFileLabel" datatype="html">
-        <source>Output file:</source>
+      <trans-unit id="formBuilder.addLink" datatype="html">
+        <source>Add link</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">331,332</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="formBuilder.publicLinkEnabled" datatype="html">
-        <source>Public link enabled (unauthenticated visitors must solve a captcha)</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">352,354</context>
+          <context context-type="linenumber">353,355</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.limitOne" datatype="html">
         <source>Limit to one submission per signed-in user (on by default)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">369,371</context>
+          <context context-type="linenumber">366,368</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.ipLimit" datatype="html">
         <source>Submissions per IP for unauthenticated users</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">372,374</context>
+          <context context-type="linenumber">369,371</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.unlimited" datatype="html">
         <source>0 = unlimited</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">380,382</context>
+          <context context-type="linenumber">377,379</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.shareTitle" datatype="html">
         <source>Share with people and groups</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">387,388</context>
+          <context context-type="linenumber">384,385</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="formBuilder.shareHint" datatype="html">
-        <source>Fill: view and submit · Edit: also change the form · Manage: also manage shares and read responses.</source>
+      <trans-unit id="formBuilder.shareHintLinks" datatype="html">
+        <source>View: read the form · Edit: also change the form · Manage: also manage shares, links and read responses.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">389,391</context>
+          <context context-type="linenumber">386,388</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.shareWith" datatype="html">
         <source>Share with</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">393,395</context>
+          <context context-type="linenumber">390,392</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.localUser" datatype="html">
         <source>Local user</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">399,400</context>
+          <context context-type="linenumber">396,397</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.organizationGroup" datatype="html">
         <source>Organization group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">400,402</context>
+          <context context-type="linenumber">397,399</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.emailAddress" datatype="html">
         <source>Email address</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">405,407</context>
+          <context context-type="linenumber">402,404</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.group" datatype="html">
         <source>Group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">416,417</context>
+          <context context-type="linenumber">413,414</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.chooseGroup" datatype="html">
         <source>Choose a group…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">422,423</context>
+          <context context-type="linenumber">419,420</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.permission" datatype="html">
         <source>Permission</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">430,432</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="formBuilder.permissionFill" datatype="html">
-        <source>Fill</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">436,437</context>
+          <context context-type="linenumber">427,429</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.permissionEdit" datatype="html">
         <source>Edit</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">437,438</context>
+          <context context-type="linenumber">433,434</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.permissionManage" datatype="html">
         <source>Manage</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">438,440</context>
+          <context context-type="linenumber">434,436</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.shareButton" datatype="html">
         <source>Share</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">447,449</context>
+          <context context-type="linenumber">443,445</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.removeShare" datatype="html">
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">456,458</context>
+          <context context-type="linenumber">452,454</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.notShared" datatype="html">
         <source>Not shared with anyone yet.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">460,462</context>
+          <context context-type="linenumber">456,458</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.newForm" datatype="html">
         <source>New form</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">573</context>
+          <context context-type="linenumber">570</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.editForm" datatype="html">
         <source>Edit form</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">574</context>
+          <context context-type="linenumber">571</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.saving" datatype="html">
         <source>Saving…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">579</context>
+          <context context-type="linenumber">576</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.saveForm" datatype="html">
         <source>Save form</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">580</context>
+          <context context-type="linenumber">577</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.sectionDescription" datatype="html">
         <source>Section description</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">585</context>
+          <context context-type="linenumber">582</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.helpText" datatype="html">
         <source>Help text</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">586</context>
+          <context context-type="linenumber">583</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.untitledField" datatype="html">
         <source>Untitled field</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">589</context>
+          <context context-type="linenumber">586</context>
         </context-group>
       </trans-unit>
       <trans-unit id="forms.oneResponse" datatype="html">
         <source>1 response</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">593</context>
+          <context context-type="linenumber">590</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">192</context>
+          <context context-type="linenumber">164</context>
         </context-group>
       </trans-unit>
       <trans-unit id="forms.nResponses" datatype="html">
         <source><x id="PH" equiv-text="n"/> responses</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">594</context>
+          <context context-type="linenumber">591</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">193</context>
+          <context context-type="linenumber">165</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formsList.copy" datatype="html">
         <source>Copy</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">597</context>
+          <context context-type="linenumber">594</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">205</context>
+          <context context-type="linenumber">183</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formsList.copied" datatype="html">
         <source>Copied</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">598</context>
+          <context context-type="linenumber">595</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">206</context>
+          <context context-type="linenumber">184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.groupFallback" datatype="html">
         <source>Group</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">602</context>
+          <context context-type="linenumber">599</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.permissionManageLabel" datatype="html">
         <source>Manage</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">609</context>
+          <context context-type="linenumber">606</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.permissionEditLabel" datatype="html">
         <source>Edit</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">610</context>
+          <context context-type="linenumber">607</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.permissionFillLabel" datatype="html">
         <source>Fill</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">611</context>
+          <context context-type="linenumber">608</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.defaultSection" datatype="html">
         <source>Section</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">639</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="formBuilder.chooseFolderError" datatype="html">
-        <source>Choose a folder in Files for the output file.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">780</context>
+          <context context-type="linenumber">636</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.enterEmail" datatype="html">
         <source>Enter an email address.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">830</context>
+          <context context-type="linenumber">819</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formBuilder.chooseGroupError" datatype="html">
         <source>Choose a group.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
-          <context context-type="linenumber">833</context>
+          <context context-type="linenumber">822</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formBuilder.audienceInternalBadge" datatype="html">
+        <source>Internal</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
+          <context context-type="linenumber">849</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formBuilder.audienceAnyoneBadge" datatype="html">
+        <source>Public</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
+          <context context-type="linenumber">850</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formBuilder.chooseLinkFolder" datatype="html">
+        <source>Choose a folder in Files for the link&apos;s target file.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-builder.component.ts</context>
+          <context context-type="linenumber">859</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.badge" datatype="html">
         <source>Form</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">21,22</context>
+          <context context-type="linenumber">22,23</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.back" datatype="html">
         <source>← Forms</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">26,29</context>
+          <context context-type="linenumber">27,30</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.loading" datatype="html">
         <source>Loading form…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">30,31</context>
+          <context context-type="linenumber">31,32</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formFill.internalTitle" datatype="html">
+        <source>This link is for internal users</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
+          <context context-type="linenumber">34,35</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formFill.internalText" datatype="html">
+        <source> Only signed-in users of this Linchange instance can answer through an internal link. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
+          <context context-type="linenumber">36,38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formFill.signIn" datatype="html">
+        <source>Sign in</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
+          <context context-type="linenumber">38,40</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.recorded" datatype="html">
         <source>Response recorded</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">42,43</context>
+          <context context-type="linenumber">51,52</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.thanks" datatype="html">
         <source>Thank you for filling out this form.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">43,45</context>
+          <context context-type="linenumber">52,54</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.required" datatype="html">
         <source>required</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">68</context>
+          <context context-type="linenumber">77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.optional" datatype="html">
         <source>(optional)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">70,72</context>
+          <context context-type="linenumber">79,81</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.choose" datatype="html">
         <source>Choose…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">143,144</context>
+          <context context-type="linenumber">152,153</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.captchaTitle" datatype="html">
         <source>Verification code</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">203,204</context>
+          <context context-type="linenumber">212,213</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.captchaAlt" datatype="html">
         <source>Verification code</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">206</context>
+          <context context-type="linenumber">215</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.captchaLoading" datatype="html">
         <source>Loading…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">208,210</context>
+          <context context-type="linenumber">217,219</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.newCode" datatype="html">
         <source>New code</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">214,215</context>
+          <context context-type="linenumber">223,224</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.captchaPlaceholder" datatype="html">
         <source>Type the characters</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">226</context>
+          <context context-type="linenumber">235</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.yes" datatype="html">
         <source>Yes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">293</context>
+          <context context-type="linenumber">307</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.submitting" datatype="html">
         <source>Submitting…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">296</context>
+          <context context-type="linenumber">310</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.submit" datatype="html">
         <source>Submit</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">297</context>
+          <context context-type="linenumber">311</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formFill.enterCaptcha" datatype="html">
         <source>Enter the verification code.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/form-fill.component.ts</context>
-          <context context-type="linenumber">425</context>
+          <context context-type="linenumber">441</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formsList.back" datatype="html">
@@ -5254,123 +5317,109 @@
           <context context-type="linenumber">62,63</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="formsList.open" datatype="html">
-        <source>Open</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">68,69</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="formsList.outputFile" datatype="html">
-        <source>Output file</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">74,76</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="formsList.delete" datatype="html">
         <source>Delete</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">81,82</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="formsList.publicLink" datatype="html">
-        <source>Public link</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">87,88</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="formsList.openPublic" datatype="html">
-        <source> Open </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">97,98</context>
+          <context context-type="linenumber">69,70</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formsList.sharedWithMe" datatype="html">
         <source>Shared with me</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">108,109</context>
+          <context context-type="linenumber">80,81</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formsList.sharedEmpty" datatype="html">
         <source>No forms have been shared with you yet.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">110,112</context>
+          <context context-type="linenumber">82,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formsList.sharedBy" datatype="html">
         <source>Shared by <x id="INTERPOLATION" equiv-text="{{ f.owner }}"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">118</context>
+          <context context-type="linenumber">90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formsList.fillOut" datatype="html">
         <source>Fill out</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">129,131</context>
+          <context context-type="linenumber">101,103</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formsList.editShared" datatype="html">
         <source>Edit</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">136,138</context>
+          <context context-type="linenumber">108,110</context>
         </context-group>
       </trans-unit>
       <trans-unit id="formsList.deleteConfirm" datatype="html">
         <source>Delete &quot;<x id="PH" equiv-text="f.title"/>&quot; and its submissions? The output file in Files stays.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">175</context>
+          <context context-type="linenumber">147</context>
         </context-group>
       </trans-unit>
       <trans-unit id="forms.oneField" datatype="html">
         <source>1 field</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">186</context>
+          <context context-type="linenumber">158</context>
         </context-group>
       </trans-unit>
       <trans-unit id="forms.nFields" datatype="html">
         <source><x id="PH" equiv-text="n"/> fields</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">187</context>
+          <context context-type="linenumber">159</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formsList.oneLink" datatype="html">
+        <source>1 link</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
+          <context context-type="linenumber">170</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="formsList.nLinks" datatype="html">
+        <source><x id="PH" equiv-text="n"/> links</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
+          <context context-type="linenumber">171</context>
         </context-group>
       </trans-unit>
       <trans-unit id="forms.accessOwner" datatype="html">
         <source>Owner</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">198</context>
+          <context context-type="linenumber">176</context>
         </context-group>
       </trans-unit>
       <trans-unit id="forms.accessManage" datatype="html">
         <source>Manage</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">199</context>
+          <context context-type="linenumber">177</context>
         </context-group>
       </trans-unit>
       <trans-unit id="forms.accessEdit" datatype="html">
         <source>Edit</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">200</context>
+          <context context-type="linenumber">178</context>
         </context-group>
       </trans-unit>
       <trans-unit id="forms.accessFill" datatype="html">
         <source>Fill</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/forms/forms-list.component.ts</context>
-          <context context-type="linenumber">201</context>
+          <context context-type="linenumber">179</context>
         </context-group>
       </trans-unit>
       <trans-unit id="gantt.backFiles" datatype="html">

@@ -16,7 +16,8 @@ func (s *Server) mountForms(r chi.Router) {
 	r.Route("/forms", func(r chi.Router) {
 		// Public link routes are deliberately outside requireAuth: an external
 		// respondent has no account. The capability token, captcha and per-IP
-		// limit are the gate.
+		// limit are the gate. Only "anyone" links resolve here; an internal
+		// link answers 403 so the fill page can offer a sign-in instead.
 		r.Get("/public/{token}", s.handlePublicForm)
 		r.Get("/public/{token}/captcha", s.handlePublicFormCaptcha)
 		r.Post("/public/{token}/submit", s.handlePublicFormSubmit)
@@ -27,13 +28,18 @@ func (s *Server) mountForms(r chi.Router) {
 			r.Get("/", s.handleListForms)
 			r.Post("/", s.handleCreateForm)
 			r.Get("/folders", s.handleFormFolders)
+			// A signed-in user resolves any link (internal links are only
+			// reachable this way) and submits through it.
+			r.Get("/links/{token}", s.handleGetLink)
+			r.Post("/links/{token}/submit", s.handleLinkSubmitAuth)
 			r.Get("/{id}", s.handleGetForm)
 			r.Put("/{id}", s.handleUpdateForm)
 			r.Delete("/{id}", s.handleDeleteForm)
+			r.Post("/{id}/links", s.handleCreateFormLink)
+			r.Delete("/{id}/links/{linkID}", s.handleDeleteFormLink)
 			r.Post("/{id}/shares", s.handleAddFormShare)
 			r.Delete("/{id}/shares/{shareID}", s.handleRemoveFormShare)
 			r.Get("/{id}/submissions", s.handleFormSubmissions)
-			r.Post("/{id}/submit", s.handleFormSubmitAuth)
 		})
 	})
 }
@@ -92,23 +98,15 @@ func (s *Server) handleFormFolders(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleCreateForm(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Title          string             `json:"title"`
-		Description    string             `json:"description"`
-		TargetFolderID int64              `json:"targetFolderId"`
-		OutputName     string             `json:"outputName"`
-		Format         string             `json:"format"`
-		PublicEnabled  *bool              `json:"publicEnabled"`
-		LimitOneUser   *bool              `json:"limitOnePerUser"`
-		IPLimit        *int               `json:"ipLimit"`
-		Fields         []forms.FieldInput `json:"fields"`
+		Title        string             `json:"title"`
+		Description  string             `json:"description"`
+		LimitOneUser *bool              `json:"limitOnePerUser"`
+		IPLimit      *int               `json:"ipLimit"`
+		Fields       []forms.FieldInput `json:"fields"`
 	}
 	if err := decodeFormBody(w, r, &in); err != nil {
 		s.writeError(w, http.StatusBadRequest, "malformed request")
 		return
-	}
-	publicEnabled := true
-	if in.PublicEnabled != nil {
-		publicEnabled = *in.PublicEnabled
 	}
 	limitOne := true
 	if in.LimitOneUser != nil {
@@ -120,8 +118,7 @@ func (s *Server) handleCreateForm(w http.ResponseWriter, r *http.Request) {
 	}
 	f, err := s.forms.Create(r.Context(), Principal(r.Context()).Address, forms.CreateInput{
 		Title: in.Title, Description: in.Description,
-		TargetFolderID: in.TargetFolderID, OutputName: in.OutputName, Format: in.Format,
-		PublicEnabled: publicEnabled, LimitOneUser: limitOne, IPLimit: ipLimit,
+		LimitOneUser: limitOne, IPLimit: ipLimit,
 		Fields: in.Fields,
 	})
 	if err != nil {
@@ -152,12 +149,11 @@ func (s *Server) handleUpdateForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Title         string             `json:"title"`
-		Description   string             `json:"description"`
-		PublicEnabled *bool              `json:"publicEnabled"`
-		LimitOneUser  *bool              `json:"limitOnePerUser"`
-		IPLimit       *int               `json:"ipLimit"`
-		Fields        []forms.FieldInput `json:"fields"`
+		Title        string             `json:"title"`
+		Description  string             `json:"description"`
+		LimitOneUser *bool              `json:"limitOnePerUser"`
+		IPLimit      *int               `json:"ipLimit"`
+		Fields       []forms.FieldInput `json:"fields"`
 	}
 	if err := decodeFormBody(w, r, &in); err != nil {
 		s.writeError(w, http.StatusBadRequest, "malformed request")
@@ -165,7 +161,7 @@ func (s *Server) handleUpdateForm(w http.ResponseWriter, r *http.Request) {
 	}
 	f, err := s.forms.Update(r.Context(), Principal(r.Context()).Address, id, forms.UpdateInput{
 		Title: in.Title, Description: in.Description,
-		PublicEnabled: in.PublicEnabled, LimitOneUser: in.LimitOneUser, IPLimit: in.IPLimit,
+		LimitOneUser: in.LimitOneUser, IPLimit: in.IPLimit,
 		Fields: in.Fields,
 	})
 	if err != nil {
@@ -246,12 +242,68 @@ func (s *Server) handleFormSubmissions(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusOK, map[string]any{"submissions": subs})
 }
 
-func (s *Server) handleFormSubmitAuth(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleCreateFormLink(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r, "id")
 	if !ok {
 		s.writeError(w, http.StatusBadRequest, "invalid form id")
 		return
 	}
+	var in struct {
+		Label          string `json:"label"`
+		Audience       string `json:"audience"`
+		TargetFolderID int64  `json:"targetFolderId"`
+		TargetName     string `json:"targetName"`
+		Format         string `json:"format"`
+	}
+	if err := decodeFormBody(w, r, &in); err != nil {
+		s.writeError(w, http.StatusBadRequest, "malformed request")
+		return
+	}
+	f, err := s.forms.CreateLink(r.Context(), Principal(r.Context()).Address, id, forms.LinkInput{
+		Label: in.Label, Audience: in.Audience,
+		TargetFolderID: in.TargetFolderID, TargetName: in.TargetName, Format: in.Format,
+	})
+	if err != nil {
+		s.writeFormError(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, f)
+}
+
+func (s *Server) handleDeleteFormLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid form id")
+		return
+	}
+	linkID, ok := pathID(r, "linkID")
+	if !ok {
+		s.writeError(w, http.StatusBadRequest, "invalid link id")
+		return
+	}
+	f, err := s.forms.DeleteLink(r.Context(), Principal(r.Context()).Address, id, linkID)
+	if err != nil {
+		s.writeFormError(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, f)
+}
+
+// handleGetLink resolves a link for a signed-in user, including internal links
+// that anonymous visitors cannot see.
+func (s *Server) handleGetLink(w http.ResponseWriter, r *http.Request) {
+	f, err := s.forms.GetLinkForUser(r.Context(), chi.URLParam(r, "token"))
+	if err != nil {
+		s.writeFormError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.writeJSON(w, http.StatusOK, f)
+}
+
+// handleLinkSubmitAuth records a signed-in response through a link of either
+// audience.
+func (s *Server) handleLinkSubmitAuth(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Answers map[string]any `json:"answers"`
 	}
@@ -262,8 +314,8 @@ func (s *Server) handleFormSubmitAuth(w http.ResponseWriter, r *http.Request) {
 	if in.Answers == nil {
 		in.Answers = map[string]any{}
 	}
-	if err := s.forms.SubmitAuth(r.Context(), id, Principal(r.Context()).Address,
-		clientIP(r).String(), in.Answers); err != nil {
+	if err := s.forms.SubmitLinkAuth(r.Context(), chi.URLParam(r, "token"),
+		Principal(r.Context()).Address, clientIP(r).String(), in.Answers); err != nil {
 		s.writeFormError(w, err)
 		return
 	}

@@ -51,7 +51,7 @@ import { errorMessage } from '../core/http-error';
                     <p class="mt-0.5 break-words text-xs text-slate-500">
                       {{ fieldCount(f.fields.length) }} ·
                       {{ responseCount(f.submissionCount ?? 0) }} ·
-                      {{ (f.format ?? 'xlsx').toUpperCase() }} · {{ f.outputName }}
+                      {{ linkCount(f.links?.length ?? 0) }}
                     </p>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
@@ -60,18 +60,6 @@ import { errorMessage } from '../core/http-error';
                       class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
                       <span i18n="@@formsList.edit">Edit</span>
-                    </a>
-                    <a
-                      [routerLink]="['/apps/forms', f.id, 'fill']"
-                      class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      <span i18n="@@formsList.open">Open</span>
-                    </a>
-                    <a
-                      routerLink="/files"
-                      class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      <span i18n="@@formsList.outputFile">Output file</span>
                     </a>
                     <button
                       type="button"
@@ -82,22 +70,6 @@ import { errorMessage } from '../core/http-error';
                     </button>
                   </div>
                 </div>
-                @if (f.publicEnabled && f.publicUrl) {
-                  <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2">
-                    <span class="text-xs font-medium text-slate-500" i18n="@@formsList.publicLink">Public link</span>
-                    <code class="min-w-0 flex-1 truncate text-xs text-slate-700">{{ f.publicUrl }}</code>
-                    <button
-                      type="button"
-                      (click)="copy(f.publicUrl)"
-                      class="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      {{ copied() === f.publicUrl ? copiedLabel() : copyLabel() }}
-                    </button>
-                    <a [href]="f.publicUrl" target="_blank" rel="noopener" class="text-xs font-medium text-brand-700 hover:underline" i18n="@@formsList.openPublic">
-                      Open
-                    </a>
-                  </div>
-                }
               </article>
             }
           </div>
@@ -191,6 +163,12 @@ export class FormsListComponent implements OnInit {
     return n === 1
       ? $localize`:@@forms.oneResponse:1 response`
       : $localize`:@@forms.nResponses:${n} responses`;
+  }
+
+  protected linkCount(n: number): string {
+    return n === 1
+      ? $localize`:@@formsList.oneLink:1 link`
+      : $localize`:@@formsList.nLinks:${n} links`;
   }
 
   protected accessLabel(level?: string): string {

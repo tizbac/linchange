@@ -19,7 +19,20 @@ function solveCaptcha(dataUrl: string): string {
   return [...svg.matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((m) => m[1]).join('');
 }
 
-test('forms: build, share, public fill with captcha, output file', async ({ browser }) => {
+// Adds one collection link from the builder and returns its URL.
+async function addLink(page: Page, opts: { label: string; audience: string; name: string; format: string }): Promise<string> {
+  await page.getByLabel('Link name (optional)').fill(opts.label);
+  await page.getByLabel('Who can answer').selectOption(opts.audience);
+  await page.getByPlaceholder('responses.xlsx').fill(opts.name);
+  await page.locator('select').filter({ hasText: 'Excel workbook' }).selectOption(opts.format);
+  await page.getByRole('button', { name: 'Add link' }).click();
+  // Wait for the new row so the URL read below picks the link just created.
+  await expect(page.getByText(`${opts.name}.${opts.format}`)).toBeVisible();
+  const url = await page.getByTestId('form-link-url').last().innerText();
+  return url.trim();
+}
+
+test('forms: build, links with audiences, captcha fill and per-link output files', async ({ browser }) => {
   const title = `E2E form ${RUN}`;
   const owner = await browser.newPage();
   await signIn(owner, USER);
@@ -40,30 +53,34 @@ test('forms: build, share, public fill with captcha, output file', async ({ brow
   await second.getByPlaceholder('Question or column name').fill('Subscribe');
   await second.locator('select').selectOption('checkbox');
 
-  await owner.getByPlaceholder('form-responses.xlsx').fill('e2e-registrations');
-  await owner.locator('select').filter({ hasText: 'Excel workbook' }).selectOption('csv');
   await owner.getByRole('button', { name: 'Save form' }).click();
   await owner.waitForURL(/\/apps\/forms\/\d+$/);
-  await expect(owner.getByText('e2e-registrations.csv')).toBeVisible();
-  const publicUrl = (await owner.locator('code').first().innerText()).trim();
+
+  // Two links: a public run and an internal run, each with its own target.
+  const publicUrl = await addLink(owner, { label: 'Public run', audience: 'anyone', name: `e2e-registrations-${RUN}`, format: 'csv' });
   expect(publicUrl).toContain('/forms/');
+  const internalUrl = await addLink(owner, { label: 'Staff run', audience: 'internal', name: `e2e-staff-${RUN}`, format: 'csv' });
+  await expect(owner.getByText(`e2e-registrations-${RUN}.csv`)).toBeVisible();
+  await expect(owner.getByText(`e2e-staff-${RUN}.csv`)).toBeVisible();
 
-  // Share with the local guest as fill.
-  await owner.getByPlaceholder('person@example.com').fill(GUEST);
-  await owner.getByRole('button', { name: 'Share', exact: true }).click();
-  await expect(owner.getByText(GUEST)).toBeVisible();
+  // An anonymous visitor on an internal link is offered a sign-in, not the form.
+  const stranger = await browser.newPage();
+  await stranger.goto(internalUrl);
+  await expect(stranger.getByRole('heading', { name: 'This link is for internal users' })).toBeVisible();
+  await expect(stranger.getByRole('heading', { name: title })).toHaveCount(0);
+  await stranger.close();
 
-  // Guest fills it signed in (no captcha).
+  // A signed-in user answers the internal link without a captcha.
   const guest = await browser.newPage();
   await signIn(guest, GUEST);
-  await guest.goto('/apps/forms');
-  await expect(guest.getByText(title)).toBeVisible();
-  await guest.getByRole('link', { name: 'Fill out' }).click();
+  await guest.goto(internalUrl);
+  await expect(guest.getByRole('heading', { name: title })).toBeVisible();
   await guest.getByLabel(/Your name/).fill('Guest Person');
   await guest.getByRole('button', { name: 'Submit' }).click();
   await expect(guest.getByText('Response recorded')).toBeVisible();
+  await guest.close();
 
-  // External visitor uses the public link with captcha.
+  // An external visitor uses the public link with a captcha.
   const anon = await browser.newPage();
   await anon.goto(publicUrl);
   await expect(anon.getByRole('heading', { name: title })).toBeVisible();
@@ -74,28 +91,33 @@ test('forms: build, share, public fill with captcha, output file', async ({ brow
   await anon.getByPlaceholder('Type the characters').fill(code);
   await anon.getByRole('button', { name: 'Submit' }).click();
   await expect(anon.getByText('Response recorded')).toBeVisible();
+  await anon.close();
 
-  // Output file download contains both rows.
+  // Each link's target file only holds the responses it collected.
   await owner.reload();
-  const fileHref = await owner.getByRole('link', { name: 'e2e-registrations.csv' }).getAttribute('href');
-  expect(fileHref).toContain('/api/v1/files/files/');
   const login = await owner.request.post('/api/v1/auth/login', { data: { login: USER, password: PASS } });
   const loginBody = await login.json();
-  const res = await owner.request.get(fileHref!, {
-    headers: { Authorization: `Bearer ${loginBody.access_token}` },
-  });
-  expect(res.ok()).toBeTruthy();
-  const csv = await res.text();
-  expect(csv).toContain('Your name');
-  expect(csv).toContain('Guest Person');
-  expect(csv).toContain('External Person');
+  const download = async (name: string): Promise<string> => {
+    const href = await owner.getByRole('link', { name: `${name}.csv` }).getAttribute('href');
+    expect(href).toContain('/api/v1/files/files/');
+    const res = await owner.request.get(href!, {
+      headers: { Authorization: `Bearer ${loginBody.access_token}` },
+    });
+    expect(res.ok()).toBeTruthy();
+    return res.text();
+  };
+  const publicCsv = await download(`e2e-registrations-${RUN}`);
+  expect(publicCsv).toContain('Your name');
+  expect(publicCsv).toContain('External Person');
+  expect(publicCsv).not.toContain('Guest Person');
+  const staffCsv = await download(`e2e-staff-${RUN}`);
+  expect(staffCsv).toContain('Guest Person');
+  expect(staffCsv).not.toContain('External Person');
 
   await owner.close();
-  await guest.close();
-  await anon.close();
 });
 
-test('forms: sections and conditional fields', async ({ browser }) => {
+test('forms: sections and conditional fields follow the link', async ({ browser }) => {
   const title = `E2E conditional ${Date.now().toString(36)}`;
   const page = await browser.newPage();
   await signIn(page, USER);
@@ -116,7 +138,10 @@ test('forms: sections and conditional fields', async ({ browser }) => {
 
   await page.getByRole('button', { name: 'Save form' }).click();
   await page.waitForURL(/\/apps\/forms\/\d+$/);
-  await page.getByRole('link', { name: 'Open form' }).click();
+  const url = await addLink(page, { label: 'Run', audience: 'internal', name: `e2e-conditional-${Date.now().toString(36)}`, format: 'csv' });
+
+  // The fill page hides conditional fields until their condition is met.
+  await page.goto(url);
   await expect(page.getByText('Company name')).toHaveCount(0);
   await expect(page.getByText('Company section')).toHaveCount(0);
 

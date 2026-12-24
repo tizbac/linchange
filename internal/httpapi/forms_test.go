@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/linchange/linchange/internal/auth/captcha"
 	"github.com/linchange/linchange/internal/httpapi"
@@ -59,7 +58,31 @@ func postFormPublicWithIP(t *testing.T, srv *httpapi.Server, path string, body m
 	return rr
 }
 
-func TestFormsLifecycleSharingFieldsAndPublicLink(t *testing.T) {
+// createFormLink adds one collection link to a form and returns the form as
+// the API sees it, so the caller can pick the link out by audience or label.
+func createFormLink(t *testing.T, srv *httpapi.Server, formID int64, body map[string]any, headers map[string]string) map[string]any {
+	t.Helper()
+	code, form := do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/%d/links", formID), body, headers)
+	if code != http.StatusOK {
+		t.Fatalf("creating link = %d %v", code, form)
+	}
+	return form
+}
+
+func linkByName(t *testing.T, form map[string]any, label string) map[string]any {
+	t.Helper()
+	links, _ := form["links"].([]any)
+	for _, raw := range links {
+		l, _ := raw.(map[string]any)
+		if str(l, "label") == label {
+			return l
+		}
+	}
+	t.Fatalf("link %q not found in %v", label, form["links"])
+	return nil
+}
+
+func TestFormsLifecycleSharingFieldsAndLinks(t *testing.T) {
 	db := testMigratedDB(t)
 	srv := newServer(t, db)
 	_, admin := seedAdmin(t, srv, db)
@@ -88,20 +111,17 @@ func TestFormsLifecycleSharingFieldsAndPublicLink(t *testing.T) {
 		t.Fatalf("adding bob to group = %d", code)
 	}
 
-	// Alice's drive root is the target folder.
+	// Alice's drive root holds the links' target files.
 	code, home := do(t, srv, http.MethodGet, "/api/v1/files/", nil, alice)
 	if code != http.StatusOK {
 		t.Fatalf("drive home = %d %v", code, home)
 	}
 	rootID := num(home["folder"].(map[string]any), "id")
 
-	// Creating a form creates the output file with headers immediately.
+	// A form on its own carries no output file: links do.
 	code, created := do(t, srv, http.MethodPost, "/api/v1/forms", map[string]any{
-		"title":          "Registration",
-		"description":    "<p>Tell us about <strong>you</strong>.</p>",
-		"targetFolderId": rootID,
-		"outputName":     "registrations",
-		"format":         "csv",
+		"title":       "Registration",
+		"description": "<p>Tell us about <strong>you</strong>.</p>",
 		"fields": []map[string]any{
 			{"name": "Full name", "type": "short_text", "required": true},
 			{"name": "Email", "type": "email", "required": false},
@@ -115,23 +135,33 @@ func TestFormsLifecycleSharingFieldsAndPublicLink(t *testing.T) {
 		t.Fatalf("creating form = %d %v", code, created)
 	}
 	formID := num(created, "id")
-	token := str(created, "publicToken")
-	outputFileID := num(created, "outputFileId")
-	if formID == 0 || token == "" || outputFileID == 0 {
-		t.Fatalf("created form lacks id/token/output file: %v", created)
-	}
-	if !strings.HasSuffix(str(created, "publicUrl"), "/forms/"+token) {
-		t.Errorf("publicUrl = %q", str(created, "publicUrl"))
+	if links, _ := created["links"].([]any); len(links) != 0 {
+		t.Errorf("new form already has links: %v", created["links"])
 	}
 	fieldID := func(name string) string {
 		return fmt.Sprint(num(formFieldByName(t, created, name), "id"))
+	}
+
+	// Creating a link creates its target file with headers immediately.
+	created = createFormLink(t, srv, formID, map[string]any{
+		"label": "Public run", "audience": "anyone",
+		"targetFolderId": rootID, "targetName": "registrations", "format": "csv",
+	}, alice)
+	publicLink := linkByName(t, created, "Public run")
+	token := str(publicLink, "token")
+	outputFileID := num(publicLink, "targetFileId")
+	if formID == 0 || token == "" || outputFileID == 0 {
+		t.Fatalf("created link lacks id/token/target file: %v", publicLink)
+	}
+	if !strings.HasSuffix(str(publicLink, "url"), "/forms/"+token) {
+		t.Errorf("link url = %q", str(publicLink, "url"))
 	}
 	rows := parseCSV(t, downloadFile(t, srv, outputFileID, alice))
 	if rows[0][0] != "Submitted at" || rows[0][3] != "Full name" || rows[0][8] != "Rating" {
 		t.Fatalf("initial CSV headers = %v", rows[0])
 	}
 	if len(rows) != 1 {
-		t.Fatalf("new form output should have only a header row, got %d rows", len(rows))
+		t.Fatalf("new link output should have only a header row, got %d rows", len(rows))
 	}
 
 	// Share with Bob (fill) and Carol (fill, then edit).
@@ -154,14 +184,41 @@ func TestFormsLifecycleSharingFieldsAndPublicLink(t *testing.T) {
 	if _, leaked := bobForm["shares"]; leaked {
 		t.Errorf("a fill recipient sees the share list: %v", bobForm)
 	}
+	if _, leaked := bobForm["links"]; leaked {
+		t.Errorf("a fill recipient sees the links: %v", bobForm)
+	}
 
-	// Required field validation and then a valid authenticated submission.
-	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/%d/submit", formID),
+	// An internal link answers only signed-in users: anonymous visitors get
+	// 403 and the fill page can offer a sign-in instead of the form.
+	created = createFormLink(t, srv, formID, map[string]any{
+		"label": "Staff run", "audience": "internal",
+		"targetFolderId": rootID, "targetName": "staff", "format": "csv",
+	}, alice)
+	internalLink := linkByName(t, created, "Staff run")
+	internalToken := str(internalLink, "token")
+	internalFileID := num(internalLink, "targetFileId")
+	code, _ = do(t, srv, http.MethodGet, "/api/v1/forms/public/"+internalToken, nil, nil)
+	if code != http.StatusForbidden {
+		t.Errorf("anonymous internal link = %d, want 403", code)
+	}
+	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/links/%s/submit", internalToken),
+		map[string]any{"answers": map[string]any{}}, nil)
+	if code != http.StatusUnauthorized {
+		t.Errorf("anonymous internal submit = %d, want 401", code)
+	}
+	code, _ = do(t, srv, http.MethodGet, fmt.Sprintf("/api/v1/forms/links/%s", internalToken), nil, nil)
+	if code != http.StatusUnauthorized {
+		t.Errorf("anonymous internal link view = %d, want 401", code)
+	}
+
+	// Required field validation and then a valid authenticated submission
+	// through the internal link.
+	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/links/%s/submit", internalToken),
 		map[string]any{"answers": map[string]any{fieldID("Full name"): "Bob"}}, bob)
 	if code != http.StatusBadRequest {
 		t.Errorf("missing required checkbox = %d, want 400", code)
 	}
-	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/%d/submit", formID),
+	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/links/%s/submit", internalToken),
 		map[string]any{"answers": map[string]any{
 			fieldID("Full name"): "Bob",
 			fieldID("Email"):     "bob@example.com",
@@ -171,19 +228,30 @@ func TestFormsLifecycleSharingFieldsAndPublicLink(t *testing.T) {
 			fieldID("Rating"):    4,
 		}}, bob)
 	if code != http.StatusCreated {
-		t.Fatalf("bob submit = %d", code)
+		t.Fatalf("bob internal submit = %d", code)
 	}
-	// The default limit is one submission per signed-in user.
-	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/%d/submit", formID),
+	// The default limit is one submission per signed-in user per link.
+	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/links/%s/submit", internalToken),
 		map[string]any{"answers": map[string]any{
 			fieldID("Full name"): "Bob Again", fieldID("Agree"): true,
 		}}, bob)
 	if code != http.StatusTooManyRequests {
-		t.Errorf("bob second submit = %d, want 429", code)
+		t.Errorf("bob second submit on the same link = %d, want 429", code)
 	}
-	rows = parseCSV(t, downloadFile(t, srv, outputFileID, alice))
+	// The other link is a separate run: Bob can answer it once as well.
+	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/links/%s/submit", internalToken),
+		map[string]any{"answers": map[string]any{}}, carol)
+	if code != http.StatusBadRequest {
+		t.Errorf("carol incomplete submit = %d, want 400 (missing required)", code)
+	}
+	rows = parseCSV(t, downloadFile(t, srv, internalFileID, alice))
 	if len(rows) != 2 || rows[1][3] != "Bob" || rows[1][4] != "bob@example.com" || rows[1][6] != "News, Events" || rows[1][7] != "Yes" || rows[1][8] != "4" {
-		t.Fatalf("CSV after bob = %v", rows)
+		t.Fatalf("internal CSV after bob = %v", rows)
+	}
+	// The public link's file only holds responses collected through it.
+	rows = parseCSV(t, downloadFile(t, srv, outputFileID, alice))
+	if len(rows) != 1 {
+		t.Errorf("public CSV should still hold only headers, got %v", rows)
 	}
 
 	// Fill permission cannot edit; edit permission can.
@@ -202,8 +270,8 @@ func TestFormsLifecycleSharingFieldsAndPublicLink(t *testing.T) {
 		t.Fatalf("upgrading carol = %d", code)
 	}
 
-	// Adding a field appends a column; deleting one keeps its old column and
-	// the existing row's value.
+	// Adding a field appends a column in every link's file; deleting one keeps
+	// its old column and the existing row's value.
 	fullNameID := num(formFieldByName(t, created, "Full name"), "id")
 	scoreID := num(formFieldByName(t, created, "Score"), "id")
 	interestsID := num(formFieldByName(t, created, "Interests"), "id")
@@ -230,7 +298,7 @@ func TestFormsLifecycleSharingFieldsAndPublicLink(t *testing.T) {
 	if newFieldID <= ratingID {
 		t.Errorf("new field id = %d, want appended after %d", newFieldID, ratingID)
 	}
-	rows = parseCSV(t, downloadFile(t, srv, outputFileID, alice))
+	rows = parseCSV(t, downloadFile(t, srv, internalFileID, alice))
 	wantHeaders := []string{"Submitted at", "Submitted by", "IP address", "Full name", "Email", "Score", "Interests", "Agree", "Rating", "New field"}
 	if len(rows[0]) != len(wantHeaders) {
 		t.Fatalf("headers after field changes = %v, want %v", rows[0], wantHeaders)
@@ -278,6 +346,9 @@ func TestFormsLifecycleSharingFieldsAndPublicLink(t *testing.T) {
 	if captchaRequired, _ := pub["captchaRequired"].(bool); !captchaRequired {
 		t.Errorf("public form does not advertise captcha: %v", pub)
 	}
+	if str(pub, "audience") != "anyone" {
+		t.Errorf("public form audience = %q", str(pub, "audience"))
+	}
 	answers := map[string]any{
 		fieldID("Full name"):   "External",
 		fieldID("Agree"):       true,
@@ -319,19 +390,23 @@ func TestFormsLifecycleSharingFieldsAndPublicLink(t *testing.T) {
 		t.Errorf("public submit from another IP = %d %s", rr.Code, rr.Body.String())
 	}
 	rows = parseCSV(t, downloadFile(t, srv, outputFileID, alice))
-	if len(rows) != 4 || rows[2][3] != "External" || rows[2][9] != "hello" || rows[3][3] != "External 2" {
-		t.Fatalf("CSV after public submissions = %v", rows)
+	if len(rows) != 3 || rows[1][3] != "External" || rows[1][9] != "hello" || rows[2][3] != "External 2" {
+		t.Fatalf("public CSV after submissions = %v", rows)
 	}
 
 	// XLSX output is a real workbook archive and keeps the same columns/rows.
 	code, xlsxForm := do(t, srv, http.MethodPost, "/api/v1/forms", map[string]any{
-		"title": "Workbook", "targetFolderId": rootID, "outputName": "workbook", "format": "xlsx",
+		"title":  "Workbook",
 		"fields": []map[string]any{{"name": "Name", "type": "short_text", "required": true}},
 	}, alice)
 	if code != http.StatusCreated {
 		t.Fatalf("creating xlsx form = %d %v", code, xlsxForm)
 	}
-	xlsxFileID := num(xlsxForm, "outputFileId")
+	xlsxForm = createFormLink(t, srv, num(xlsxForm, "id"), map[string]any{
+		"label": "Workbook run", "audience": "anyone",
+		"targetFolderId": rootID, "targetName": "workbook", "format": "xlsx",
+	}, alice)
+	xlsxFileID := num(linkByName(t, xlsxForm, "Workbook run"), "targetFileId")
 	xlsxData := downloadFile(t, srv, xlsxFileID, alice)
 	zr, err := zip.NewReader(bytes.NewReader(xlsxData), int64(len(xlsxData)))
 	if err != nil {
@@ -350,32 +425,30 @@ func TestFormsLifecycleSharingFieldsAndPublicLink(t *testing.T) {
 		t.Errorf("xlsx sheet missing headers: %s", sheet)
 	}
 
-	// Disabling the public link closes it again.
-	code, _ = do(t, srv, http.MethodPut, fmt.Sprintf("/api/v1/forms/%d", formID), map[string]any{
-		"title": "Registration updated", "description": "<p>Updated</p>",
-		"publicEnabled": false,
-		"fields": []map[string]any{
-			{"id": fullNameID, "name": "Full name", "type": "short_text", "required": true},
-			{"id": scoreID, "name": "Score", "type": "number", "settings": map[string]any{"min": 0, "max": 10}},
-			{"id": interestsID, "name": "Interests", "type": "checkboxes", "options": []string{"News", "Events"}},
-			{"id": agreeID, "name": "Agree", "type": "checkbox", "required": true},
-			{"id": ratingID, "name": "Rating", "type": "rating"},
-			{"id": newFieldID, "name": "New field", "type": "long_text", "required": false},
-		},
-	}, alice)
+	// Deleting a link closes its URL; the responses and the target file stay.
+	code, afterDelete := do(t, srv, http.MethodDelete,
+		fmt.Sprintf("/api/v1/forms/%d/links/%d", formID, num(internalLink, "id")), nil, alice)
 	if code != http.StatusOK {
-		t.Fatalf("disabling public = %d", code)
+		t.Fatalf("deleting link = %d %v", code, afterDelete)
 	}
-	code, _ = do(t, srv, http.MethodGet, "/api/v1/forms/public/"+token, nil, nil)
+	if links, _ := afterDelete["links"].([]any); len(links) != 1 {
+		t.Errorf("links after delete = %v", afterDelete["links"])
+	}
+	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/links/%s/submit", internalToken),
+		map[string]any{"answers": map[string]any{}}, bob)
 	if code != http.StatusNotFound {
-		t.Errorf("disabled public form = %d, want 404", code)
+		t.Errorf("submit through a deleted link = %d, want 404", code)
 	}
+	rows = parseCSV(t, downloadFile(t, srv, internalFileID, alice))
+	if len(rows) != 2 {
+		t.Errorf("deleted link target file should keep its rows, got %v", rows)
+	}
+
 	// Uninvited users cannot open the private form.
 	code, _ = do(t, srv, http.MethodGet, fmt.Sprintf("/api/v1/forms/%d", formID), nil, nil)
 	if code != http.StatusUnauthorized {
 		t.Errorf("anonymous private form = %d, want 401", code)
 	}
-	_ = time.Now()
 }
 
 func TestFormsSectionsAndConditionalFields(t *testing.T) {
@@ -407,19 +480,33 @@ func TestFormsSectionsAndConditionalFields(t *testing.T) {
 			"condition": map[string]any{"fieldId": -6, "operator": "includes", "value": "Billing"}},
 	}
 	code, created := do(t, srv, http.MethodPost, "/api/v1/forms", map[string]any{
-		"title": "Conditional", "targetFolderId": rootID, "outputName": "conditional",
-		"format": "csv", "limitOnePerUser": false, "ipLimit": 0, "fields": fields,
+		"title": "Conditional", "limitOnePerUser": false, "ipLimit": 0, "fields": fields,
 	}, alice)
 	if code != http.StatusCreated {
 		t.Fatalf("creating form = %d %v", code, created)
 	}
 	formID := num(created, "id")
-	outputFileID := num(created, "outputFileId")
+	created = createFormLink(t, srv, formID, map[string]any{
+		"label": "Run", "audience": "internal",
+		"targetFolderId": rootID, "targetName": "conditional", "format": "csv",
+	}, alice)
+	link := linkByName(t, created, "Run")
+	linkToken := str(link, "token")
+	outputFileID := num(link, "targetFileId")
 	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/%d/shares", formID), map[string]any{
 		"subjectKind": "user", "address": "bob@example.com", "level": "fill",
 	}, alice)
 	if code != http.StatusOK {
 		t.Fatalf("sharing form with bob = %d", code)
+	}
+	submit := func(answers map[string]any, headers map[string]string) int {
+		code, body := do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/links/%s/submit", linkToken),
+			map[string]any{"answers": answers}, headers)
+		if code == http.StatusCreated {
+			return code
+		}
+		t.Fatalf("submit = %d %v", code, body)
+		return code
 	}
 
 	section := formFieldByName(t, created, "Details")
@@ -447,17 +534,12 @@ func TestFormsSectionsAndConditionalFields(t *testing.T) {
 	}
 
 	// Hidden required fields are skipped when their condition is false.
-	code, sub := do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/%d/submit", formID), map[string]any{
-		"answers": map[string]any{
-			fmt.Sprint(contactID): "Email",
-			fmt.Sprint(topicsID):  []string{"Support"},
-		},
+	submit(map[string]any{
+		fmt.Sprint(contactID): "Email",
+		fmt.Sprint(topicsID):  []string{"Support"},
 	}, bob)
-	if code != http.StatusCreated {
-		t.Fatalf("submit without conditional fields = %d %v", code, sub)
-	}
 	// Checking the box makes the required Company name mandatory.
-	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/%d/submit", formID), map[string]any{
+	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/links/%s/submit", linkToken), map[string]any{
 		"answers": map[string]any{
 			fmt.Sprint(hasCompanyID): true,
 			fmt.Sprint(contactID):    "Email",
@@ -470,7 +552,7 @@ func TestFormsSectionsAndConditionalFields(t *testing.T) {
 	phoneID := num(formFieldByName(t, created, "Phone number"), "id")
 	billingNoteID := num(formFieldByName(t, created, "Billing note"), "id")
 	// Choosing Phone shows and requires the phone number.
-	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/%d/submit", formID), map[string]any{
+	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/links/%s/submit", linkToken), map[string]any{
 		"answers": map[string]any{
 			fmt.Sprint(hasCompanyID): true,
 			fmt.Sprint(companyID):    "Acme",
@@ -480,19 +562,14 @@ func TestFormsSectionsAndConditionalFields(t *testing.T) {
 	if code != http.StatusBadRequest {
 		t.Errorf("missing required phone = %d, want 400", code)
 	}
-	code, _ = do(t, srv, http.MethodPost, fmt.Sprintf("/api/v1/forms/%d/submit", formID), map[string]any{
-		"answers": map[string]any{
-			fmt.Sprint(hasCompanyID):  true,
-			fmt.Sprint(companyID):     "Acme",
-			fmt.Sprint(contactID):     "Phone",
-			fmt.Sprint(phoneID):       "+1 555 0100",
-			fmt.Sprint(topicsID):      []string{"Billing"},
-			fmt.Sprint(billingNoteID): "Net 30",
-		},
+	submit(map[string]any{
+		fmt.Sprint(hasCompanyID):  true,
+		fmt.Sprint(companyID):     "Acme",
+		fmt.Sprint(contactID):     "Phone",
+		fmt.Sprint(phoneID):       "+1 555 0100",
+		fmt.Sprint(topicsID):      []string{"Billing"},
+		fmt.Sprint(billingNoteID): "Net 30",
 	}, bob)
-	if code != http.StatusCreated {
-		t.Fatalf("submit with conditional fields = %d %v", code, sub)
-	}
 	rows = parseCSV(t, downloadFile(t, srv, outputFileID, alice))
 	if len(rows) != 3 {
 		t.Fatalf("CSV rows after submissions = %d, want 3", len(rows))
@@ -544,8 +621,8 @@ func TestFormsSectionsAndConditionalFields(t *testing.T) {
 
 	// Conditions must target a checkbox or choice field.
 	code, _ = do(t, srv, http.MethodPost, "/api/v1/forms", map[string]any{
-		"title": "Bad condition", "targetFolderId": rootID, "outputName": "bad",
-		"format": "csv", "fields": []map[string]any{
+		"title": "Bad condition",
+		"fields": []map[string]any{
 			{"id": -1, "name": "Name", "type": "short_text"},
 			{"id": -2, "name": "Other", "type": "short_text",
 				"condition": map[string]any{"fieldId": -1, "operator": "checked"}},

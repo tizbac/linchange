@@ -81,24 +81,32 @@ export interface FormShare {
   level: 'fill' | 'edit' | 'manage';
 }
 
+export interface FormLink {
+  id: number;
+  token: string;
+  label: string;
+  audience: 'anyone' | 'internal';
+  targetFolderId: number;
+  targetFileId: number;
+  targetName: string;
+  format: 'csv' | 'xlsx';
+  createdBy: string;
+  createdAt: string;
+  submissionCount: number;
+  url: string;
+}
+
 export interface FormDefinition {
   id: number;
-  publicToken?: string;
   owner?: string;
   title: string;
   description: string;
-  targetFolderId?: number;
-  outputFileId?: number;
-  outputName?: string;
-  format?: string;
-  publicEnabled?: boolean;
   limitOnePerUser?: boolean;
   ipLimit?: number;
   fields: FormField[];
   shares?: FormShare[];
+  links?: FormLink[];
   submissionCount?: number;
-  publicUrl?: string;
-  outputFileUrl?: string;
   accessLevel?: string;
   canEdit?: boolean;
   canManage?: boolean;
@@ -110,6 +118,7 @@ export interface PublicForm {
   description: string;
   fields: FormField[];
   captchaRequired: boolean;
+  audience: 'anyone' | 'internal';
 }
 
 export interface FolderChoice {
@@ -128,10 +137,6 @@ export interface CaptchaChallenge {
 export interface CreateFormInput {
   title: string;
   description: string;
-  targetFolderId: number;
-  outputName: string;
-  format: 'csv' | 'xlsx';
-  publicEnabled: boolean;
   limitOnePerUser: boolean;
   ipLimit: number;
   fields: FormFieldInput[];
@@ -140,10 +145,17 @@ export interface CreateFormInput {
 export interface UpdateFormInput {
   title: string;
   description: string;
-  publicEnabled?: boolean;
   limitOnePerUser?: boolean;
   ipLimit?: number;
   fields: FormFieldInput[];
+}
+
+export interface CreateLinkInput {
+  label: string;
+  audience: 'anyone' | 'internal';
+  targetFolderId: number;
+  targetName: string;
+  format: 'csv' | 'xlsx';
 }
 
 export interface FormSubmission {
@@ -199,8 +211,22 @@ export class FormsApi {
     return this.getPath(`/forms/${id}/submissions`);
   }
 
-  submitAuth(id: number, answers: Record<string, unknown>): Promise<{ ok: boolean }> {
-    return this.post(`/forms/${id}/submit`, { answers });
+  createLink(id: number, body: CreateLinkInput): Promise<FormDefinition> {
+    return this.post(`/forms/${id}/links`, body);
+  }
+
+  deleteLink(id: number, linkID: number): Promise<FormDefinition> {
+    return firstValueFrom(this.http.delete<FormDefinition>(`${API}/forms/${id}/links/${linkID}`));
+  }
+
+  linkForm(token: string): Promise<PublicForm> {
+    return firstValueFrom(this.http.get<PublicForm>(`${API}/forms/links/${encodeURIComponent(token)}`));
+  }
+
+  submitLink(token: string, answers: Record<string, unknown>): Promise<{ ok: boolean }> {
+    return firstValueFrom(
+      this.http.post<{ ok: boolean }>(`${API}/forms/links/${encodeURIComponent(token)}/submit`, { answers }),
+    );
   }
 
   publicForm(token: string): Promise<PublicForm> {

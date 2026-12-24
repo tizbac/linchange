@@ -1,13 +1,14 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import {
   CaptchaChallenge,
-  FormDefinition,
   FormField,
   FormsApi,
   PublicForm,
 } from '../core/forms/forms-api';
+import { AuthService } from '../core/auth/auth.service';
 import { errorMessage } from '../core/http-error';
 
 @Component({
@@ -15,11 +16,11 @@ import { errorMessage } from '../core/http-error';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, RouterLink],
   template: `
-    <main class="mx-auto max-w-2xl px-4 py-8 sm:px-6" [class.min-h-screen]="publicMode()">
-      @if (publicMode() && !submitted()) {
+    <main class="mx-auto min-h-screen max-w-2xl px-4 py-8 sm:px-6">
+      @if (!submitted()) {
         <p class="mb-4 text-xs font-medium uppercase tracking-wide text-slate-400" i18n="@@formFill.badge">Form</p>
       }
-      @if (!publicMode()) {
+      @if (signedIn()) {
         <a
           [routerLink]="['/apps/forms']"
           class="text-sm font-medium text-brand-700 hover:underline"
@@ -28,6 +29,14 @@ import { errorMessage } from '../core/http-error';
 
       @if (loading()) {
         <p class="mt-4 text-sm text-slate-500" i18n="@@formFill.loading">Loading form…</p>
+      } @else if (internalPrompt()) {
+        <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <h1 class="text-xl font-semibold text-slate-900" i18n="@@formFill.internalTitle">This link is for internal users</h1>
+          <p class="mt-2 text-sm text-slate-600" i18n="@@formFill.internalText">
+            Only signed-in users of this Linchange instance can answer through an internal link.
+          </p>
+          <a routerLink="/login" class="mt-4 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700" i18n="@@formFill.signIn">Sign in</a>
+        </div>
       } @else if (loadError()) {
         <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <p class="text-sm text-slate-600">{{ loadError() }}</p>
@@ -198,7 +207,7 @@ import { errorMessage } from '../core/http-error';
               }
             }
 
-            @if (publicMode()) {
+            @if (!signedIn()) {
               <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <p class="text-sm font-medium text-slate-700" i18n="@@formFill.captchaTitle">Verification code</p>
                 <div class="mt-2 flex items-center gap-3">
@@ -253,38 +262,43 @@ import { errorMessage } from '../core/http-error';
 export class FormFillComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(FormsApi);
+  private readonly auth = inject(AuthService);
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal('');
   protected readonly submitError = signal('');
   protected readonly submitted = signal(false);
   protected readonly busy = signal(false);
-  protected readonly publicMode = signal(false);
-  protected readonly form = signal<FormDefinition | PublicForm | null>(null);
+  protected readonly signedIn = signal(false);
+  protected readonly internalPrompt = signal(false);
+  protected readonly form = signal<PublicForm | null>(null);
   protected readonly answers = signal<Record<string, unknown>>({});
   protected readonly captcha = signal<CaptchaChallenge | null>(null);
   protected readonly captchaAnswer = signal('');
 
   private token = '';
-  private id = 0;
 
   async ngOnInit(): Promise<void> {
     this.token = this.route.snapshot.paramMap.get('token') ?? '';
-    this.publicMode.set(this.token !== '');
-    const rawId = this.route.snapshot.paramMap.get('id');
-    if (!this.publicMode() && rawId) this.id = Number(rawId);
     try {
-      if (this.publicMode()) {
+      if (this.auth.isAuthenticated()) {
+        // A signed-in user can resolve any link, including internal ones.
+        const f = await this.api.linkForm(this.token);
+        this.signedIn.set(true);
+        this.form.set(f);
+      } else {
         const f = await this.api.publicForm(this.token);
         this.form.set(f);
         await this.loadCaptcha();
-      } else {
-        const f = await this.api.get(this.id);
-        // Shared forms are opened here too; require fill-level access.
-        this.form.set(f);
       }
     } catch (err) {
-      this.loadError.set(errorMessage(err));
+      // An internal link answers anonymous visitors with 403; offer a
+      // sign-in instead of a bare error.
+      if (err instanceof HttpErrorResponse && err.status === 403 && !this.auth.isAuthenticated()) {
+        this.internalPrompt.set(true);
+      } else {
+        this.loadError.set(errorMessage(err));
+      }
     } finally {
       this.loading.set(false);
     }
@@ -419,7 +433,9 @@ export class FormFillComponent implements OnInit {
     this.busy.set(true);
     this.submitError.set('');
     try {
-      if (this.publicMode()) {
+      if (this.signedIn()) {
+        await this.api.submitLink(this.token, this.answers());
+      } else {
         const c = this.captcha();
         if (!c || !this.captchaAnswer().trim()) {
           this.submitError.set($localize`:@@formFill.enterCaptcha:Enter the verification code.`);
@@ -432,13 +448,11 @@ export class FormFillComponent implements OnInit {
           this.captchaAnswer().trim(),
         );
         await this.loadCaptcha();
-      } else {
-        await this.api.submitAuth(this.id, this.answers());
       }
       this.submitted.set(true);
     } catch (err) {
       this.submitError.set(errorMessage(err));
-      if (this.publicMode()) await this.loadCaptcha();
+      if (!this.signedIn()) await this.loadCaptcha();
     } finally {
       this.busy.set(false);
     }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   FIELD_TYPES,
@@ -8,6 +8,7 @@ import {
   FormDefinition,
   FormField,
   FormFieldInput,
+  FormLink,
   FormShare,
   FormsApi,
 } from '../core/forms/forms-api';
@@ -287,78 +288,74 @@ import { errorMessage } from '../core/http-error';
         </section>
 
         <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 class="text-base font-semibold text-slate-900" i18n="@@formBuilder.sharingTitle">Sharing and responses</h2>
+          <h2 class="text-base font-semibold text-slate-900" i18n="@@formBuilder.linksTitle">Links and responses</h2>
+          <p class="mt-0.5 text-xs text-slate-500" i18n="@@formBuilder.linksHint">
+            Each link collects answers into its own file. Anyone can answer a public link; an internal link only accepts signed-in users.
+          </p>
 
           @if (isNew()) {
-            <div class="mt-4 grid gap-4 sm:grid-cols-2">
-              <label class="block text-sm font-medium text-slate-700">
-                <span i18n="@@formBuilder.outputFolder">Output folder in Files</span>
-                <select
-                  [value]="targetFolderId()"
-                  (change)="targetFolderId.set(+$any($event.target).value)"
-                  class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
+            <p class="mt-3 text-sm text-slate-500" i18n="@@formBuilder.linksAfterSave">Save the form first, then add its links.</p>
+          } @else if (canManage()) {
+            <div class="mt-4 space-y-2">
+              @for (l of links(); track l.id) {
+                <div class="rounded-xl border border-slate-200 px-3 py-2">
+                  <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <span class="font-medium text-slate-800">{{ l.label || l.targetName }}</span>
+                    <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-500">{{ audienceLabel(l.audience) }}</span>
+                    <a [href]="'/api/v1/files/files/' + l.targetFileId + '/download'" class="font-medium text-brand-700 hover:underline">{{ l.targetName }}</a>
+                    <span class="text-xs text-slate-400">{{ (l.format ?? '').toUpperCase() }}</span>
+                    <span class="text-xs text-slate-500">{{ responseCount(l.submissionCount ?? 0) }}</span>
+                    <button type="button" (click)="removeLink(l)" class="ml-auto shrink-0 text-xs font-medium text-rose-600 hover:underline" i18n="@@formBuilder.removeLink">Remove</button>
+                  </div>
+                  <div class="mt-1 flex flex-wrap items-center gap-2">
+                    <code class="min-w-0 flex-1 truncate text-xs text-slate-700" data-testid="form-link-url">{{ l.url }}</code>
+                    <button type="button" (click)="copy(l.url)" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      {{ copied() === l.url ? copiedLabel() : copyLabel() }}
+                    </button>
+                  </div>
+                </div>
+              }
+              @if (links().length === 0) {
+                <p class="text-xs text-slate-400" i18n="@@formBuilder.noLinks">No links yet. Add one to start collecting responses.</p>
+              }
+            </div>
+            <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <label class="block text-xs font-medium text-slate-500">
+                <span i18n="@@formBuilder.linkLabel">Link name (optional)</span>
+                <input type="text" [value]="linkLabel()" (input)="linkLabel.set($any($event.target).value)" class="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
+              </label>
+              <label class="block text-xs font-medium text-slate-500">
+                <span i18n="@@formBuilder.linkAudience">Who can answer</span>
+                <select [value]="linkAudience()" (change)="linkAudience.set($any($event.target).value)" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm">
+                  <option value="anyone" i18n="@@formBuilder.audienceAnyone">Anyone (public link)</option>
+                  <option value="internal" i18n="@@formBuilder.audienceInternal">Only internal users</option>
+                </select>
+              </label>
+              <label class="block text-xs font-medium text-slate-500">
+                <span i18n="@@formBuilder.linkFolder">Target folder in Files</span>
+                <select [value]="linkFolderId()" (change)="linkFolderId.set(+$any($event.target).value)" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm">
                   @for (folder of folders(); track folder.id) {
                     <option [value]="folder.id">{{ folder.path }}</option>
                   }
                 </select>
               </label>
-              <label class="block text-sm font-medium text-slate-700">
-                <span i18n="@@formBuilder.outputFileName">Output file name</span>
-                <input
-                  type="text"
-                  [value]="outputName()"
-                  (input)="outputName.set($any($event.target).value)"
-                  placeholder="form-responses.xlsx" i18n-placeholder="@@formBuilder.outputFileNamePlaceholder"
-                  class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
+              <label class="block text-xs font-medium text-slate-500">
+                <span i18n="@@formBuilder.linkFileName">Target file name</span>
+                <input type="text" [value]="linkName()" (input)="linkName.set($any($event.target).value)" placeholder="responses.xlsx" class="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
               </label>
-              <label class="block text-sm font-medium text-slate-700">
-                <span i18n="@@formBuilder.outputFormat">Output format</span>
-                <select
-                  [value]="format()"
-                  (change)="format.set($any($event.target).value)"
-                  class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
+              <label class="block text-xs font-medium text-slate-500">
+                <span i18n="@@formBuilder.linkFormat">Format</span>
+                <select [value]="linkFormat()" (change)="linkFormat.set($any($event.target).value)" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm">
                   <option value="xlsx" i18n="@@formBuilder.formatXlsx">Excel workbook (.xlsx)</option>
                   <option value="csv" i18n="@@formBuilder.formatCsv">CSV (.csv)</option>
                 </select>
               </label>
+              <button type="button" (click)="addLink()" [disabled]="linkBusy()" class="self-end rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50" i18n="@@formBuilder.addLink">Add link</button>
             </div>
-          } @else if (form(); as f) {
-            @if (f.accessLevel === 'owner') {
-              <div class="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-sm">
-                <span class="font-medium text-slate-700" i18n="@@formBuilder.outputFileLabel">Output file:</span>
-                @if (f.outputFileUrl) {
-                  <a [href]="f.outputFileUrl" class="font-medium text-brand-700 hover:underline">{{ f.outputName }}</a>
-                } @else {
-                  <span class="text-slate-500">{{ f.outputName }}</span>
-                }
-                <span class="text-xs text-slate-400">{{ (f.format ?? '').toUpperCase() }}</span>
-                <span class="text-xs text-slate-500">{{ responseCount(f.submissionCount ?? 0) }}</span>
-              </div>
-            }
           }
 
           @if (canManage()) {
             <div class="mt-4 space-y-3">
-              <label class="flex items-center gap-2 text-sm text-slate-700">
-                <input
-                  type="checkbox"
-                  [checked]="publicEnabled()"
-                  (change)="publicEnabled.set($any($event.target).checked)"
-                  class="h-4 w-4 rounded border-slate-300 text-brand-600"
-                />
-                <span i18n="@@formBuilder.publicLinkEnabled">Public link enabled (unauthenticated visitors must solve a captcha)</span>
-              </label>
-              @if (!isNew() && form()?.publicToken) {
-                <div class="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2">
-                  <code class="min-w-0 flex-1 truncate text-xs text-slate-700">{{ publicUrl() }}</code>
-                  <button type="button" (click)="copy(publicUrl())" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                    {{ copied() === publicUrl() ? copiedLabel() : copyLabel() }}
-                  </button>
-                </div>
-              }
               <label class="flex items-center gap-2 text-sm text-slate-700">
                 <input
                   type="checkbox"
@@ -386,7 +383,7 @@ import { errorMessage } from '../core/http-error';
             <div class="mt-5 border-t border-slate-100 pt-4">
               <h3 class="text-sm font-semibold text-slate-800" i18n="@@formBuilder.shareTitle">Share with people and groups</h3>
               <p class="mt-0.5 text-xs text-slate-500">
-                <span i18n="@@formBuilder.shareHint">Fill: view and submit · Edit: also change the form · Manage: also manage shares and read responses.</span>
+                <span i18n="@@formBuilder.shareHintLinks">View: read the form · Edit: also change the form · Manage: also manage shares, links and read responses.</span>
               </p>
               <div class="mt-3 flex flex-wrap items-end gap-2">
                 <label class="block text-xs font-medium text-slate-500">
@@ -433,7 +430,6 @@ import { errorMessage } from '../core/http-error';
                     (change)="shareLevel.set($any($event.target).value)"
                     class="mt-1 block rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
                   >
-                    <option value="fill" i18n="@@formBuilder.permissionFill">Fill</option>
                     <option value="edit" i18n="@@formBuilder.permissionEdit">Edit</option>
                     <option value="manage" i18n="@@formBuilder.permissionManage">Manage</option>
                   </select>
@@ -485,19 +481,22 @@ export class FormBuilderComponent implements OnInit {
   protected readonly fields = signal<FormField[]>([]);
   protected readonly folders = signal<FolderChoice[]>([]);
   protected readonly groups = signal<OrganizationGroup[]>([]);
-  protected readonly targetFolderId = signal(0);
-  protected readonly outputName = signal('form-responses.xlsx');
-  protected readonly format = signal<'csv' | 'xlsx'>('xlsx');
-  protected readonly publicEnabled = signal(true);
   protected readonly limitOnePerUser = signal(true);
   protected readonly ipLimit = signal(1);
   protected readonly shares = signal<FormShare[]>([]);
   protected readonly shareKind = signal<'user' | 'group'>('user');
   protected readonly shareAddress = signal('');
   protected readonly shareGroupId = signal(0);
-  protected readonly shareLevel = signal('fill');
+  protected readonly shareLevel = signal('edit');
   protected readonly shareBusy = signal(false);
   protected readonly copied = signal('');
+  protected readonly links = computed(() => this.form()?.links ?? []);
+  protected readonly linkLabel = signal('');
+  protected readonly linkAudience = signal<'anyone' | 'internal'>('anyone');
+  protected readonly linkFolderId = signal(0);
+  protected readonly linkName = signal('');
+  protected readonly linkFormat = signal<'csv' | 'xlsx'>('xlsx');
+  protected readonly linkBusy = signal(false);
 
   private id = 0;
 
@@ -516,13 +515,15 @@ export class FormBuilderComponent implements OnInit {
     try {
       if (this.isNew()) {
         this.fields.set([this.blankField()]);
+      }
+      const f = this.isNew() ? null : await this.api.get(this.id);
+      if (f) this.applyForm(f);
+      const manage = this.isNew() || !!f?.canManage;
+      if (manage) {
         const res = await this.api.folders();
         this.folders.set(res.folders ?? []);
-        if (this.folders().length > 0) this.targetFolderId.set(this.folders()[0].id);
-      } else {
-        const f = await this.api.get(this.id);
-        this.applyForm(f);
-        if (f.canManage) {
+        if (this.folders().length > 0) this.linkFolderId.set(this.folders()[0].id);
+        if (f) {
           try {
             const groups = await this.org.groups();
             this.groups.set(groups.groups ?? []);
@@ -559,13 +560,9 @@ export class FormBuilderComponent implements OnInit {
       options: fld.options ?? [],
       settings: fld.settings ?? {},
     })));
-    this.outputName.set(f.outputName ?? '');
-    this.format.set(f.format === 'csv' ? 'csv' : 'xlsx');
-    this.publicEnabled.set(f.publicEnabled !== false);
     this.limitOnePerUser.set(f.limitOnePerUser !== false);
     this.ipLimit.set(f.ipLimit ?? 1);
     this.shares.set(f.shares ?? []);
-    if (f.targetFolderId) this.targetFolderId.set(f.targetFolderId);
   }
 
   protected pageTitle(): string {
@@ -776,16 +773,9 @@ export class FormBuilderComponent implements OnInit {
         ...(f.condition ? { condition: f.condition } : {}),
       }));
       if (this.isNew()) {
-        if (!this.targetFolderId()) {
-          throw new Error($localize`:@@formBuilder.chooseFolderError:Choose a folder in Files for the output file.`);
-        }
         const created = await this.api.create({
           title: this.title(),
           description: this.description(),
-          targetFolderId: this.targetFolderId(),
-          outputName: this.outputName(),
-          format: this.format(),
-          publicEnabled: this.publicEnabled(),
           limitOnePerUser: this.limitOnePerUser(),
           ipLimit: this.ipLimit(),
           fields: fieldInputs,
@@ -802,7 +792,6 @@ export class FormBuilderComponent implements OnInit {
           fields: fieldInputs,
         };
         if (this.canManage()) {
-          body['publicEnabled'] = this.publicEnabled();
           body['limitOnePerUser'] = this.limitOnePerUser();
           body['ipLimit'] = this.ipLimit();
         }
@@ -855,10 +844,44 @@ export class FormBuilderComponent implements OnInit {
     }
   }
 
-  protected publicUrl(): string {
-    const f = this.form();
-    if (!f?.publicToken) return '';
-    return `${window.location.origin}/forms/${f.publicToken}`;
+  protected audienceLabel(audience: string): string {
+    return audience === 'internal'
+      ? $localize`:@@formBuilder.audienceInternalBadge:Internal`
+      : $localize`:@@formBuilder.audienceAnyoneBadge:Public`;
+  }
+
+  protected async addLink(): Promise<void> {
+    if (this.linkBusy()) return;
+    this.linkBusy.set(true);
+    this.error.set('');
+    try {
+      if (!this.linkFolderId()) {
+        throw new Error($localize`:@@formBuilder.chooseLinkFolder:Choose a folder in Files for the link's target file.`);
+      }
+      const updated = await this.api.createLink(this.id, {
+        label: this.linkLabel(),
+        audience: this.linkAudience(),
+        targetFolderId: this.linkFolderId(),
+        targetName: this.linkName(),
+        format: this.linkFormat(),
+      });
+      this.form.set(updated);
+      this.linkLabel.set('');
+      this.linkName.set('');
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.linkBusy.set(false);
+    }
+  }
+
+  protected async removeLink(l: FormLink): Promise<void> {
+    try {
+      const updated = await this.api.deleteLink(this.id, l.id);
+      this.form.set(updated);
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    }
   }
 
   protected async copy(text: string): Promise<void> {
