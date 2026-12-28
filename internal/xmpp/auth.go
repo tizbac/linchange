@@ -78,8 +78,9 @@ func hashToken(token string) []byte {
 }
 
 // authenticate resolves the credential presented at sign-in to a principal. The
-// order is the product decision: a web credential the linchange UI minted, then
-// an application password (external clients), then the account password itself.
+// order is the product decision: a web credential the linchange UI minted, a
+// guest credential for a meeting invitee without an account, then an
+// application password (external clients), then the account password itself.
 // mailauth owns the rules for the last two, including the application-password
 // digests and the deployment's refusals.
 func (s *Server) authenticate(ctx context.Context, login, password string) (string, error) {
@@ -102,6 +103,15 @@ func (s *Server) authenticate(ctx context.Context, login, password string) (stri
 			return "", errAuthFailed
 		}
 		return address, nil
+	}
+	// A guest credential signs a meeting invitee in under a guest JID. The
+	// invitation token is what authorised them; the credential is spent here.
+	guestJID, _, ok, err := s.guestAuth.Resolve(ctx, password)
+	if err != nil {
+		return "", err
+	}
+	if ok {
+		return guestJID + "@" + s.opts.Domain, nil
 	}
 	principal, err := s.opts.Verifier.Authenticate(ctx, login, password, policy.ActionAuthenticate)
 	if err != nil {

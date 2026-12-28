@@ -37,6 +37,10 @@ func (s *Server) mountMeetings(r chi.Router) {
 		r.Post("/{uid}/chat/attachments", s.handleMeetingInviteUploadAttachment)
 		r.Get("/{uid}/chat/attachments/{attachment}", s.handleMeetingInviteAttachment)
 		r.Get("/{uid}/ice", s.handleMeetingInviteICE)
+		// The guest's XMPP credential for the meeting's room: the invitation
+		// token is exchanged for the JID and password the embedded client signs
+		// in with. Rooms created before the XMPP conversion have none.
+		r.Post("/{uid}/xmpp-credential", s.handleMeetingInviteXMPPCredential)
 	})
 
 	r.Route("/meetings", func(r chi.Router) {
@@ -255,6 +259,25 @@ func (s *Server) handleMeetingInviteICE(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.writeICEServers(w)
+}
+
+// handleMeetingInviteXMPPCredential exchanges an invitation token for the
+// guest's XMPP credential: the JID to sign in to the meeting's room as, and the
+// password to sign in with. The guest becomes a member of the room here, so the
+// room's members-only rule admits them without an account.
+func (s *Server) handleMeetingInviteXMPPCredential(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	var body struct {
+		DisplayName string `json:"displayName"`
+	}
+	_ = decodeJSON(w, r, &body)
+	guestJID, password, err := s.meetings.GuestXMPPCredential(r.Context(), meetingUID(r),
+		q.Get("to"), q.Get("token"), body.DisplayName)
+	if err != nil {
+		s.writeError(w, mapErrorCode(err), err.Error())
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]string{"jid": guestJID, "password": password})
 }
 
 // handleMeetingInviteUploadAttachment stores a file for a guest's room. The

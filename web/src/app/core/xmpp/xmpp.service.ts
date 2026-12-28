@@ -151,4 +151,53 @@ export class XmppService {
     }
     this.initialized = false;
   }
+
+  // startMeetingChat signs a meeting participant into the meeting's XMPP room
+  // and renders the client in container. The credentials are the caller's: a
+  // signed-in participant's web credential, or an invitee's guest credential
+  // from the invitation link. The room opens as soon as the connection is up.
+  async startMeetingChat(
+    container: HTMLElement,
+    opts: { jid: string; password: string; roomJid: string },
+  ): Promise<void> {
+    // The meeting room owns the page's one converse instance: whatever the
+    // widget was showing is torn down first, since the call room is a
+    // full-screen route the widget is not rendered on anyway.
+    this.stopChat();
+    await this.loadConverse();
+    const cfg = await this.config();
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    globalThis.converse.initialize({
+      root_element: container,
+      authentication: 'login',
+      auto_login: true,
+      jid: opts.jid,
+      password: opts.password,
+      websocket_url: `${proto}//${location.host}${cfg.websocket_path}`,
+      theme: 'linchange-dark',
+      dark_theme: 'linchange-dark',
+      assets_path: ASSETS_PATH,
+      view_mode: 'fullbox',
+      muc_domain: cfg.conference,
+      allow_logout: false,
+      auto_away: 0,
+      auto_xa: 0,
+      enable_url_routing: false,
+      singleton: false,
+      // The call room is a dark surface; the chat sits inside it without the
+      // control box and the roster the meeting's own gallery already covers.
+      roster: { hidden: true },
+      controlbox: { hidden: true },
+    });
+    this.initialized = true;
+    // Open the meeting's room once connected; converse retries the join if the
+    // connection drops and comes back.
+    globalThis.converse.api.listen.on('connected', () => {
+      try {
+        globalThis.converse.api.rooms.open(opts.roomJid);
+      } catch {
+        // The room may already be open.
+      }
+    });
+  }
 }

@@ -85,6 +85,7 @@ type Server struct {
 	online    map[string]map[string]*client // address -> resource -> session
 	roomsLive map[string]map[string]*client // room JID -> stream key -> session
 	webAuth   *WebCredentials
+	guestAuth *GuestCredentials
 	listener  net.Listener
 	tlsConfig *tls.Config
 }
@@ -112,6 +113,7 @@ func New(opts Options) (*Server, error) {
 	s.rooms = NewRoomStore(opts.DB, opts.Domain, opts.Log)
 	s.archive = NewArchive(opts.DB, opts.Log)
 	s.webAuth = NewWebCredentials(opts.DB)
+	s.guestAuth = NewGuestCredentials(opts.DB)
 	s.slots = newSlotStore()
 	s.blobs = opts.Blobs
 	s.cluster = opts.Cluster

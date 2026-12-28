@@ -27,6 +27,13 @@ func (s *Server) RevokeCredential(ctx context.Context, address string) error {
 // history without an XMPP stream.
 func (s *Server) Archive() *Archive { return s.archive }
 
+// MintGuestCredential issues a guest credential for a meeting invitee without
+// an account. It returns the JID's local part and the token; the caller makes
+// the guest a member of the meeting's room.
+func (s *Server) MintGuestCredential(ctx context.Context, meetingUID, displayName string) (guestJID, token string, err error) {
+	return s.guestAuth.Mint(ctx, meetingUID, displayName)
+}
+
 // Authenticate checks a sign-in credential and returns the address behind it.
 // The order is the product decision: a web credential the linchange UI minted,
 // then an application password (external clients), then the account password

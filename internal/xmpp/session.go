@@ -385,6 +385,19 @@ func (c *client) handleRoomPresence(ctx context.Context, p presenceView, room Ro
 		}
 		return nil
 	}
+	// The organization-wide room is open to the domain; every other room is
+	// members-only, so a stranger who guesses its JID cannot walk in. Meeting
+	// rooms and guest credentials make their members here before they join.
+	if !room.OrgDefault {
+		aff, err := c.srv.rooms.Membership(ctx, room.ID, c.addr)
+		if err != nil || aff == AffiliationNone {
+			c.writeSelf(t, marshalStanza(stanza.Presence{
+				Type: stanza.ErrorPresence,
+				From: jidOf(room.JID + "/" + strings.SplitN(c.addr, "@", 2)[0]),
+			}))
+			return nil
+		}
+	}
 	nick := p.Nick
 	if nick == "" {
 		nick = strings.SplitN(c.addr, "@", 2)[0]

@@ -589,6 +589,7 @@ If you did not ask for this, you can ignore this message.
 		Mail:             mailService,
 		Calendar:         calService,
 		Chat:             chatService,
+		XMPP:             opts.XMPP,
 		PublicURL:        cfg.MeetingsPublicURL(),
 		MaxActivePerUser: cfg.Meetings.MaxActivePerUser,
 		Logger:           log,

@@ -1,5 +1,5 @@
 import { NgClass } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,6 +21,8 @@ import { errorMessage } from '../core/http-error';
 import { MeetingsApi } from '../core/meetings/meetings-api';
 import { Meeting } from '../core/meetings/meetings.models';
 import { formatWhen } from '../core/meetings/meetings.ui';
+import { XmppService } from '../core/xmpp/xmpp.service';
+import { firstValueFrom } from 'rxjs';
 
 interface CallParticipant {
   member: string;
@@ -374,7 +376,18 @@ interface CallParticipant {
             </button>
           </div>
 
-          @if (chatError()) {
+          @if (xmppRoom()) {
+            @if (xmppChatError()) {
+              <div class="p-4 text-xs text-rose-300">
+                <p>{{ xmppChatError() }}</p>
+                <button i18n="@@callRoom.try-again-xmpp" type="button" (click)="openChat()" class="mt-2 rounded-lg border border-white/15 px-3 py-1.5 font-medium text-slate-200 hover:bg-white/5">
+                  Try again
+                </button>
+              </div>
+            } @else {
+              <div #converseHost class="converse-meeting-host min-h-0 flex-1" data-testid="meeting-chat-host"></div>
+            }
+          } @else if (chatError()) {
             <div class="p-4 text-xs text-rose-300">
               <p>{{ chatError() }}</p>
               <button i18n="@@callRoom.try-again" type="button" (click)="openChat()" class="mt-2 rounded-lg border border-white/15 px-3 py-1.5 font-medium text-slate-200 hover:bg-white/5">
@@ -473,6 +486,27 @@ interface CallParticipant {
   }
 </main>
 `,
+  styles: `
+    /* The meeting chat is the embedded XMPP client inside the call room's dark
+       sidebar: it fills the panel and follows the room's dark theme. */
+    .converse-meeting-host {
+      display: flex;
+      flex-direction: column;
+    }
+    .converse-meeting-host converse-root,
+    .converse-meeting-host converse-container {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .converse-meeting-host .converse-chatbox,
+    .converse-meeting-host .chatbox,
+    .converse-meeting-host .Flyout {
+      flex: 1;
+      min-height: 0;
+    }
+  `,
 })
 export class CallRoomComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
@@ -491,6 +525,18 @@ export class CallRoomComponent implements OnInit, OnDestroy {
   readonly chatBusy = signal(false);
   readonly chatError = signal('');
   readonly chatOpen = signal(true);
+  // The meeting's chat runs on the built-in XMPP server when its room is a
+  // room JID (contains "@"); meetings created before the conversion still have
+  // their native conversation and keep the native sidebar.
+  readonly xmppRoom = computed(() => {
+    const c = this.meeting()?.chatConversation ?? '';
+    return c.includes('@') ? c : '';
+  });
+  readonly xmppChatError = signal('');
+  private xmppChatStarted = false;
+  private readonly converseHost = viewChild<ElementRef<HTMLDivElement>>('converseHost');
+  private readonly http = inject(HttpClient);
+  private readonly xmpp = inject(XmppService);
   // attachmentUrls caches object URLs for image previews. The bytes are fetched
   // through the ChatService so the request carries the session or guest token.
   readonly attachmentUrls = signal<Record<string, string>>({});
@@ -716,6 +762,8 @@ export class CallRoomComponent implements OnInit, OnDestroy {
     this.attachmentUrls.set({});
     this.cleanupCall();
     this.chat.close();
+    // The meeting's XMPP chat belongs to this room; leaving ends it.
+    this.xmpp.stopChat();
   }
 
   async copyLink(url: string): Promise<void> {
@@ -734,6 +782,13 @@ export class CallRoomComponent implements OnInit, OnDestroy {
     if (!m?.chatConversation) return;
     this.chatOpen.set(true);
     this.chatError.set('');
+    // The XMPP room is the converted meeting chat: the embedded client signs
+    // in and opens it. The native socket below still carries the call's
+    // signalling; this is only where the messages live now.
+    if (this.xmppRoom()) {
+      await this.startXMPPMeetingChat();
+      return;
+    }
     // Opening the chat must not drop a call that is already using the same
     // socket: joining the call opens it, and this only fills in when it has
     // not been opened yet.
@@ -743,6 +798,64 @@ export class CallRoomComponent implements OnInit, OnDestroy {
     if (this.chat.state() === 'error') {
       this.chatError.set(this.chat.error() || 'The chat connection could not be opened.');
     }
+  }
+
+  // startXMPPMeetingChat signs the embedded client into the meeting's room. A
+  // signed-in participant uses the web credential the session mints; an invitee
+  // exchanges their invitation token for a guest credential at the same endpoint
+  // the native guest chat used.
+  private async startXMPPMeetingChat(): Promise<void> {
+    if (this.xmppChatStarted) return;
+    const roomJid = this.xmppRoom();
+    if (!roomJid) return;
+    this.xmppChatError.set('');
+    try {
+      let jid: string;
+      let password: string;
+      if (this.mode() === 'invitee') {
+        const res = await firstValueFrom(
+          this.http.post<{ jid: string; password: string }>(
+            `/api/v1/meeting-invites/${encodeURIComponent(this.uid)}/xmpp-credential` +
+              `?to=${encodeURIComponent(this.inviteeTo())}&token=${encodeURIComponent(this.inviteeToken)}`,
+            {},
+          ),
+        );
+        jid = res.jid;
+        password = res.password;
+      } else {
+        const cred = await firstValueFrom(
+          this.http.post<{ token: string }>('/api/v1/xmpp/credential', {}),
+        );
+        jid = this.auth.user();
+        password = cred.token;
+      }
+      const host = await this.waitForChatHost();
+      if (!host) {
+        this.xmppChatError.set('The chat panel is not on screen yet.');
+        return;
+      }
+      this.xmppChatStarted = true;
+      await this.xmpp.startMeetingChat(host, { jid, password, roomJid });
+    } catch (err) {
+      this.xmppChatStarted = false;
+      this.xmppChatError.set(errorMessage(err) || 'The chat connection could not be opened.');
+    }
+  }
+
+  // waitForChatHost resolves once the sidebar's host element is on screen: the
+  // meeting loads before the panel has rendered, and the client needs a real
+  // element to mount into.
+  private waitForChatHost(): Promise<HTMLElement | null> {
+    return new Promise((resolve) => {
+      let tries = 0;
+      const poll = () => {
+        const el = this.converseHost()?.nativeElement;
+        if (el) return resolve(el);
+        if (++tries > 40) return resolve(null);
+        setTimeout(poll, 50);
+      };
+      poll();
+    });
   }
 
   // chatAccess is the token identity an invitee uses instead of a session.

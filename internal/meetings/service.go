@@ -39,6 +39,7 @@ import (
 	"github.com/linchange/linchange/internal/ical"
 	"github.com/linchange/linchange/internal/store"
 	"github.com/linchange/linchange/internal/webmail"
+	"github.com/linchange/linchange/internal/xmpp"
 )
 
 // ErrInvalid means the request asked for something that cannot be done: a
@@ -220,6 +221,11 @@ type Options struct {
 	// Chat is the native chat backend. Nil means the service runs without chat
 	// rooms, which tests do; invitations and answers work the same either way.
 	Chat *chat.Service
+	// XMPP is the built-in chat server. When it is set, a meeting's room is an
+	// XMPP multi-user chat like every other room in the deployment, and the
+	// meeting UI speaks XMPP to it; the native chat backend then only serves
+	// meetings created before the conversion.
+	XMPP *xmpp.Server
 	// PublicURL is the base address invitation links are built from, with no
 	// trailing slash.
 	PublicURL string
@@ -239,6 +245,7 @@ type Service struct {
 	users      *store.Users
 	workgroups *store.Workgroups
 	chat       *chat.Service
+	xmpp       *xmpp.Server
 	publicURL  string
 	maxActive  int
 	log        *slog.Logger
@@ -268,6 +275,7 @@ func New(opts Options) (*Service, error) {
 		users:      store.NewUsers(),
 		workgroups: store.NewWorkgroups(),
 		chat:       opts.Chat,
+		xmpp:       opts.XMPP,
 		// One trailing slash is removed so joining a path does not double
 		// the separator. Only one: trimming every trailing slash would turn
 		// a base address that somehow arrived without a host ("https://")
@@ -986,24 +994,31 @@ func (s *Service) displayName(ctx context.Context, address string) string {
 	return ""
 }
 
-// openChatRoomBestEffort opens the meeting's native chat room. Every failure is
+// openChatRoomBestEffort opens the meeting's chat room. Every failure is
 // logged and swallowed: a meeting works without its room, and a chat problem
 // must not take the invitations with it.
 //
-// The room's members are the organiser and every guest who has an account here.
-// An external guest gets the invitation and the RSVP link but no chat identity,
-// because there is no account to have one with.
+// With the built-in XMPP server the room is a multi-user chat under the
+// deployment's conference domain, like every other room; its members are the
+// organiser and every invitee with an account. An invitee without an account
+// gets a guest credential when they open the room (GuestXMPPCredential), which
+// makes them a member at that point. Without an XMPP server the native chat
+// room is created as before, for deployments that have not converted.
 func (s *Service) openChatRoomBestEffort(ctx context.Context, meeting *store.Meeting,
 	organizer string, invitees []store.MeetingInvite, title string) {
-	if s.chat == nil {
-		return
-	}
 	organizer = strings.ToLower(strings.TrimSpace(organizer))
 	// The presenter of a webinar is its named host when there is one; the
 	// organiser hosts by default.
 	presenter := strings.ToLower(strings.TrimSpace(meeting.Host))
 	if presenter == "" {
 		presenter = organizer
+	}
+	if s.xmpp != nil {
+		s.openXMPPRoomBestEffort(ctx, meeting, organizer, invitees, title)
+		return
+	}
+	if s.chat == nil {
+		return
 	}
 	members := []string{organizer}
 	for _, inv := range invitees {
@@ -1040,6 +1055,99 @@ func (s *Service) openChatRoomBestEffort(ctx context.Context, meeting *store.Mee
 		}
 	}
 	meeting.ChatConversation = conv.UID
+}
+
+// openXMPPRoomBestEffort creates the meeting's XMPP room and records its JID.
+func (s *Service) openXMPPRoomBestEffort(ctx context.Context, meeting *store.Meeting,
+	organizer string, invitees []store.MeetingInvite, title string) {
+	domain := s.xmpp.Domain()
+	// The room's local part names the meeting, so a room is recognisable in
+	// the roster and in the archive; Create de-duplicates taken slugs.
+	local := "meet-" + strings.ToLower(meeting.UID)
+	jid := s.xmpp.Rooms().RoomJID(local)
+	room, err := s.xmpp.Rooms().GetByJID(ctx, jid)
+	if err != nil {
+		room, err = s.xmpp.Rooms().Create(ctx, domain, "Meeting: "+title, organizer)
+		if err != nil {
+			s.log.Warn("meeting chat: creating the XMPP room failed",
+				"meeting", meeting.UID, "error", err)
+			return
+		}
+		// Create derives the JID from the title; rename the room to the
+		// meeting's own local part so the JID is stable and predictable.
+		if room.JID != jid {
+			if _, err := s.db.ExecContext(ctx,
+				`UPDATE xmpp_rooms SET jid = $1 WHERE id = $2`, jid, room.ID); err != nil {
+				s.log.Warn("meeting chat: renaming the XMPP room failed",
+					"meeting", meeting.UID, "error", err)
+				return
+			}
+			room.JID = jid
+		}
+	}
+	// Idempotent membership: the organiser and every account-bearing invitee
+	// are members. Guests join with a guest credential, which adds them here
+	// at issuance time.
+	if err := s.xmpp.Rooms().AddMember(ctx, room.ID, organizer, xmpp.AffiliationOwner); err != nil {
+		s.log.Warn("meeting chat: adding the organiser failed",
+			"meeting", meeting.UID, "error", err)
+	}
+	for _, inv := range invitees {
+		address := strings.ToLower(strings.TrimSpace(inv.Address))
+		if address == "" || address == organizer {
+			continue
+		}
+		if err := s.xmpp.Rooms().AddMember(ctx, room.ID, address, xmpp.AffiliationMember); err != nil {
+			s.log.Warn("meeting chat: adding an invitee failed",
+				"meeting", meeting.UID, "error", err)
+		}
+	}
+	if meeting.ChatConversation == "" {
+		if err := s.meetings.SetChatConversation(ctx, s.db, meeting.ID, jid); err != nil {
+			s.log.Warn("meeting chat: recording the room failed",
+				"meeting", meeting.UID, "error", err)
+			return
+		}
+	}
+	meeting.ChatConversation = jid
+}
+
+// GuestXMPPCredential verifies an invitation token and issues the guest's XMPP
+// credential for the meeting's room: the JID to sign in as and the token to
+// sign in with. The guest becomes a member of the room, so the room's
+// members-only rule admits them.
+func (s *Service) GuestXMPPCredential(ctx context.Context, uid, address, token, displayName string) (guestJID, password string, err error) {
+	if s.xmpp == nil {
+		return "", "", store.ErrNotFound
+	}
+	meeting, err := s.meetings.ByUID(ctx, s.db, uid)
+	if err != nil {
+		return "", "", err
+	}
+	if err := s.verifyInvite(ctx, meeting, address, token); err != nil {
+		return "", "", err
+	}
+	if err := s.meetingLive(ctx, meeting); err != nil {
+		return "", "", err
+	}
+	if meeting.ChatConversation == "" || !strings.Contains(meeting.ChatConversation, "@") {
+		// A meeting from before the conversion still has its native room.
+		return "", "", store.ErrNotFound
+	}
+	room, err := s.xmpp.Rooms().GetByJID(ctx, meeting.ChatConversation)
+	if err != nil {
+		return "", "", err
+	}
+	guestJID, password, err = s.xmpp.MintGuestCredential(ctx, meeting.UID, displayName)
+	if err != nil {
+		return "", "", err
+	}
+	// The guest's JID is its local part under the deployment's domain; make it
+	// a member so the room admits them.
+	if err := s.xmpp.Rooms().AddMember(ctx, room.ID, guestJID+"@"+s.xmpp.Domain(), xmpp.AffiliationMember); err != nil {
+		return "", "", err
+	}
+	return guestJID + "@" + s.xmpp.Domain(), password, nil
 }
 
 // view assembles the whole meeting from its rows.

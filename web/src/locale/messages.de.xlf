@@ -9162,6 +9162,10 @@ carol@outside.example</source>
         <source>Loading editor…</source>
         <target>Editor wird geladen…</target>
       </trans-unit>
+      <trans-unit id="callRoom.try-again-xmpp" datatype="html">
+        <source>Try again</source>
+        <target>Erneut versuchen</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
