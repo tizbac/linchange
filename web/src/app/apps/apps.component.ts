@@ -1,12 +1,15 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../core/auth/auth.service';
+import { UserApp, UserAppsApi } from '../core/apps/user-apps-api';
 import { CRAFT_APPS } from '../core/files/craft-apps';
 import { FilesApi } from '../core/files/files-api';
 
 @Component({
   selector: 'app-apps',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, FormsModule],
   template: `
     <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <header>
@@ -85,6 +88,122 @@ import { FilesApi } from '../core/files/files-api';
           </p>
         </a>
 
+        @for (app of userApps(); track app.id) {
+          <div class="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow-md">
+            <a
+              [href]="app.url"
+              target="_blank"
+              rel="noopener"
+              class="block"
+              [attr.data-testid]="'user-app-' + app.id"
+            >
+              <div class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-brand-700">
+                @if (app.icon) {
+                  <img [src]="app.icon" [alt]="app.name" class="h-11 w-11 object-contain" />
+                } @else {
+                  <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <rect x="14" y="14" width="7" height="7" rx="1" />
+                  </svg>
+                }
+              </div>
+              <h2 class="mt-4 text-base font-semibold text-slate-900 group-hover:text-brand-700">{{ app.name }}</h2>
+              <p class="mt-1 truncate text-sm text-slate-500">{{ app.url }}</p>
+            </a>
+            @if (auth.isAdmin()) {
+              <button
+                type="button"
+                (click)="removeUserApp(app)"
+                class="absolute right-3 top-3 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                title="Remove app"
+                i18n-title="@@apps.removeApp"
+                [attr.data-testid]="'user-app-remove-' + app.id"
+              >
+                <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            }
+          </div>
+        }
+
+        @if (auth.isAdmin()) {
+          <div class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-5">
+            @if (addFormOpen()) {
+              <form (ngSubmit)="createUserApp()" class="space-y-3" data-testid="user-app-form">
+                <input
+                  name="name"
+                  [(ngModel)]="newAppName"
+                  placeholder="App name"
+                  i18n-placeholder="@@apps.appName"
+                  required
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  data-testid="user-app-name"
+                />
+                <input
+                  name="url"
+                  [(ngModel)]="newAppUrl"
+                  placeholder="https://…"
+                  i18n-placeholder="@@apps.appUrl"
+                  required
+                  type="url"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  data-testid="user-app-url"
+                />
+                <input
+                  name="icon"
+                  [(ngModel)]="newAppIcon"
+                  placeholder="Icon URL (optional)"
+                  i18n-placeholder="@@apps.appIcon"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  data-testid="user-app-icon"
+                />
+                @if (auth.isDomainAdmin()) {
+                  <label class="flex items-center gap-2 text-sm text-slate-600">
+                    <input name="global" type="checkbox" [(ngModel)]="newAppGlobal" data-testid="user-app-global" />
+                    <span i18n="@@apps.appGlobal">Show to every organization</span>
+                  </label>
+                }
+                <div class="flex gap-2">
+                  <button
+                    type="submit"
+                    class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
+                    data-testid="user-app-create"
+                    i18n="@@apps.appAdd"
+                  >
+                    Add
+                  </button>
+                  <button
+                    type="button"
+                    (click)="addFormOpen.set(false)"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
+                    i18n="@@apps.appCancel"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                @if (appFormError()) {
+                  <p class="text-xs text-red-600">{{ appFormError() }}</p>
+                }
+              </form>
+            } @else {
+              <button
+                type="button"
+                (click)="addFormOpen.set(true)"
+                class="flex h-full min-h-24 w-full flex-col items-center justify-center gap-2 text-slate-400 hover:text-brand-600"
+                data-testid="user-app-add"
+              >
+                <svg viewBox="0 0 24 24" class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                <span class="text-sm font-medium" i18n="@@apps.addApp">Add an app</span>
+              </button>
+            }
+          </div>
+        }
+
         @for (c of craftApps; track c.app) {
           <a
             [routerLink]="['/apps/craft', c.app]"
@@ -105,8 +224,19 @@ import { FilesApi } from '../core/files/files-api';
 })
 export class AppsComponent implements OnInit {
   private readonly files = inject(FilesApi);
+  private readonly userAppsApi = inject(UserAppsApi);
+  protected readonly auth = inject(AuthService);
   protected readonly craftApps = CRAFT_APPS;
   protected readonly availability = signal<Record<string, boolean>>({});
+
+  // The administrator-added apps, and the add form's state.
+  protected readonly userApps = signal<UserApp[]>([]);
+  protected readonly addFormOpen = signal(false);
+  protected readonly appFormError = signal('');
+  protected newAppName = '';
+  protected newAppUrl = '';
+  protected newAppIcon = '';
+  protected newAppGlobal = false;
 
   ngOnInit(): void {
     for (const c of CRAFT_APPS) {
@@ -114,6 +244,39 @@ export class AppsComponent implements OnInit {
         .craftAvailable(c.app)
         .then((res) => this.availability.update((m) => ({ ...m, [c.app]: res.available })))
         .catch(() => this.availability.update((m) => ({ ...m, [c.app]: false })));
+    }
+    void this.userAppsApi
+      .list()
+      .then((res) => this.userApps.set(res.apps ?? []))
+      .catch(() => this.userApps.set([]));
+  }
+
+  async createUserApp(): Promise<void> {
+    this.appFormError.set('');
+    try {
+      const app = await this.userAppsApi.create({
+        scope: this.newAppGlobal && this.auth.isDomainAdmin() ? 'global' : 'org',
+        name: this.newAppName,
+        url: this.newAppUrl,
+        icon: this.newAppIcon,
+      });
+      this.userApps.update((apps) => [...apps, app]);
+      this.addFormOpen.set(false);
+      this.newAppName = '';
+      this.newAppUrl = '';
+      this.newAppIcon = '';
+      this.newAppGlobal = false;
+    } catch {
+      this.appFormError.set('The app could not be added.');
+    }
+  }
+
+  async removeUserApp(app: UserApp): Promise<void> {
+    try {
+      await this.userAppsApi.remove(app.id);
+      this.userApps.update((apps) => apps.filter((a) => a.id !== app.id));
+    } catch {
+      // The app stays on the screen; a refresh shows the truth.
     }
   }
 }

@@ -9166,6 +9166,38 @@ carol@outside.example</source>
         <source>Try again</source>
         <target>Erneut versuchen</target>
       </trans-unit>
+      <trans-unit id="apps.removeApp" datatype="html">
+        <source>Remove app</source>
+        <target>App entfernen</target>
+      </trans-unit>
+      <trans-unit id="apps.appName" datatype="html">
+        <source>App name</source>
+        <target>App-Name</target>
+      </trans-unit>
+      <trans-unit id="apps.appUrl" datatype="html">
+        <source>https://…</source>
+        <target>https://…</target>
+      </trans-unit>
+      <trans-unit id="apps.appIcon" datatype="html">
+        <source>Icon URL (optional)</source>
+        <target>Icon-URL (optional)</target>
+      </trans-unit>
+      <trans-unit id="apps.appGlobal" datatype="html">
+        <source>Show to every organization</source>
+        <target>Jeder Organisation zeigen</target>
+      </trans-unit>
+      <trans-unit id="apps.appAdd" datatype="html">
+        <source>Add</source>
+        <target>Hinzufügen</target>
+      </trans-unit>
+      <trans-unit id="apps.appCancel" datatype="html">
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </trans-unit>
+      <trans-unit id="apps.addApp" datatype="html">
+        <source>Add an app</source>
+        <target>App hinzufügen</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

@@ -185,6 +185,8 @@ type Server struct {
 	// them, and their routes are simply not mounted.
 	xmpp       *xmpp.Server
 	clusterBus *cluster.Bus
+	// userApps backs the Apps screen's administrator-added entries.
+	userApps *store.UserApps
 	// gantt stores Gantt chart documents and their shares.
 	gantt *gantt.Service
 	// webdav is the same drive spoken over WebDAV by a mail client. The
@@ -747,6 +749,7 @@ If you did not ask for this, you can ignore this message.
 		polls:                   pollsService,
 		xmpp:                    opts.XMPP,
 		clusterBus:              opts.ClusterBus,
+		userApps:                store.NewUserApps(),
 		gantt:                   ganttService,
 		mailAttachmentLinkBytes: cfg.Mail.AttachmentLinkThresholdBytes,
 		webdav:                  webdavService,
@@ -878,6 +881,9 @@ func (s *Server) Handler() http.Handler {
 		// The built-in XMPP server's REST surface: the web credential the
 		// embedded client signs in with, and the rooms it manages.
 		s.mountXMPP(r)
+
+		// The Apps screen's administrator-added entries.
+		s.mountUserApps(r)
 
 		// The browser fetches its STUN/TURN configuration from here, so the
 		// built-in relay can be swapped for an external one by configuration
