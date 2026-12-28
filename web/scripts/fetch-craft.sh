@@ -160,6 +160,8 @@ fetch camcraft tizbac/Camcraft \
     v0.23.0-linchange.1 camcraft-web-0.23.0.zip
 fetch cadcraft tizbac/cadcraft \
     v0.22.1-linchange.1 cadcraft-web-0.22.1.zip
+fetch layoutcraft tizbac/LayoutCraft \
+    v0.3.5-linchange.1 LayoutCraft-0.3.5-web.zip
 fetch solidcraft tangency-labs/solidcraft \
     v0.66.0 solidcraft-web-0.66.0.zip
 fetch_marktext

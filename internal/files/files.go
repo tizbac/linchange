@@ -107,6 +107,7 @@ type CraftApps struct {
 	LatexCraftURL    string
 	FieldCraftURL    string
 	CamCraftURL      string
+	LayoutCraftURL   string
 	MarkTextURL      string
 	BlenderURL       string
 }
@@ -261,6 +262,7 @@ func New(opts Options) (*Service, error) {
 			LatexCraftURL:    opts.Craft.LatexCraftURL,
 			FieldCraftURL:    opts.Craft.FieldCraftURL,
 			CamCraftURL:      opts.Craft.CamCraftURL,
+			LayoutCraftURL:   opts.Craft.LayoutCraftURL,
 			MarkTextURL:      opts.Craft.MarkTextURL,
 			BlenderURL:       opts.Craft.BlenderURL,
 		},
@@ -337,6 +339,8 @@ func (s *Service) CraftAppURL(app string) string {
 		return s.craft.FieldCraftURL
 	case "camcraft":
 		return s.craft.CamCraftURL
+	case "layoutcraft":
+		return s.craft.LayoutCraftURL
 	case "marktext":
 		return s.craft.MarkTextURL
 	case "blender":
@@ -399,6 +403,8 @@ func (s *Service) CraftAppFor(name string) (app, url string) {
 		return "fieldcraft", s.craft.FieldCraftURL
 	case ".camproj":
 		return "camcraft", s.craft.CamCraftURL
+	case ".vsdx", ".vstx", ".vsdm", ".vssx", ".vssm", ".vstm", ".vsd", ".vdx", ".vss", ".vst", ".vsx", ".vtx":
+		return "layoutcraft", s.craft.LayoutCraftURL
 	case ".blend":
 		return "blender", s.craft.BlenderURL
 	case ".sc", ".stl", ".step", ".solidcraft":
@@ -2564,7 +2570,7 @@ func validCraftApp(app string) bool {
 		"vectorcraft", "filmcraft", "lightcraft", "effectcraft", "designcraft",
 		"figcraft", "texturecraft", "materialcraft", "soundcraft", "craft-anything",
 		"solidcraft", "scadcraft", "mathcraft", "electcraft", "latexcraft",
-		"fieldcraft", "camcraft", "marktext", "blender":
+		"fieldcraft", "camcraft", "layoutcraft", "marktext", "blender":
 		return true
 	}
 	return false

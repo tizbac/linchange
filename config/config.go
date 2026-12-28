@@ -166,6 +166,7 @@ type Craft struct {
 	LatexCraftURL    string `yaml:"latexcraft_url"`
 	FieldCraftURL    string `yaml:"fieldcraft_url"`
 	CamCraftURL      string `yaml:"camcraft_url"`
+	LayoutCraftURL   string `yaml:"layoutcraft_url"`
 	MarkTextURL      string `yaml:"marktext_url"`
 	BlenderURL       string `yaml:"blender_url"`
 }

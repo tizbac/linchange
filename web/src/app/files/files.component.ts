@@ -1659,6 +1659,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'latexcraft': return 'LaTeXCraft';
       case 'fieldcraft': return 'FieldCraft';
       case 'camcraft': return 'CamCraft';
+      case 'layoutcraft': return 'LayoutCraft';
       case 'marktext': return 'MarkText';
       case 'blender': return 'Blender';
     }
@@ -3439,6 +3440,7 @@ const MIME_TYPES: Record<string, string> = {
   'application/vnd.oasis.opendocument.spreadsheet': 'OpenDocument spreadsheet',
   'application/vnd.oasis.opendocument.presentation': 'OpenDocument presentation',
   'application/vnd.dxf': 'CAD drawing',
+  'application/vnd.ms-visio.drawing': 'Visio drawing',
   'model/stl': '3D model',
   'model/step': '3D model',
   'application/x-blender': 'Blender scene',
@@ -3474,6 +3476,7 @@ function mimeFor(name: string): string {
     case 'fc': case 'fieldcraft': return 'application/octet-stream';
     case 'camproj': return 'application/json';
     case 'blend': return 'application/x-blender';
+    case 'vsdx': return 'application/vnd.ms-visio.drawing';
     case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     case 'xlsx': return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     case 'dxf': return 'application/dxf';

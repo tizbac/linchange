@@ -22,6 +22,7 @@ export type CraftApp =
   | 'latexcraft'
   | 'fieldcraft'
   | 'camcraft'
+  | 'layoutcraft'
   | 'marktext'
   | 'blender';
 
@@ -153,6 +154,11 @@ export const CRAFT_DOCUMENTS: Record<CraftApp, CraftDocumentSpec> = {
     name: 'CamCraft',
     label: 'CamCraft project', defaultName: 'Project.camproj',
     mime: 'application/json', icon: '🔧',
+  },
+  layoutcraft: {
+    name: 'LayoutCraft',
+    label: 'LayoutCraft drawing', defaultName: 'Drawing.vsdx',
+    mime: 'application/vnd.ms-visio.drawing', icon: '🗂️',
   },
   marktext: {
     name: 'MarkText',

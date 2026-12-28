@@ -29,6 +29,7 @@ const APPS = [
   'latexcraft',
   'fieldcraft',
   'camcraft',
+  'layoutcraft',
   'marktext',
   'blender',
 ];
@@ -276,6 +277,33 @@ test('a CamCraft project opens from Files and saves back through the host bridge
   await expect.poll(() => frame!.evaluate(() => typeof (window as unknown as { camcraft?: { execute?: unknown } }).camcraft?.execute), { timeout: 30_000 }).toBe('function');
   await frame!.evaluate(() => (window as unknown as { camcraft: { execute: (command: string, params: object) => Promise<unknown> } }).camcraft.execute('file.save', {}));
   await expect(page.getByText(/saved to the drive/i).first()).toBeVisible({ timeout: 20_000 });
+});
+
+// LayoutCraft's browser build opens and saves .vsdx drawings through the
+// Craft host bridge. The fixture is LayoutCraft's own MIT OR Apache-2.0
+// public example (fixtures/public/sources of the LayoutCraft repository).
+test('a LayoutCraft drawing opens from Files and saves back through the host bridge', async ({ page }) => {
+  const probe = await page.request.get('/craft/layoutcraft/index.html');
+  test.skip(probe.status() === 404, 'linchange-craft is not installed in this stack');
+
+  const name = `Drawing ${Date.now().toString(36)}.vsdx`;
+  const buffer = readFileSync(path.join(__dirname, 'fixtures', 'layoutcraft-public-connectors.vsdx'));
+  await signIn(page);
+  await page.goto('/files');
+  await page.getByRole('heading', { name: 'Files' }).waitFor();
+  await page.locator('label input[type="file"]').first().setInputFiles({ name, mimeType: 'application/vnd.ms-visio.drawing', buffer });
+  const row = page.locator('[data-select-kind="file"]').filter({ hasText: name }).first();
+  await row.waitFor({ timeout: 20_000 });
+  await row.click();
+  const frame = page.frames().find((f) => f.url().includes('/craft/layoutcraft'));
+  expect(frame, 'the LayoutCraft frame opened').toBeTruthy();
+  await frame!.locator('canvas').waitFor({ timeout: 60_000 });
+  // the wasm document loads and draws; then File > Save (Ctrl+S) sends the
+  // package back over the bridge instead of downloading it
+  await page.waitForTimeout(5000);
+  await frame!.locator('canvas').click({ position: { x: 200, y: 200 } });
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText(/saved to the drive/i).first()).toBeVisible({ timeout: 30_000 });
 });
 
 // FieldCraft's browser build loads a .fc/.fieldcraft model's sibling design
