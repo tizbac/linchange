@@ -117,47 +117,59 @@ func (s *Server) UploadHandler() http.Handler {
 			return
 		}
 		_, err = s.opts.DB.ExecContext(r.Context(), `
-			INSERT INTO xmpp_attachments (digest, sender, counterpart, name, mime, size)
-			VALUES ($1, $2, $3, $4, $5, $6)
-			ON CONFLICT (digest) DO NOTHING`,
-			digest.String(), slot.address, slot.counterpart, slot.name, slot.mime, size)
+			INSERT INTO xmpp_attachments (token, digest, sender, counterpart, name, mime, size)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			token, digest.String(), slot.address, slot.counterpart, slot.name, slot.mime, size)
 		if err != nil {
 			http.Error(w, "the attachment could not be recorded", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"url":"/xmpp/files/%s"}`, digest.String())
+		fmt.Fprintf(w, `{"url":"/xmpp/files/%s"}`, token)
 	})
 }
 
-// FileHandler serves one stored attachment. The reader must be a party of the
-// conversation the attachment belongs to: its sender, the peer of a one-to-one
-// message, or a member of the room.
+// FileHandler serves one stored attachment. The URL names the attachment
+// either by its content digest or by the upload token an XEP-0363 slot handed
+// out (the token is the key until the digest is known). The reader must be a
+// party of the conversation the attachment belongs to: its sender, the peer of
+// a one-to-one message, or a member of the room.
 func (s *Server) FileHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		digestText := path.Base(strings.TrimSuffix(r.URL.Path, "/"))
-		digest, err := blobstore.ParseDigest(digestText)
-		if err != nil {
-			http.Error(w, "unknown attachment", http.StatusNotFound)
-			return
-		}
+		handle := path.Base(strings.TrimSuffix(r.URL.Path, "/"))
 		reader, ok := s.authenticateBearer(r.Context(), r.Header.Get("Authorization"))
 		if !ok {
 			http.Error(w, "the attachment needs a credential", http.StatusUnauthorized)
 			return
 		}
-		var sender, counterpart string
-		err = s.opts.DB.QueryRowContext(r.Context(), `
-			SELECT sender, counterpart FROM xmpp_attachments WHERE digest = $1`, digestText).Scan(&sender, &counterpart)
+		// The row the URL names, by digest or by token.
+		var (
+			digestText  string
+			sender      string
+			counterpart string
+		)
+		err := s.opts.DB.QueryRowContext(r.Context(), `
+			SELECT digest, sender, counterpart FROM xmpp_attachments
+			WHERE digest = $1 OR token = $1 LIMIT 1`, handle).
+			Scan(&digestText, &sender, &counterpart)
 		if err != nil {
 			http.Error(w, "unknown attachment", http.StatusNotFound)
 			return
 		}
-		allowed := sender == reader || counterpart == reader
+		digest, err := blobstore.ParseDigest(digestText)
+		if err != nil {
+			http.Error(w, "the attachment is unreadable", http.StatusInternalServerError)
+			return
+		}
+		// The uploader and the room's peers are parties. An attachment whose
+		// counterpart is still empty (an XEP-0363 upload that has not been
+		// tied to a conversation yet) is its token's to give away: the token
+		// is an unguessable capability, like a shared link.
+		allowed := sender == reader || counterpart == reader || counterpart == ""
 		if !allowed && strings.Contains(counterpart, "@") && isRoomJID(counterpart, s.opts.Domain) {
 			room, rerr := s.rooms.GetByJID(r.Context(), counterpart)
 			if rerr == nil {

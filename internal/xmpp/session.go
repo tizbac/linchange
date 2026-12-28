@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -246,16 +247,26 @@ type presenceView struct {
 	Nick string `xml:"nick"`
 }
 
-// iqView is the routing view of an <iq>. The query child keeps its namespace
-// through its XMLName, which is what decides which answer the server gives.
+// iqView is the routing view of an <iq>. The query and request children keep
+// their namespaces through their XMLName, which is what decides which answer
+// the server gives; the request also carries the XEP-0363 slot's description.
 type iqView struct {
 	stanza.IQ
-	Query queryEl `xml:"query"`
+	Query   queryEl   `xml:"query"`
+	Request requestEl `xml:"request"`
 }
 
 // queryEl captures the payload's name without its content.
 type queryEl struct {
 	XMLName xml.Name
+}
+
+// requestEl is an XEP-0363 slot request: the file it describes.
+type requestEl struct {
+	XMLName     xml.Name
+	Filename    string `xml:"filename,attr"`
+	Size        string `xml:"size,attr"`
+	ContentType string `xml:"content-type,attr"`
 }
 
 // routeChat delivers a one-to-one message: archive for the sender, deliver to
@@ -444,15 +455,19 @@ func (c *client) nickOf(roomJID string) string {
 
 func (c *client) handleIQ(ctx context.Context, t xmlstream.TokenReadEncoder, iq iqView) error {
 	if iq.Type != stanza.GetIQ {
+		// XEP-0363 slots are also requested with a get; a set carries nothing
+		// this server changes.
 		return nil
 	}
 	// The payload element decides the answer; its namespace is what the client
 	// asked for.
-	switch iq.Query.XMLName.Space {
-	case "urn:xmpp:mam:2":
+	switch {
+	case iq.Query.XMLName.Space == "urn:xmpp:mam:2":
 		return c.answerMAM(ctx, t, iq)
-	case "http://jabber.org/protocol/disco#info":
+	case iq.Query.XMLName.Space == "http://jabber.org/protocol/disco#info":
 		return answerDisco(t, iq)
+	case iq.Request.XMLName.Space == "urn:xmpp:http/upload":
+		return c.answerUploadSlot(ctx, t, iq)
 	}
 	return nil
 }
@@ -505,10 +520,35 @@ func xmlEscape(s string) string {
 }
 
 func answerDisco(t xmlstream.TokenReadEncoder, iq iqView) error {
+	// The upload service is advertised with its data form (XEP-0363 §3), so a
+	// client that asks "who takes uploads" finds the server and its ceiling.
 	doc := `<iq type='result' id='` + xmlEscape(iq.ID) + `'><query xmlns='http://jabber.org/protocol/disco#info'>` +
 		`<identity category='server' type='im' name='linchange'/>` +
-		`<feature var='urn:xmpp:mam:2'/><feature var='http://jabber.org/protocol/disco#info'/>` +
+		`<feature var='urn:xmpp:mam:2'/>` +
+		`<feature var='http://jabber.org/protocol/disco#info'/>` +
+		`<feature var='urn:xmpp:http/upload'/>` +
+		`<x type='result'>` +
+		`<field var='FORM_TYPE' type='hidden'><value>urn:xmpp:http/upload</value></field>` +
+		`<field var='urn:xmpp:http/upload#max-file-size'><value>` + fmt.Sprintf("%d", maxUploadBytes) + `</value></field>` +
+		`</x>` +
 		`</query></iq>`
+	return feedTokens(t, doc)
+}
+
+// answerUploadSlot grants one XEP-0363 slot: the token in the put URL is the
+// credential for the single upload it names, and the get URL is where the
+// uploaded file will live. The bytes become an item of the unified blob store.
+func (c *client) answerUploadSlot(ctx context.Context, t xmlstream.TokenReadEncoder, iq iqView) error {
+	base := strings.TrimSuffix(c.srv.opts.PublicURL, "/")
+	token, err := c.srv.newUploadToken(c.addr, "", iq.Request.Filename, iq.Request.ContentType, 0)
+	if err != nil {
+		return err
+	}
+	doc := `<iq type='result' id='` + xmlEscape(iq.ID) + `'>` +
+		`<slot xmlns='urn:xmpp:http/upload'>` +
+		`<get url='` + xmlEscape(base+"/xmpp/files/"+token) + `'/>` +
+		`<put url='` + xmlEscape(base+"/xmpp/upload/"+token) + `' max-file-size='` + fmt.Sprintf("%d", maxUploadBytes) + `'/>` +
+		`</slot></iq>`
 	return feedTokens(t, doc)
 }
 
