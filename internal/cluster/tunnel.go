@@ -121,12 +121,11 @@ func (t *Tunnel) authenticate(r *http.Request) bool {
 	if d := time.Since(ts); d > notifyDrift || d < -notifyDrift {
 		return false
 	}
-	want := mediaSignature(secret, instance, ts)
-	got, err := hex.DecodeString(sig)
-	if err != nil {
+	want := string(mediaSignature(secret, instance, ts))
+	if subtle.ConstantTimeCompare([]byte(want), []byte(sig)) != 1 {
 		return false
 	}
-	return subtle.ConstantTimeCompare(want, got) == 1
+	return true
 }
 
 // mediaSignature is the HMAC a link presents: the secret never travels.
@@ -207,6 +206,10 @@ func (t *Tunnel) keepLink(ctx context.Context, m Member) {
 
 func (t *Tunnel) dialOnce(ctx context.Context, m Member) error {
 	url := strings.TrimSuffix(m.URL, "/") + MediaPath
+	// Member URLs are the members' HTTP addresses; the media link is a
+	// WebSocket, so the scheme follows the URL's.
+	url = strings.Replace(url, "https://", "wss://", 1)
+	url = strings.Replace(url, "http://", "ws://", 1)
 	dialCtx, cancel := context.WithTimeout(ctx, mediaDialTimeout)
 	defer cancel()
 	secret := t.bus.Secret()
