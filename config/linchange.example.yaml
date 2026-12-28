@@ -246,6 +246,9 @@ files:
     fieldcraft_url: ""
     camcraft_url: ""
     layoutcraft_url: ""
+    # The OpenPCB sidecar service address, reachable by the browser (e.g.
+    # http://127.0.0.1:3117). Empty disables the OpenPCB craft app.
+    openpcb_url: ""
     marktext_url: ""
     blender_url: ""
 

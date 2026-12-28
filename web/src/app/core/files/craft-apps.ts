@@ -23,6 +23,7 @@ export type CraftApp =
   | 'fieldcraft'
   | 'camcraft'
   | 'layoutcraft'
+  | 'openpcb'
   | 'marktext'
   | 'blender';
 
@@ -159,6 +160,11 @@ export const CRAFT_DOCUMENTS: Record<CraftApp, CraftDocumentSpec> = {
     name: 'LayoutCraft',
     label: 'LayoutCraft drawing', defaultName: 'Drawing.vsdx',
     mime: 'application/vnd.ms-visio.drawing', icon: '🗂️',
+  },
+  openpcb: {
+    name: 'OpenPCB',
+    label: 'OpenPCB project', defaultName: 'Board.openpcb',
+    mime: 'application/json', icon: '🔌',
   },
   marktext: {
     name: 'MarkText',

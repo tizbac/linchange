@@ -1660,6 +1660,7 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'fieldcraft': return 'FieldCraft';
       case 'camcraft': return 'CamCraft';
       case 'layoutcraft': return 'LayoutCraft';
+      case 'openpcb': return 'OpenPCB';
       case 'marktext': return 'MarkText';
       case 'blender': return 'Blender';
     }
@@ -1780,6 +1781,9 @@ export class FilesComponent implements OnInit, AfterViewInit, OnDestroy {
   private craftEditorURL(file: DriveFile, hostMode: 'parent' | 'window', backend: 'webgl2' | 'webgpu'): string {
     const params = new URLSearchParams();
     if (hostMode === 'parent') params.set('host', 'parent');
+    // OpenPCB's sidecar runs on its own origin: name the hosting origin so its
+    // bridge accepts the parent window (the other craft apps are same-origin).
+    if (file.craft_app === 'openpcb') params.set('hostOrigin', window.location.origin);
     // URLSearchParams encodes the value once; encoding it here as well would
     // store the escaped form as the author name in the craft app.
     params.set('author', this.auth.user() ?? '');
@@ -3477,6 +3481,7 @@ function mimeFor(name: string): string {
     case 'camproj': return 'application/json';
     case 'blend': return 'application/x-blender';
     case 'vsdx': return 'application/vnd.ms-visio.drawing';
+    case 'openpcb': return 'application/json';
     case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     case 'xlsx': return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     case 'dxf': return 'application/dxf';

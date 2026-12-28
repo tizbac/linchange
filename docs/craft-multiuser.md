@@ -38,6 +38,14 @@ There is no session, no incremental operation stream, no presence, no awareness
 of other viewers. The app owns its document entirely in memory; the host owns
 the stored bytes. The mail reader uses the same shape for attachment copies.
 
+OpenPCB is the exception. It is not a static build but a Node + SQLite service,
+so it runs as a sidecar (`craft.openpcb_url`) and linchange embeds its web UI
+from the sidecar's own origin. The linchange fork of OpenPCB adds the Craft host
+bridge and a `.openpcb` project file — a snapshot of one design — so Files can
+open and save board files like any other craft document. The sidecar keeps one
+workspace database per deployment and has no user model of its own; isolation
+between users is what linchange's drive permissions provide.
+
 ## What Google-Drive-style co-editing requires
 
 Live multi-user editing is not a storage feature; it is an editor feature. It

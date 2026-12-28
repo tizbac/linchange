@@ -1132,6 +1132,7 @@ function craftForAttachment(filename: string): { app: string; label: string } | 
     vsd: { app: 'layoutcraft', label: 'LayoutCraft' }, vdx: { app: 'layoutcraft', label: 'LayoutCraft' },
     vss: { app: 'layoutcraft', label: 'LayoutCraft' }, vst: { app: 'layoutcraft', label: 'LayoutCraft' },
     vsx: { app: 'layoutcraft', label: 'LayoutCraft' }, vtx: { app: 'layoutcraft', label: 'LayoutCraft' },
+    openpcb: { app: 'openpcb', label: 'OpenPCB' },
     pptx: { app: 'deckcraft', label: 'DeckCraft' }, ppt: { app: 'deckcraft', label: 'DeckCraft' },
     potx: { app: 'deckcraft', label: 'DeckCraft' }, ppsx: { app: 'deckcraft', label: 'DeckCraft' },
     pot: { app: 'deckcraft', label: 'DeckCraft' }, pps: { app: 'deckcraft', label: 'DeckCraft' },

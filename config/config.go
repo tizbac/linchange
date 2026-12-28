@@ -167,8 +167,11 @@ type Craft struct {
 	FieldCraftURL    string `yaml:"fieldcraft_url"`
 	CamCraftURL      string `yaml:"camcraft_url"`
 	LayoutCraftURL   string `yaml:"layoutcraft_url"`
-	MarkTextURL      string `yaml:"marktext_url"`
-	BlenderURL       string `yaml:"blender_url"`
+	// OpenPcbURL is the address of the OpenPCB sidecar service (its web build,
+	// run separately); empty disables the OpenPCB craft app.
+	OpenPcbURL  string `yaml:"openpcb_url"`
+	MarkTextURL string `yaml:"marktext_url"`
+	BlenderURL  string `yaml:"blender_url"`
 }
 
 // Web holds presentation defaults for the browser UI.

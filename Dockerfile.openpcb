@@ -1,0 +1,42 @@
+# Dockerfile.openpcb builds the optional OpenPCB sidecar image: OpenPCB's web
+# build (the React frontend served by its Node backend) with the linchange Craft
+# host bridge and the .openpcb project file. linchange embeds the service in
+# Files when craft.openpcb_url points at it; the main package does not depend
+# on the image, and the service keeps its own workspace database.
+#
+# The source is a pinned ref of the linchange fork (a Craft host bridge in the
+# browser host layer and snapshot import/export routes that upstream does not
+# have), fetched like the other craft builds.
+
+FROM node:22-slim AS build
+
+ARG REPO=https://github.com/tizbac/OpenPCB.git
+ARG REF=v0.1.1-beta-linchange.1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    ca-certificates \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+# One dependency is pinned as a git+ssh reference; rewrite it to https so the
+# image builds without a deploy key.
+RUN git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+
+RUN git clone --depth 1 --branch "$REF" "$REPO" /src
+WORKDIR /src
+RUN npm ci --allow-git=all && npm run build:frontend
+
+FROM node:22-slim
+
+COPY --from=build /src /app
+WORKDIR /app
+ENV PORT=3117 \
+    HOST=0.0.0.0 \
+    OPENPCB_STATIC_DIR=/app/src/core/frontend/dist \
+    OPENPCB_DB_PATH=/var/lib/openpcb/openpcb.db
+VOLUME /var/lib/openpcb
+EXPOSE 3117
+CMD ["npx", "tsx", "src/core/backend/main.ts"]

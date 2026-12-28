@@ -227,6 +227,11 @@ func viewDriveShare(sh store.DriveShare, tokenURL string) driveShareView {
 }
 
 func (s *Server) craftAvailable(app string) bool {
+	// OpenPCB is not a static bundle under /craft: the optional sidecar service it
+	// is configured with is what makes it available.
+	if app == "openpcb" {
+		return s.drive.CraftAppURL("openpcb") != ""
+	}
 	if app == "" || s.staticDir == "" {
 		return false
 	}
