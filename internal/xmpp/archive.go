@@ -54,9 +54,16 @@ func (a *Archive) Query(ctx context.Context, account, counterpart string, after,
 	}
 	sql := `
 		SELECT id, account, counterpart, stanza, uid, received_at
-		FROM xmpp_mam WHERE account = $1 AND counterpart = $2`
-	args := []any{account, counterpart}
-	n := 3
+		FROM xmpp_mam WHERE account = $1`
+	args := []any{account}
+	n := 2
+	// An empty counterpart means the whole archive for the account; otherwise
+	// only that conversation.
+	if counterpart != "" {
+		sql += fmt.Sprintf(" AND counterpart = $%d", n)
+		args = append(args, counterpart)
+		n++
+	}
 	if after != nil {
 		sql += fmt.Sprintf(" AND received_at >= $%d", n)
 		args = append(args, *after)

@@ -52,7 +52,7 @@ func (s *Server) handleClusterMessage(ctx context.Context, ev cluster.Event) {
 		return
 	}
 	for _, address := range msg.To {
-		for _, target := range s.localTargets(address, msg.Except) {
+		for _, target := range s.localTargets(address) {
 			if target.addr == msg.Sender {
 				continue
 			}

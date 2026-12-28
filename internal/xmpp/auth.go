@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -113,7 +114,11 @@ func (s *Server) authenticate(ctx context.Context, login, password string) (stri
 	if ok {
 		return guestJID + "@" + s.opts.Domain, nil
 	}
-	principal, err := s.opts.Verifier.Authenticate(ctx, login, password, policy.ActionAuthenticate)
+	address, err = s.resolveLogin(ctx, login)
+	if err != nil {
+		return "", err
+	}
+	principal, err := s.opts.Verifier.Authenticate(ctx, address, password, policy.ActionXMPP)
 	if err != nil {
 		if errors.Is(err, mailauth.ErrRejected) {
 			return "", errAuthFailed
@@ -121,6 +126,51 @@ func (s *Server) authenticate(ctx context.Context, login, password string) (stri
 		return "", err
 	}
 	return principal.Address, nil
+}
+
+// resolveLogin turns the username a client presented at SASL into the mail
+// address it names. XMPP clients present the SASL username the way their
+// library does, and many present the bare localpart of the JID rather than the
+// full address; the account is found by its localpart. The deployment's own
+// domain settles the login when more than one account carries it; an
+// ambiguity that domain cannot settle is refused rather than guessed.
+func (s *Server) resolveLogin(ctx context.Context, login string) (string, error) {
+	if strings.Contains(login, "@") {
+		return login, nil
+	}
+	rows, err := s.opts.DB.QueryContext(ctx,
+		`SELECT address FROM users WHERE address_local = $1 AND enabled AND deleted_at IS NULL`,
+		login)
+	if err != nil {
+		return "", fmt.Errorf("xmpp: resolving %s: %w", login, err)
+	}
+	defer rows.Close()
+	var candidates []string
+	for rows.Next() {
+		var address string
+		if err := rows.Scan(&address); err != nil {
+			return "", fmt.Errorf("xmpp: resolving %s: %w", login, err)
+		}
+		candidates = append(candidates, address)
+	}
+	if err := rows.Err(); err != nil {
+		return "", fmt.Errorf("xmpp: resolving %s: %w", login, err)
+	}
+	switch len(candidates) {
+	case 0:
+		// Nobody holds this localpart; hand the login on untouched so the
+		// refusal comes from the credential check, not from here.
+		return login, nil
+	case 1:
+		return candidates[0], nil
+	}
+	home := login + "@" + s.opts.Domain
+	for _, address := range candidates {
+		if strings.EqualFold(address, home) {
+			return address, nil
+		}
+	}
+	return "", errAuthFailed
 }
 
 var errAuthFailed = errors.New("xmpp: the credential was refused")

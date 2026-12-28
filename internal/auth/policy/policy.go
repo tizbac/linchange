@@ -180,6 +180,10 @@ const (
 	// it reads and writes a mailbox owner's data, so an account that cannot
 	// hold mail has no drive to sync.
 	ActionWebDAV Action = "webdav"
+	// ActionXMPP is the chat client. Chat is not mail, but it is a logon in
+	// the same sense as the DAV clients: the account is the mailbox owner's,
+	// and an account that cannot hold mail has no suite to belong to.
+	ActionXMPP Action = "xmpp"
 
 	// ActionSendMail may only ever be taken by a principal holding mail.
 	ActionSendMail Action = "send_mail"
@@ -200,7 +204,7 @@ const (
 // principal, so all of them share one "may hold mail" rule.
 var mailLogons = []Action{
 	ActionIMAP, ActionPOP3, ActionSMTP, ActionEWS, ActionEAS, ActionMAPIHTTP,
-	ActionCalDAV, ActionCardDAV, ActionWebDAV,
+	ActionCalDAV, ActionCardDAV, ActionWebDAV, ActionXMPP,
 	ActionSendMail, ActionReadMailbox, ActionManageMailbox,
 }
 

@@ -97,16 +97,20 @@ func (s *Server) unregister(c *client) {
 	}
 }
 
-// localTargets returns the local streams of an address except one resource.
-func (s *Server) localTargets(addr, exceptResource string) []*client {
+// localTargets returns the local streams of an address. The caller decides
+// which of them to skip: a stanza must not bounce back to the stream that
+// produced it, but every other stream of the address must receive it —
+// whether or not it carries a resource. Two different people signing in
+// without a resource share the empty one, so an exclusion by resource would
+// silently drop the message; the sender is identified by its stream, not by
+// the resource it happens to have.
+func (s *Server) localTargets(addr string) []*client {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	res := s.online[addr]
 	out := make([]*client, 0, len(res))
-	for r, c := range res {
-		if r != exceptResource {
-			out = append(out, c)
-		}
+	for _, c := range res {
+		out = append(out, c)
 	}
 	return out
 }
@@ -158,10 +162,23 @@ func (s *Server) serve(ctx context.Context, rw io.ReadWriter) {
 		}
 		return true
 	}
-	session, err := xmpp.ReceiveServerSession(ctx, s.serverJID(), jid.JID{}, rw,
-		xmpp.SASLServer(permissions, sasl.Plain),
-		xmpp.BindResource(),
-	)
+	// The session is marked Secure: linchange terminates TLS at its listener or
+	// a reverse proxy, exactly as it does for the HTTP API, so the XMPP server
+	// trusts the transport it is handed. The Secure bit is what makes the SASL
+	// and bind features advertise at all — without it a client is offered no
+	// way to authenticate. The plaintext TCP listener stays a private-network
+	// convenience (see Options); a deployment that exposes it exposes the
+	// credential exchange, TLS or nothing.
+	streamCfg := xmpp.StreamConfig{
+		Features: []xmpp.StreamFeature{
+			xmpp.SASLServer(permissions, sasl.Plain),
+			xmpp.BindResource(),
+		},
+	}
+	session, err := xmpp.ReceiveSession(ctx, rw, xmpp.Secure,
+		xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
+			return streamCfg
+		}))
 	if err != nil {
 		if !errors.Is(err, errAuthFailed) {
 			s.log.Debug("xmpp: stream closed", "error", err)
@@ -194,14 +211,6 @@ func (s *Server) serve(ctx context.Context, rw io.ReadWriter) {
 	}
 }
 
-func (s *Server) serverJID() jid.JID {
-	j, err := jid.Parse("xmpp." + s.opts.Domain)
-	if err != nil {
-		return jid.JID{}
-	}
-	return j
-}
-
 // HandleXMPP routes one incoming stanza.
 //
 // The session hands the handler a token reader positioned inside the element
@@ -210,6 +219,7 @@ func (s *Server) serverJID() jid.JID {
 // forwarded and broadcast - and the typed views the routing decisions need are
 // decoded from that capture, so nothing an extension carries is lost.
 func (c *client) HandleXMPP(t xmlstream.TokenReadEncoder, start *xml.StartElement) error {
+	c.srv.log.Debug("xmpp: stanza received", "address", c.addr, "element", start.Name.Local, "to", attrOf(start, "to"), "type", attrOf(start, "type"))
 	raw, err := captureElement(t, *start)
 	if err != nil {
 		return err
@@ -289,8 +299,17 @@ func (c *client) routeChat(ctx context.Context, raw string, m messageView) error
 		return nil
 	}
 	target := bare(to)
+	// Both parties keep the message in their archive: the sender's copy of
+	// what they sent, the recipient's copy of what they received, so the
+	// history is complete for whoever looks (XEP-0313).
 	_ = c.srv.archive.Put(ctx, c.addr, target, raw)
-	for _, dest := range c.srv.localTargets(target, c.resource) {
+	_ = c.srv.archive.Put(ctx, target, c.addr, raw)
+	for _, dest := range c.srv.localTargets(target) {
+		if dest == c {
+			// The sender's own stream already has the message; sending it
+			// back would bounce.
+			continue
+		}
 		c.sendTo(dest.session, raw)
 	}
 	c.srv.publishMessage(ctx, MessageEvent{
@@ -381,7 +400,7 @@ func (c *client) handlePresence(ctx context.Context, p presenceView, t xmlstream
 		if target == c.addr {
 			return nil
 		}
-		for _, dest := range c.srv.localTargets(target, "") {
+		for _, dest := range c.srv.localTargets(target) {
 			c.sendTo(dest.session, marshalStanza(stanza.Presence{
 				Type: stanza.AvailablePresence,
 				From: jidOf(c.addr + "/" + c.resource),
@@ -483,12 +502,13 @@ func (c *client) handleIQ(ctx context.Context, t xmlstream.TokenReadEncoder, iq 
 	return nil
 }
 
-// answerMAM replies to an XEP-0313 query with the archived page. The result is
-// assembled as XML text and fed back as tokens: the archived stanza is already
-// wire XML, and wrapping it in the forwarded envelope by hand keeps the archive
-// byte-identical to what was routed.
+// answerMAM replies to an XEP-0313 query with the archived page. The query
+// names the account (the signing-in client); the whole archive for it is
+// returned, paged. The result is assembled as XML text and fed back as tokens:
+// the archived stanza is already wire XML, and wrapping it in the forwarded
+// envelope by hand keeps the archive byte-identical to what was routed.
 func (c *client) answerMAM(ctx context.Context, t xmlstream.TokenReadEncoder, iq iqView) error {
-	messages, err := c.srv.archive.Query(ctx, c.addr, iq.From.String(), nil, nil, 50)
+	messages, err := c.srv.archive.Query(ctx, c.addr, "", nil, nil, 50)
 	if err != nil {
 		return err
 	}
@@ -584,9 +604,19 @@ func captureElement(t xml.TokenReader, start xml.StartElement) (string, error) {
 		b.WriteString(`"`)
 	}
 	b.WriteString(">")
-	d := xml.NewTokenDecoder(t)
+	// Tokens are read straight from t. The session decoder that produced the
+	// start element has already balanced it on its own stack, and a second
+	// decoder over the same stream — however it is made — keeps a stack of its
+	// own and rejects the end element it never saw pushed. Reading the tokens
+	// directly is the only way to capture an element the stream is inside of.
+	//
+	// The children go through one encoder, not a fresh one per token: an
+	// encoder tracks the elements it has opened, and a new one would reject
+	// the end tag of a child it never saw the start of.
+	var children strings.Builder
+	enc := xml.NewEncoder(&children)
 	for {
-		tok, err := d.Token()
+		tok, err := t.Token()
 		if err == io.EOF {
 			return "", errors.New("xmpp: the stanza was truncated")
 		}
@@ -596,12 +626,14 @@ func captureElement(t xml.TokenReader, start xml.StartElement) (string, error) {
 		if ee, ok := tok.(xml.EndElement); ok && ee.Name == start.Name {
 			break
 		}
-		var buf strings.Builder
-		if err := xml.NewEncoder(&buf).EncodeToken(tok); err != nil {
+		if err := enc.EncodeToken(tok); err != nil {
 			return "", err
 		}
-		b.WriteString(buf.String())
 	}
+	if err := enc.Flush(); err != nil {
+		return "", err
+	}
+	b.WriteString(children.String())
 	b.WriteString("</")
 	b.WriteString(start.Name.Local)
 	b.WriteString(">")
@@ -621,11 +653,25 @@ type tokenReader struct{ r *xml.Decoder }
 
 func (a tokenReader) Token() (xml.Token, error) { return a.r.Token() }
 
+// bare returns the bare JID: the address with any resource removed. The bare
+// form is what the online directory and the room store are keyed by, so a
+// stanza addressed to a full JID has to be reduced to it before either is
+// looked up.
 func bare(j string) string {
-	if at := strings.IndexByte(j, '@'); at > 0 {
-		return j[:at]
+	if slash := strings.IndexByte(j, '/'); slash > 0 {
+		return j[:slash]
 	}
 	return j
+}
+
+// attrOf reads one attribute off a start element, for diagnostics.
+func attrOf(start *xml.StartElement, name string) string {
+	for _, attr := range start.Attr {
+		if attr.Name.Local == name {
+			return attr.Value
+		}
+	}
+	return ""
 }
 
 func marshalStanza(v any) string {
