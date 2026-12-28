@@ -139,6 +139,17 @@ export class XmppService {
       muc: { history: { max_size: 50 } },
     });
     this.initialized = true;
+    // Open the organization-wide room once connected: chat works the moment
+    // the client is up, with no discovery step. The server prepares the room
+    // for every member of the domain at sign-in.
+    const orgRoom = `${cfg.domain.split(".")[0]}@${cfg.conference}`;
+    globalThis.converse.api.listen.on('connected', () => {
+      try {
+        globalThis.converse.api.rooms.open(orgRoom);
+      } catch {
+        // The room may already be open.
+      }
+    });
   }
 
   // stopChat tears the client down (sign-out, tab close).
@@ -190,8 +201,8 @@ export class XmppService {
       controlbox: { hidden: true },
     });
     this.initialized = true;
-    // Open the meeting's room once connected; converse retries the join if the
-    // connection drops and comes back.
+    // Open the meeting's room once connected; converse retries the join if
+    // the connection drops and comes back.
     globalThis.converse.api.listen.on('connected', () => {
       try {
         globalThis.converse.api.rooms.open(opts.roomJid);

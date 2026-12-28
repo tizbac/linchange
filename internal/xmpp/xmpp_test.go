@@ -112,8 +112,9 @@ func TestRoomCreateAndOrgDefault(t *testing.T) {
 	if org.ID != org2.ID {
 		t.Fatal("the organization room was created twice")
 	}
-	// Alice sees both rooms; an outsider of the domain sees only the
-	// organization-wide one.
+	// Alice sees both rooms; an outsider of the domain sees the deployment's
+	// default room, which every member belongs to, but none of the private
+	// rooms.
 	rooms, err := srv.Rooms().ListForAddress(ctx, "alice@example.com")
 	if err != nil {
 		t.Fatalf("listing rooms: %v", err)
@@ -125,8 +126,8 @@ func TestRoomCreateAndOrgDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listing rooms: %v", err)
 	}
-	if len(rooms) != 0 {
-		t.Fatalf("carol sees %d rooms, want 0", len(rooms))
+	if len(rooms) != 1 || !rooms[0].OrgDefault {
+		t.Fatalf("carol sees %d rooms, want only the default one", len(rooms))
 	}
 	// Members can be added.
 	if err := srv.Rooms().AddMember(ctx, room.ID, "bob@example.com", xmpp.AffiliationMember); err != nil {

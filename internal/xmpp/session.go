@@ -178,6 +178,17 @@ func (s *Server) serve(ctx context.Context, rw io.ReadWriter) {
 	s.register(c)
 	defer s.unregister(c)
 	s.log.Debug("xmpp: session bound", "address", c.addr, "resource", c.resource)
+	// The deployment's default room exists for every signed-in member, so
+	// chat works the moment someone signs in: no invitation, no discovery,
+	// just the room everyone belongs to. It is keyed by the deployment's own
+	// XMPP domain, so it is the same room for every account here whatever
+	// their mail domain is. Guests of a meeting are not members of the
+	// deployment and get no such room.
+	if !strings.HasPrefix(c.addr, "guest-") {
+		if _, err := s.rooms.EnsureOrgDefaultRoom(ctx, s.opts.Domain, c.addr); err != nil {
+			s.log.Warn("xmpp: preparing the organization room failed", "address", c.addr, "error", err)
+		}
+	}
 	if err := session.Serve(c); err != nil && !errors.Is(err, io.EOF) && ctx.Err() == nil {
 		s.log.Debug("xmpp: session ended", "error", err)
 	}

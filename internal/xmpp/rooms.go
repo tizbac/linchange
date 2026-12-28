@@ -152,13 +152,14 @@ func (s *RoomStore) GetByJID(ctx context.Context, jid string) (Room, error) {
 	return room, nil
 }
 
-// ListForAddress returns the rooms the address may see: the organization-wide
-// rooms of its own domain and the rooms it is a member of.
+// ListForAddress returns the rooms the address may see: the deployment's
+// default room, which every member belongs to, and the rooms it is a member
+// of.
 func (s *RoomStore) ListForAddress(ctx context.Context, address string) ([]Room, error) {
 	rows, err := s.db.QueryxContext(ctx, `
 		SELECT r.id, r.jid, r.domain, r.title, r.created_by, r.org_default, r.created_at::text
 		FROM xmpp_rooms r
-		WHERE (r.org_default AND lower(r.domain) = lower(split_part($1, '@', 2)))
+		WHERE r.org_default
 		   OR EXISTS (SELECT 1 FROM xmpp_room_members m WHERE m.room_id = r.id AND m.address = $1)
 		ORDER BY r.title`, address)
 	if err != nil {
