@@ -185,6 +185,9 @@ type Server struct {
 	// them, and their routes are simply not mounted.
 	xmpp       *xmpp.Server
 	clusterBus *cluster.Bus
+	// clusterTunnel carries SFU stream data between cluster instances; nil on
+	// a single-node deployment.
+	clusterTunnel *cluster.Tunnel
 	// userApps backs the Apps screen's administrator-added entries.
 	userApps *store.UserApps
 	// gantt stores Gantt chart documents and their shares.
@@ -289,6 +292,9 @@ type Options struct {
 	// ClusterBus is the inter-instance sync framework. Left nil (the
 	// single-node case), its notification endpoint is not mounted.
 	ClusterBus *cluster.Bus
+	// ClusterTunnel carries SFU stream data between cluster instances. Left
+	// nil, the media server runs single-instance.
+	ClusterTunnel *cluster.Tunnel
 }
 
 // New builds a Server from an open database and a loaded config.
@@ -581,6 +587,11 @@ If you did not ask for this, you can ignore this message.
 		PublicIP:   cfg.Server.PublicIP,
 		ICEServers: iceServers,
 		Logger:     log,
+		// The cluster integration: a call whose participants sit on different
+		// instances moves its stream data between them over the member links.
+		// Both are nil on a single-node deployment.
+		Bus:    opts.ClusterBus,
+		Tunnel: opts.ClusterTunnel,
 	}))
 
 	// The meetings service turns a calendar event into an invitation: one
@@ -749,6 +760,7 @@ If you did not ask for this, you can ignore this message.
 		polls:                   pollsService,
 		xmpp:                    opts.XMPP,
 		clusterBus:              opts.ClusterBus,
+		clusterTunnel:           opts.ClusterTunnel,
 		userApps:                store.NewUserApps(),
 		gantt:                   ganttService,
 		mailAttachmentLinkBytes: cfg.Mail.AttachmentLinkThresholdBytes,
@@ -901,6 +913,11 @@ func (s *Server) Handler() http.Handler {
 	// members and never receives one; the endpoint answers only sealed events.
 	if s.clusterBus != nil {
 		r.Handle(cluster.NotifyPath, s.clusterBus.Handler())
+	}
+	// The cluster media tunnel: the SFU's stream data between instances. It is
+	// mounted only where a cluster exists; single-node never dials it.
+	if s.clusterTunnel != nil {
+		r.Handle(cluster.MediaPath, s.clusterTunnel.Handler())
 	}
 
 	// CardDAV follows RFC 6764: the discovery document is at the origin root and

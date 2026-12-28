@@ -16,9 +16,11 @@ import (
 	"time"
 
 	"github.com/pion/rtcp"
+	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
 
 	"github.com/linchange/linchange/config"
+	"github.com/linchange/linchange/internal/cluster"
 )
 
 // MaxSubscriptions is the number of video streams a participant may receive:
@@ -51,6 +53,12 @@ type Options struct {
 	// neither side has a reachable host candidate.
 	ICEServers []config.ICEServer
 	Logger     *slog.Logger
+	// Bus and Tunnel wire the multi-instance cluster integration: a call whose
+	// participants sit on different linchange instances moves its stream data
+	// between them over the tunnel. Both nil (the single-instance case) leaves
+	// the media server exactly as it was.
+	Bus    *cluster.Bus
+	Tunnel *cluster.Tunnel
 }
 
 // Manager owns the rooms and their PeerConnections.
@@ -58,6 +66,9 @@ type Manager struct {
 	api        *webrtc.API
 	iceServers []webrtc.ICEServer
 	log        *slog.Logger
+
+	// cluster is nil on a single-instance deployment.
+	cluster *clusterState
 
 	mu    sync.Mutex
 	rooms map[string]*room
@@ -116,6 +127,10 @@ type source struct {
 	// sinks is keyed by subscriber member. Each subscriber gets its own local
 	// track because two senders cannot share one TrackLocal safely.
 	sinks map[string]*sink
+	// relayTargets names the cluster instances a relayed copy of this stream
+	// travels to, in a multi-instance call. Empty on a single-instance
+	// deployment and for streams nobody across the cluster watches.
+	relayTargets map[string]bool
 }
 
 // New builds a media server. A public IP is used as the host candidate when
@@ -138,12 +153,16 @@ func New(opts Options) *Manager {
 			Credential: server.Credential,
 		})
 	}
-	return &Manager{
+	mgr := &Manager{
 		api:        webrtc.NewAPI(webrtc.WithSettingEngine(settings)),
 		iceServers: ice,
 		log:        log,
 		rooms:      make(map[string]*room),
 	}
+	if opts.Bus != nil {
+		mgr.initCluster(opts.Bus, opts.Tunnel)
+	}
+	return mgr
 }
 
 func (m *Manager) room(uid string) *room {
@@ -324,6 +343,17 @@ func (m *Manager) Subscribe(uid, member string, streams []string) {
 		}
 		if src := r.sources[key]; src != nil && !src.audio {
 			wanted[key] = true
+			continue
+		}
+		// A stream another instance publishes: the local stand-in makes the
+		// subscription work against it exactly as a local one, and the relay
+		// below pulls the real media in.
+		if m.cluster != nil {
+			if _, remote := m.remoteSourceInfo(r.uid, key); remote {
+				if src := m.ensureVirtualSource(r.uid, key); src != nil {
+					wanted[key] = true
+				}
+			}
 		}
 	}
 	m.mu.Unlock()
@@ -331,6 +361,9 @@ func (m *Manager) Subscribe(uid, member string, streams []string) {
 	p.streams = wanted
 	p.mu.Unlock()
 	m.reconcileVideo(r, p)
+	// Whatever the reconciliation left watched decides whether a relay for a
+	// remote stream is still needed.
+	m.syncRelay(r.uid)
 }
 
 // Speaking marks a member as non-silent or silent. Only ten may be marked at
@@ -376,16 +409,24 @@ func (m *Manager) Leave(uid, member string) {
 	p := r.participants[member]
 	delete(r.participants, member)
 	delete(r.allowed, member)
+	var gone []string
 	for key, src := range r.sources {
 		if src.member == member {
 			src.close()
 			delete(r.sources, key)
+			gone = append(gone, key)
 		}
 	}
 	if len(r.participants) == 0 {
 		delete(m.rooms, uid)
 	}
 	m.mu.Unlock()
+	// The streams this member published are gone: the other instances drop
+	// them from their listings and stop any relay they were running.
+	for _, key := range gone {
+		m.retractSource(uid, key)
+	}
+	m.syncRelay(uid)
 	if p != nil {
 		p.close()
 	}
@@ -408,18 +449,31 @@ func (m *Manager) Participants(uid string) []string {
 }
 
 // SourceKeys returns the currently published video sources ("member" for a
-// camera, "member:screen" for a share). It is sent to the room so each client
-// can subscribe by name rather than by guessing what exists.
+// camera, "member:screen" for a share), including the streams other instances
+// of the cluster are publishing. It is sent to the room so each client can
+// subscribe by name rather than by guessing what exists.
 func (m *Manager) SourceKeys(uid string) []string {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	r := m.rooms[uid]
 	if r == nil {
+		m.mu.Unlock()
 		return nil
 	}
 	out := make([]string, 0, len(r.sources))
 	for key, src := range r.sources {
 		if !src.audio {
+			out = append(out, key)
+		}
+	}
+	m.mu.Unlock()
+	// The remote streams are listed too, so a client on this instance can
+	// subscribe to a stream published on another one.
+	seen := make(map[string]bool, len(out))
+	for _, key := range out {
+		seen[key] = true
+	}
+	for _, key := range m.remoteKeys(uid) {
+		if !seen[key] {
 			out = append(out, key)
 		}
 	}
@@ -511,6 +565,9 @@ func (m *Manager) onTrack(r *room, p *participant, track *webrtc.TrackRemote) {
 	m.mu.Unlock()
 
 	go src.readLoop()
+	// A multi-instance call: the other instances list this stream to their
+	// clients so their watchers can subscribe to it.
+	m.announceSource(r.uid, src)
 	if !audio {
 		for _, sub := range participants {
 			m.reconcileVideo(r, sub)
@@ -613,7 +670,12 @@ func (m *Manager) addSourceToParticipant(src *source, p *participant) bool {
 		// A subscriber joins mid-stream and cannot decode until the camera
 		// produces a keyframe. Ask more than once: the first request can race
 		// the sender's encoder setup, and fake or mobile encoders sometimes
-		// ignore a request that arrives too early.
+		// ignore a request that arrives too early. A virtual source (a stream
+		// relayed from another instance) has no connection of its own to ask
+		// through; its keyframes arrive with the relayed media.
+		if src.pc == nil {
+			return true
+		}
 		go func() {
 			for attempt := 0; attempt < 10; attempt++ {
 				if err := src.pc.WriteRTCP([]rtcp.Packet{
@@ -677,39 +739,83 @@ func (s *source) readLoop() {
 				continue
 			}
 		}
-		s.mu.Lock()
-		sinks := make([]*sink, 0, len(s.sinks))
-		for _, sink := range s.sinks {
-			sinks = append(sinks, sink)
+		s.feedPackets(packet)
+		// A multi-instance call: the instances watching this stream across the
+		// cluster get their copy over the media tunnel.
+		s.relayPacket(packet)
+	}
+}
+
+// feedPackets writes one packet to every local sink of the source: the MID the
+// subscriber's m-line expects is set, and the track rewrites SSRC and payload
+// type on the way out.
+func (s *source) feedPackets(packet *rtp.Packet) {
+	s.mu.Lock()
+	sinks := make([]*sink, 0, len(s.sinks))
+	for _, sink := range s.sinks {
+		sinks = append(sinks, sink)
+	}
+	s.mu.Unlock()
+	for _, sink := range sinks {
+		// The publisher's MID names its own m-line. The subscriber's
+		// m-line has a different MID, and with BUNDLE the browser routes
+		// RTP by that extension. SSRC and payload type are rewritten by
+		// TrackLocalStaticRTP; the MID has to be rewritten here.
+		if !sink.midChecked {
+			sink.midChecked = true
+			for _, ext := range sink.sender.GetParameters().HeaderExtensions {
+				if ext.URI == midExtensionURI {
+					sink.midID = uint8(ext.ID)
+					break
+				}
+			}
 		}
-		s.mu.Unlock()
-		for _, sink := range sinks {
-			// The publisher's MID names its own m-line. The subscriber's
-			// m-line has a different MID, and with BUNDLE the browser routes
-			// RTP by that extension. SSRC and payload type are rewritten by
-			// TrackLocalStaticRTP; the MID has to be rewritten here.
-			if !sink.midChecked {
-				sink.midChecked = true
-				for _, ext := range sink.sender.GetParameters().HeaderExtensions {
-					if ext.URI == midExtensionURI {
-						sink.midID = uint8(ext.ID)
-						break
-					}
-				}
+		forward := *packet
+		forward.Header = packet.Header.Clone()
+		forward.Header.ClearExtensions()
+		if sink.midID != 0 {
+			if mid := sink.transceiver.Mid(); mid != "" {
+				_ = forward.Header.SetExtension(sink.midID, []byte(mid))
 			}
-			forward := *packet
-			forward.Header = packet.Header.Clone()
-			forward.Header.ClearExtensions()
-			if sink.midID != 0 {
-				if mid := sink.transceiver.Mid(); mid != "" {
-					_ = forward.Header.SetExtension(sink.midID, []byte(mid))
-				}
-			}
-			if err := sink.track.WriteRTP(&forward); err != nil {
-				s.manager.log.Warn("sfu: write rtp failed", "source", s.key, "error", err)
-			}
+		}
+		if err := sink.track.WriteRTP(&forward); err != nil {
+			s.manager.log.Warn("sfu: write rtp failed", "source", s.key, "error", err)
 		}
 	}
+}
+
+// relayPacket sends one packet to the cluster instances watching this stream
+// across the member links. A stream nobody across the cluster watches has no
+// targets and costs nothing here.
+func (s *source) relayPacket(packet *rtp.Packet) {
+	s.mu.Lock()
+	targets := make([]string, 0, len(s.relayTargets))
+	for target := range s.relayTargets {
+		targets = append(targets, target)
+	}
+	tunnel := s.manager.clusterTunnel()
+	s.mu.Unlock()
+	if len(targets) == 0 || tunnel == nil {
+		return
+	}
+	raw, err := packet.Marshal()
+	if err != nil {
+		return
+	}
+	for _, target := range targets {
+		if err := tunnel.SendRTP(target, s.room.uid, s.key, raw); err != nil {
+			s.manager.log.Debug("sfu: relay send failed", "source", s.key, "target", target, "error", err)
+		}
+	}
+}
+
+// clusterTunnel returns the media tunnel, or nil on a single-instance
+// deployment.
+func (m *Manager) clusterTunnel() *cluster.Tunnel {
+	if m.cluster == nil {
+		return nil
+	}
+	return m.cluster.tunnel
 }
 
 func (s *source) close() {

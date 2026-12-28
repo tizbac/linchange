@@ -71,6 +71,8 @@ type App struct {
 	// clusterBus is the inter-instance sync framework; it is inert (no writes,
 	// no polling) in a single-node deployment.
 	clusterBus *cluster.Bus
+	// clusterTunnel carries SFU stream data between cluster instances.
+	clusterTunnel *cluster.Tunnel
 	// xmppServer is the built-in chat server; nil where the deployment has no
 	// domain to serve it under.
 	xmppServer *xmpp.Server
@@ -417,6 +419,10 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		return nil, err
 	}
 	a.clusterBus = clusterBus
+	// The media tunnel carries SFU stream data between the members. On a
+	// single-node deployment it has no members to dial and stays idle.
+	clusterTunnel := cluster.NewTunnel(clusterBus, log)
+	a.clusterTunnel = clusterTunnel
 
 	// The built-in XMPP server: the chat backbone for the web client, the
 	// meetings rooms and external XMPP clients. Its domain is the deployment's;
@@ -480,8 +486,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 			// The built-in chat server and the cluster bus, so the HTTP
 			// surface can mount their endpoints. Both are nil where the
 			// deployment does not run them.
-			XMPP:       xmppServer,
-			ClusterBus: clusterBus,
+			XMPP:          xmppServer,
+			ClusterBus:    clusterBus,
+			ClusterTunnel: clusterTunnel,
 		})
 		if err != nil {
 			a.Close(context.Background())
@@ -607,6 +614,11 @@ func (a *App) Serve(ctx context.Context) error {
 	// have missed; a single-node deployment (no members) returns at once.
 	if a.clusterBus != nil {
 		go a.clusterBus.Start(ctx)
+	}
+	// The media tunnel dials the other members and keeps the links up; a
+	// single-node deployment has no members and never dials.
+	if a.clusterTunnel != nil {
+		go a.clusterTunnel.Start(ctx)
 	}
 
 	// The built-in XMPP server: the TCP listener for external clients (when

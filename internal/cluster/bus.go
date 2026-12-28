@@ -139,6 +139,15 @@ func (b *Bus) Subscribe(topic string, h Handler) {
 	b.handlers[topic] = append(b.handlers[topic], h)
 }
 
+// NodeID is this instance's name in the cluster.
+func (b *Bus) NodeID() string { return b.node.ID }
+
+// Members are the other instances of the cluster.
+func (b *Bus) Members() []Member { return append([]Member(nil), b.node.Members...) }
+
+// Secret is the cluster's shared link key, empty on a single-node deployment.
+func (b *Bus) Secret() string { return b.node.Token }
+
 // Publish appends one event and notifies the other members directly.
 //
 // A deployment without members (the single-node case) never touches the event
