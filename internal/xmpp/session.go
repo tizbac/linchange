@@ -1,0 +1,581 @@
+package xmpp
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/xml"
+	"errors"
+	"io"
+	"strings"
+	"sync"
+
+	"mellium.im/sasl"
+	"mellium.im/xmlstream"
+	"mellium.im/xmpp"
+	"mellium.im/xmpp/jid"
+	"mellium.im/xmpp/stanza"
+)
+
+// newUID is the archive entry id a client pages with.
+func newUID() string {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// client is one signed-in stream: a user address plus its resource, the rooms it
+// has joined and the session it speaks over.
+type client struct {
+	srv      *Server
+	session  *xmpp.Session
+	addr     string
+	resource string
+
+	mu    sync.Mutex
+	rooms map[string]string // room JID -> nick
+}
+
+func (c *client) inRoom(j string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, ok := c.rooms[j]
+	return ok
+}
+
+func (c *client) join(j, nick string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.rooms == nil {
+		c.rooms = map[string]string{}
+	}
+	c.rooms[j] = nick
+}
+
+func (c *client) leave(j string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.rooms, j)
+}
+
+func (c *client) nickIn(j string) (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n, ok := c.rooms[j]
+	return n, ok
+}
+
+// register puts the stream in the local delivery registry.
+func (s *Server) register(c *client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	res, ok := s.online[c.addr]
+	if !ok {
+		res = map[string]*client{}
+		s.online[c.addr] = res
+	}
+	res[c.resource] = c
+}
+
+func (s *Server) unregister(c *client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if res, ok := s.online[c.addr]; ok {
+		delete(res, c.resource)
+		if len(res) == 0 {
+			delete(s.online, c.addr)
+		}
+	}
+	for roomJID, occupants := range s.roomsLive {
+		for key, occupant := range occupants {
+			if occupant == c {
+				delete(occupants, key)
+			}
+		}
+		_ = roomJID
+	}
+}
+
+// localTargets returns the local streams of an address except one resource.
+func (s *Server) localTargets(addr, exceptResource string) []*client {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	res := s.online[addr]
+	out := make([]*client, 0, len(res))
+	for r, c := range res {
+		if r != exceptResource {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// addOccupant records a stream in a room.
+func (s *Server) addOccupant(roomJID string, c *client, nick string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	occ, ok := s.roomsLive[roomJID]
+	if !ok {
+		occ = map[string]*client{}
+		s.roomsLive[roomJID] = occ
+	}
+	occ[c.addr+"@"+c.resource] = c
+}
+
+func (s *Server) removeOccupant(roomJID string, c *client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if occ, ok := s.roomsLive[roomJID]; ok {
+		delete(occ, c.addr+"@"+c.resource)
+	}
+}
+
+// roomOccupants returns the local streams in a room.
+func (s *Server) roomOccupants(roomJID string) []*client {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	occ := s.roomsLive[roomJID]
+	out := make([]*client, 0, len(occ))
+	for _, c := range occ {
+		out = append(out, c)
+	}
+	return out
+}
+
+// serve runs one client-to-client stream: the connection is negotiated as an XMPP
+// stream, the credential is checked during SASL, the resource is bound and the
+// stanza loop starts.
+func (s *Server) serve(ctx context.Context, rw io.ReadWriter) {
+	permissions := func(n *sasl.Negotiator) bool {
+		user, password, _ := n.Credentials()
+		_, err := s.authenticate(ctx, string(user), string(password))
+		if err != nil {
+			if !errors.Is(err, errAuthFailed) {
+				s.log.Error("xmpp: credential check failed", "error", err)
+			}
+			return false
+		}
+		return true
+	}
+	session, err := xmpp.ReceiveServerSession(ctx, s.serverJID(), jid.JID{}, rw,
+		xmpp.SASLServer(permissions, sasl.Plain),
+		xmpp.BindResource(),
+	)
+	if err != nil {
+		if !errors.Is(err, errAuthFailed) {
+			s.log.Debug("xmpp: stream closed", "error", err)
+		}
+		return
+	}
+	remote := session.RemoteAddr()
+	c := &client{
+		srv:      s,
+		session:  session,
+		addr:     remote.Localpart() + "@" + remote.Domainpart(),
+		resource: remote.Resourcepart(),
+	}
+	s.register(c)
+	defer s.unregister(c)
+	s.log.Debug("xmpp: session bound", "address", c.addr, "resource", c.resource)
+	if err := session.Serve(c); err != nil && !errors.Is(err, io.EOF) && ctx.Err() == nil {
+		s.log.Debug("xmpp: session ended", "error", err)
+	}
+}
+
+func (s *Server) serverJID() jid.JID {
+	j, err := jid.Parse("xmpp." + s.opts.Domain)
+	if err != nil {
+		return jid.JID{}
+	}
+	return j
+}
+
+// HandleXMPP routes one incoming stanza.
+//
+// The session hands the handler a token reader positioned inside the element
+// (after its start element) and an encoder that writes back on the same stream.
+// The whole element is captured as wire XML first - it is what gets archived,
+// forwarded and broadcast - and the typed views the routing decisions need are
+// decoded from that capture, so nothing an extension carries is lost.
+func (c *client) HandleXMPP(t xmlstream.TokenReadEncoder, start *xml.StartElement) error {
+	raw, err := captureElement(t, *start)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	switch start.Name.Local {
+	case "message":
+		var m messageView
+		if err := xml.Unmarshal([]byte(raw), &m); err != nil {
+			return err
+		}
+		if m.Type == stanza.GroupChatMessage {
+			return c.routeGroupChat(ctx, raw, m)
+		}
+		return c.routeChat(ctx, raw, m)
+	case "presence":
+		var p presenceView
+		if err := xml.Unmarshal([]byte(raw), &p); err != nil {
+			return err
+		}
+		return c.handlePresence(ctx, p, t)
+	case "iq":
+		var iq iqView
+		if err := xml.Unmarshal([]byte(raw), &iq); err != nil {
+			return err
+		}
+		return c.handleIQ(ctx, t, iq)
+	default:
+		return nil
+	}
+}
+
+// messageView is the routing view of a <message>: the attributes plus the
+// children this server looks at. The capture keeps everything else.
+type messageView struct {
+	stanza.Message
+	Body    string `xml:"body"`
+	Subject string `xml:"subject"`
+	Thread  string `xml:"thread"`
+}
+
+// presenceView is the routing view of a <presence>, including the nick child
+// the base stanza does not carry.
+type presenceView struct {
+	stanza.Presence
+	Nick string `xml:"nick"`
+}
+
+// iqView is the routing view of an <iq>. The query child keeps its namespace
+// through its XMLName, which is what decides which answer the server gives.
+type iqView struct {
+	stanza.IQ
+	Query queryEl `xml:"query"`
+}
+
+// queryEl captures the payload's name without its content.
+type queryEl struct {
+	XMLName xml.Name
+}
+
+// routeChat delivers a one-to-one message: archive for the sender, deliver to
+// the recipient's local streams and publish it on the cluster bus so the other
+// instances deliver it too.
+func (c *client) routeChat(ctx context.Context, raw string, m messageView) error {
+	to := m.To.String()
+	if to == "" {
+		return nil
+	}
+	target := bare(to)
+	_ = c.srv.archive.Put(ctx, c.addr, target, raw)
+	for _, dest := range c.srv.localTargets(target, c.resource) {
+		c.sendTo(dest.session, raw)
+	}
+	c.srv.publishMessage(ctx, MessageEvent{
+		From:   c.addr,
+		To:     []string{target},
+		Stanza: raw,
+		Sender: c.addr,
+		Except: c.resource,
+	})
+	return nil
+}
+
+// routeGroupChat broadcasts a room message to its occupants and keeps a copy in
+// every member's archive, online or not.
+func (c *client) routeGroupChat(ctx context.Context, raw string, m messageView) error {
+	roomJID := m.To.String()
+	if roomJID == "" {
+		return nil
+	}
+	room, err := c.srv.rooms.GetByJID(ctx, roomJID)
+	if err != nil {
+		return nil
+	}
+	nick, ok := c.nickIn(roomJID)
+	if !ok {
+		return nil
+	}
+	// The routed form: from the room and the sender's nick, to no one in
+	// particular, groupchat type.
+	routed := groupMessage{
+		Message: stanza.Message{
+			XMLName: xml.Name{Local: "message"},
+			Type:    stanza.GroupChatMessage,
+			From:    jidOf(room.JID + "/" + nick),
+		},
+		Body:    m.Body,
+		Subject: m.Subject,
+		Thread:  m.Thread,
+	}
+	stanzaXML, err := xml.Marshal(routed)
+	if err != nil {
+		return err
+	}
+	out := string(stanzaXML)
+	members, err := c.srv.rooms.Members(ctx, room.ID)
+	if err != nil {
+		return err
+	}
+	for _, member := range members {
+		_ = c.srv.archive.Put(ctx, member.Address, roomJID, out)
+	}
+	for _, occupant := range c.srv.roomOccupants(roomJID) {
+		if occupant == c {
+			continue
+		}
+		c.sendTo(occupant.session, out)
+	}
+	c.srv.publishMessage(ctx, MessageEvent{
+		From:   c.addr,
+		Room:   roomJID,
+		Stanza: out,
+		Sender: c.addr,
+		Except: c.resource,
+	})
+	return nil
+}
+
+// groupMessage is the wire form of a routed room message.
+type groupMessage struct {
+	XMLName xml.Name `xml:"message"`
+	stanza.Message
+	Body    string `xml:"body,omitempty"`
+	Subject string `xml:"subject,omitempty"`
+	Thread  string `xml:"thread,omitempty"`
+}
+
+func (c *client) handlePresence(ctx context.Context, p presenceView, t xmlstream.TokenReadEncoder) error {
+	to := p.To.String()
+	if to == "" {
+		return nil
+	}
+	room, err := c.srv.rooms.GetByJID(ctx, bare(to))
+	if err == nil {
+		return c.handleRoomPresence(ctx, p, room, t)
+	}
+	if p.Type == stanza.ProbePresence {
+		target := bare(to)
+		if target == c.addr {
+			return nil
+		}
+		for _, dest := range c.srv.localTargets(target, "") {
+			c.sendTo(dest.session, marshalStanza(stanza.Presence{
+				Type: stanza.AvailablePresence,
+				From: jidOf(c.addr + "/" + c.resource),
+			}))
+		}
+	}
+	return nil
+}
+
+func (c *client) handleRoomPresence(ctx context.Context, p presenceView, room Room, t xmlstream.TokenReadEncoder) error {
+	if p.Type == stanza.UnavailablePresence {
+		nick := c.nickOf(room.JID)
+		c.leave(room.JID)
+		c.srv.removeOccupant(room.JID, c)
+		out := marshalStanza(stanza.Presence{
+			Type: stanza.UnavailablePresence,
+			From: jidOf(room.JID + "/" + nick),
+		})
+		for _, occupant := range c.srv.roomOccupants(room.JID) {
+			if occupant != c {
+				c.sendTo(occupant.session, out)
+			}
+		}
+		return nil
+	}
+	nick := p.Nick
+	if nick == "" {
+		nick = strings.SplitN(c.addr, "@", 2)[0]
+	}
+	c.join(room.JID, nick)
+	c.srv.addOccupant(room.JID, c, nick)
+	// The joiner learns about the room and its occupants; the occupants learn
+	// about the joiner.
+	c.writeSelf(t, marshalStanza(stanza.Presence{
+		Type: stanza.AvailablePresence,
+		From: jidOf(room.JID + "/" + nick),
+	}))
+	for _, occupant := range c.srv.roomOccupants(room.JID) {
+		if occupant == c {
+			continue
+		}
+		on, ok := occupant.nickIn(room.JID)
+		if !ok {
+			continue
+		}
+		c.writeSelf(t, marshalStanza(stanza.Presence{
+			Type: stanza.AvailablePresence,
+			From: jidOf(room.JID + "/" + on),
+		}))
+		c.sendTo(occupant.session, marshalStanza(stanza.Presence{
+			Type: stanza.AvailablePresence,
+			From: jidOf(room.JID + "/" + nick),
+		}))
+	}
+	return nil
+}
+
+// writeSelf writes one stanza back on the caller's own stream: the session
+// holds its output lock while the handler runs, so only the token stream the
+// handler was given may write here.
+func (c *client) writeSelf(t xmlstream.TokenReadEncoder, stanzaXML string) {
+	_ = feedTokens(t, stanzaXML)
+}
+
+func (c *client) nickOf(roomJID string) string {
+	n, _ := c.nickIn(roomJID)
+	return n
+}
+
+func (c *client) handleIQ(ctx context.Context, t xmlstream.TokenReadEncoder, iq iqView) error {
+	if iq.Type != stanza.GetIQ {
+		return nil
+	}
+	// The payload element decides the answer; its namespace is what the client
+	// asked for.
+	switch iq.Query.XMLName.Space {
+	case "urn:xmpp:mam:2":
+		return c.answerMAM(ctx, t, iq)
+	case "http://jabber.org/protocol/disco#info":
+		return answerDisco(t, iq)
+	}
+	return nil
+}
+
+// answerMAM replies to an XEP-0313 query with the archived page. The result is
+// assembled as XML text and fed back as tokens: the archived stanza is already
+// wire XML, and wrapping it in the forwarded envelope by hand keeps the archive
+// byte-identical to what was routed.
+func (c *client) answerMAM(ctx context.Context, t xmlstream.TokenReadEncoder, iq iqView) error {
+	messages, err := c.srv.archive.Query(ctx, c.addr, iq.From.String(), nil, nil, 50)
+	if err != nil {
+		return err
+	}
+	var b strings.Builder
+	b.WriteString(`<iq type='result' id='`)
+	b.WriteString(xmlEscape(iq.ID))
+	b.WriteString(`'><fin xmlns='urn:xmpp:mam:2'/><result xmlns='urn:xmpp:mam:2' queryid='`)
+	b.WriteString(xmlEscape(iq.ID))
+	b.WriteString(`'>`)
+	for _, m := range messages {
+		b.WriteString(`<message><forwarded xmlns='urn:xmpp:forward:0'>`)
+		b.WriteString(m.Stanza)
+		b.WriteString(`</forwarded></message>`)
+	}
+	b.WriteString(`</result></iq>`)
+	return feedTokens(t, b.String())
+}
+
+// feedTokens writes a wire-XML document back through the handler's stream.
+func feedTokens(t xmlstream.TokenReadEncoder, doc string) error {
+	d := xml.NewDecoder(strings.NewReader(doc))
+	for {
+		tok, err := d.Token()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := t.EncodeToken(tok); err != nil {
+			return err
+		}
+	}
+}
+
+func xmlEscape(s string) string {
+	var b strings.Builder
+	_ = xml.EscapeText(&b, []byte(s))
+	return b.String()
+}
+
+func answerDisco(t xmlstream.TokenReadEncoder, iq iqView) error {
+	doc := `<iq type='result' id='` + xmlEscape(iq.ID) + `'><query xmlns='http://jabber.org/protocol/disco#info'>` +
+		`<identity category='server' type='im' name='linchange'/>` +
+		`<feature var='urn:xmpp:mam:2'/><feature var='http://jabber.org/protocol/disco#info'/>` +
+		`</query></iq>`
+	return feedTokens(t, doc)
+}
+
+// captureElement copies the element whose start element has already been
+// consumed into wire XML: the start element with its attributes, every child
+// token up to the matching end element, and the end element. This is the form
+// that is archived, forwarded and broadcast, so an extension a client sent
+// survives the round trip untouched.
+func captureElement(t xml.TokenReader, start xml.StartElement) (string, error) {
+	var b strings.Builder
+	b.WriteString("<")
+	b.WriteString(start.Name.Local)
+	for _, attr := range start.Attr {
+		b.WriteString(" ")
+		if attr.Name.Space != "" {
+			b.WriteString(attr.Name.Space)
+			b.WriteString(":")
+		}
+		b.WriteString(attr.Name.Local)
+		b.WriteString(`="`)
+		b.WriteString(xmlEscape(attr.Value))
+		b.WriteString(`"`)
+	}
+	b.WriteString(">")
+	d := xml.NewTokenDecoder(t)
+	for {
+		tok, err := d.Token()
+		if err == io.EOF {
+			return "", errors.New("xmpp: the stanza was truncated")
+		}
+		if err != nil {
+			return "", err
+		}
+		if ee, ok := tok.(xml.EndElement); ok && ee.Name == start.Name {
+			break
+		}
+		var buf strings.Builder
+		if err := xml.NewEncoder(&buf).EncodeToken(tok); err != nil {
+			return "", err
+		}
+		b.WriteString(buf.String())
+	}
+	b.WriteString("</")
+	b.WriteString(start.Name.Local)
+	b.WriteString(">")
+	return b.String(), nil
+}
+
+// sendTo writes one marshalled stanza to another stream. The session serialises
+// its output, so pushes from any goroutine are safe as long as they do not
+// happen inside the target stream's own handler.
+func (c *client) sendTo(session *xmpp.Session, stanzaXML string) {
+	r := xml.NewDecoder(strings.NewReader(stanzaXML))
+	_ = session.Send(context.Background(), tokenReader{r: r})
+}
+
+// tokenReader adapts an xml.Decoder to the token reader the session sends from.
+type tokenReader struct{ r *xml.Decoder }
+
+func (a tokenReader) Token() (xml.Token, error) { return a.r.Token() }
+
+func bare(j string) string {
+	if at := strings.IndexByte(j, '@'); at > 0 {
+		return j[:at]
+	}
+	return j
+}
+
+func marshalStanza(v any) string {
+	b, err := xml.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+func jidOf(s string) jid.JID {
+	j, err := jid.Parse(s)
+	if err != nil {
+		return jid.JID{}
+	}
+	return j
+}

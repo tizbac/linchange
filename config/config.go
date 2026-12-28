@@ -27,6 +27,13 @@ type Config struct {
 	Files    Files     `yaml:"files"`
 	AI       AI        `yaml:"ai"`
 	Log      Log       `yaml:"logging"`
+	// XMPP is the built-in chat server the web chat, the meetings rooms and
+	// external XMPP clients speak to.
+	XMPP XMPP `yaml:"xmpp"`
+	// Cluster names this instance's place in a multi-instance deployment and
+	// the other members it syncs with. A deployment that names no members is
+	// a single node: the framework stays completely inert.
+	Cluster Cluster `yaml:"cluster"`
 }
 
 // AI configures the mail assistant and the embeddings index.
@@ -137,6 +144,48 @@ type Files struct {
 	TrashRetainDays int `yaml:"trash_retain_days"`
 	// Craft is the set of external editors a file can be opened with.
 	Craft Craft `yaml:"craft"`
+}
+
+// XMPP configures the built-in XMPP server.
+type XMPP struct {
+	// Domain is the deployment's XMPP domain. User JIDs are their mail
+	// addresses; rooms live under conference.<domain>.
+	Domain string `yaml:"domain"`
+	// Listen is the TCP address client-to-client connections are accepted on,
+	// for example :5222. Empty disables the TCP listener; browser clients use
+	// the WebSocket path below either way.
+	Listen string `yaml:"listen"`
+	// TLSCert and TLSKey are the PEM files certifying the TCP listener.
+	// Without them the listener speaks plaintext and must stay on a private
+	// network.
+	TLSCert string `yaml:"tls_cert"`
+	TLSKey  string `yaml:"tls_key"`
+	// WebSocketPath is the HTTP path browser clients upgrade on. The default
+	// is /xmpp/websocket.
+	WebSocketPath string `yaml:"websocket_path"`
+}
+
+// Cluster configures the inter-instance sync framework.
+type Cluster struct {
+	// Node is this instance's name in the cluster. Empty uses the hostname.
+	Node string `yaml:"node"`
+	// Secret is the static cluster key: member-to-member links are
+	// authenticated and encrypted with it (HKDF-SHA256 into AES-256-GCM, HMAC
+	// over the envelope). Every member of a deployment sets the same one.
+	// Members may be configured without it only on a trusted private network,
+	// which the framework refuses.
+	Secret string `yaml:"secret"`
+	// Members are the other instances of the cluster. Each is notified
+	// directly when an event is published; the database event table is the
+	// durable backbone that catches a member up when a direct notification
+	// was lost.
+	Members []ClusterMember `yaml:"members"`
+}
+
+// ClusterMember is one other instance.
+type ClusterMember struct {
+	ID  string `yaml:"id"`
+	URL string `yaml:"url"`
 }
 
 // Craft holds the base URLs of the StoryTold craft apps. A file is opened with

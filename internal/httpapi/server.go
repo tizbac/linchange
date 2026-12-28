@@ -43,6 +43,7 @@ import (
 	"github.com/linchange/linchange/internal/calendar"
 	"github.com/linchange/linchange/internal/carddav"
 	"github.com/linchange/linchange/internal/chat"
+	"github.com/linchange/linchange/internal/cluster"
 	"github.com/linchange/linchange/internal/contacts"
 	"github.com/linchange/linchange/internal/delivery"
 	"github.com/linchange/linchange/internal/dnscheck"
@@ -65,6 +66,7 @@ import (
 	"github.com/linchange/linchange/internal/webdavfiles"
 	"github.com/linchange/linchange/internal/webmail"
 	"github.com/linchange/linchange/internal/webrtc"
+	"github.com/linchange/linchange/internal/xmpp"
 )
 
 // maxAuthBody bounds a request body to what an auth payload can plausibly be,
@@ -178,6 +180,11 @@ type Server struct {
 	notifications *notifications.Service
 	// polls are organization polls with runs and anonymous or regular voting.
 	polls *polls.Service
+	// xmpp is the built-in chat server and clusterBus the inter-instance sync
+	// framework; both are nil in deployments (and tests) that do not run
+	// them, and their routes are simply not mounted.
+	xmpp       *xmpp.Server
+	clusterBus *cluster.Bus
 	// gantt stores Gantt chart documents and their shares.
 	gantt *gantt.Service
 	// webdav is the same drive spoken over WebDAV by a mail client. The
@@ -274,6 +281,12 @@ type Options struct {
 	// HealthChecker is the checker behind the on-demand fallback and the
 	// default for the poller. Left nil, one is built from the configuration.
 	HealthChecker *healthcheck.Checker
+	// XMPP is the built-in chat server. Left nil, its routes are not mounted
+	// and the web client falls back to what it always had.
+	XMPP *xmpp.Server
+	// ClusterBus is the inter-instance sync framework. Left nil (the
+	// single-node case), its notification endpoint is not mounted.
+	ClusterBus *cluster.Bus
 }
 
 // New builds a Server from an open database and a loaded config.
@@ -731,6 +744,8 @@ If you did not ask for this, you can ignore this message.
 		forms:                   formsService,
 		notifications:           notificationsService,
 		polls:                   pollsService,
+		xmpp:                    opts.XMPP,
+		clusterBus:              opts.ClusterBus,
 		gantt:                   ganttService,
 		mailAttachmentLinkBytes: cfg.Mail.AttachmentLinkThresholdBytes,
 		webdav:                  webdavService,
@@ -859,11 +874,27 @@ func (s *Server) Handler() http.Handler {
 		// messages, typing, receipts and WebRTC signalling.
 		s.mountChat(r)
 
+		// The built-in XMPP server's REST surface: the web credential the
+		// embedded client signs in with, and the rooms it manages.
+		s.mountXMPP(r)
+
 		// The browser fetches its STUN/TURN configuration from here, so the
 		// built-in relay can be swapped for an external one by configuration
 		// alone.
 		s.mountWebRTC(r)
 	})
+
+	// The XMPP transport: the WebSocket browser clients upgrade on and the
+	// attachment endpoints. They authenticate themselves (web credential at
+	// sign-in, bearer credential for files), so they sit outside requireAuth.
+	s.mountXMPPTransport(r)
+
+	// The cluster notification endpoint: sealed member-to-member pushes from
+	// the other instances of the deployment. A single-node deployment has no
+	// members and never receives one; the endpoint answers only sealed events.
+	if s.clusterBus != nil {
+		r.Handle(cluster.NotifyPath, s.clusterBus.Handler())
+	}
 
 	// CardDAV follows RFC 6764: the discovery document is at the origin root and
 	// the service is at /carddav. It is registered before the CalDAV catch-all

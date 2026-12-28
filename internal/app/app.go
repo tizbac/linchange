@@ -24,6 +24,7 @@ import (
 	"github.com/linchange/linchange/internal/auth/mailauth"
 	"github.com/linchange/linchange/internal/blobstore"
 	"github.com/linchange/linchange/internal/calendar"
+	"github.com/linchange/linchange/internal/cluster"
 	"github.com/linchange/linchange/internal/contacts"
 	"github.com/linchange/linchange/internal/delivery"
 	"github.com/linchange/linchange/internal/dkim"
@@ -38,6 +39,7 @@ import (
 	"github.com/linchange/linchange/internal/smtpd"
 	"github.com/linchange/linchange/internal/store"
 	"github.com/linchange/linchange/internal/webrtc"
+	"github.com/linchange/linchange/internal/xmpp"
 )
 
 // App holds the long-lived resources shared by every listener.
@@ -66,7 +68,13 @@ type App struct {
 	// healthPoller keeps the outbound health report current; it is nil where
 	// no HTTP listener serves the Health page.
 	healthPoller *healthcheck.Poller
-	StartedAt    time.Time
+	// clusterBus is the inter-instance sync framework; it is inert (no writes,
+	// no polling) in a single-node deployment.
+	clusterBus *cluster.Bus
+	// xmppServer is the built-in chat server; nil where the deployment has no
+	// domain to serve it under.
+	xmppServer *xmpp.Server
+	StartedAt  time.Time
 
 	shutdownOnce sync.Once
 	closers      []func(context.Context) error
@@ -391,6 +399,58 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		healthPoller = healthcheck.NewPoller(healthChecker, cfg.Health.DNSBLInterval, cfg.Server.Hostname, nil)
 	}
 
+	// The cluster sync framework: named members are notified directly when an
+	// event is published, and the event table is the durable backbone. A
+	// deployment that names no members is a single node: the bus writes nothing
+	// and polls nothing, exactly as before the framework existed.
+	clusterMembers := make([]cluster.Member, 0, len(cfg.Cluster.Members))
+	for _, m := range cfg.Cluster.Members {
+		clusterMembers = append(clusterMembers, cluster.Member{ID: m.ID, URL: m.URL})
+	}
+	clusterBus, err := cluster.New(db, cluster.Node{
+		ID:      cfg.Cluster.Node,
+		Token:   cfg.Cluster.Secret,
+		Members: clusterMembers,
+	}, log)
+	if err != nil {
+		a.Close(context.Background())
+		return nil, err
+	}
+	a.clusterBus = clusterBus
+
+	// The built-in XMPP server: the chat backbone for the web client, the
+	// meetings rooms and external XMPP clients. Its domain is the deployment's;
+	// rooms live under conference.<domain> and user JIDs are mail addresses.
+	xmppDomain := cfg.XMPP.Domain
+	if xmppDomain == "" && cfg.Server.Hostname != "" {
+		xmppDomain = strings.SplitN(cfg.Server.Hostname, ".", 2)[0]
+	}
+	wsPath := cfg.XMPP.WebSocketPath
+	if wsPath == "" {
+		wsPath = "/xmpp/websocket"
+	}
+	var xmppServer *xmpp.Server
+	if xmppDomain != "" {
+		xmppServer, err = xmpp.New(xmpp.Options{
+			DB:            db,
+			Log:           log,
+			Domain:        xmppDomain,
+			Verifier:      mailVerifier,
+			Blobs:         blobs,
+			Cluster:       clusterBus,
+			Listen:        cfg.XMPP.Listen,
+			PublicURL:     strings.TrimSuffix(cfg.MeetingsPublicURL(), "/"),
+			TLSCert:       cfg.XMPP.TLSCert,
+			TLSKey:        cfg.XMPP.TLSKey,
+			WebSocketPath: wsPath,
+		})
+		if err != nil {
+			a.Close(context.Background())
+			return nil, err
+		}
+		a.xmppServer = xmppServer
+	}
+
 	// The HTTP and HTTPS listeners both serve the REST API and, when a web
 	// build is present, the Angular app. They are two independent servers:
 	// HTTPListen is always plain HTTP, HTTPSListen always speaks TLS. An
@@ -417,6 +477,11 @@ func New(ctx context.Context, opts Options) (*App, error) {
 			// own mailboxes, which is this server's mail.
 			Health:        healthPoller,
 			HealthChecker: healthChecker,
+			// The built-in chat server and the cluster bus, so the HTTP
+			// surface can mount their endpoints. Both are nil where the
+			// deployment does not run them.
+			XMPP:       xmppServer,
+			ClusterBus: clusterBus,
 		})
 		if err != nil {
 			a.Close(context.Background())
@@ -536,6 +601,23 @@ func (a *App) Serve(ctx context.Context) error {
 
 	if a.imports != nil {
 		a.imports.Start(ctx)
+	}
+
+	// The cluster sync framework polls for events a direct notification may
+	// have missed; a single-node deployment (no members) returns at once.
+	if a.clusterBus != nil {
+		go a.clusterBus.Start(ctx)
+	}
+
+	// The built-in XMPP server: the TCP listener for external clients (when
+	// configured) and nothing else to start for browser-only deployments,
+	// whose WebSocket endpoint the HTTP server already serves.
+	if a.xmppServer != nil {
+		go func() {
+			if err := a.xmppServer.Start(ctx); err != nil {
+				a.Logger.Error("xmpp server", "error", err)
+			}
+		}()
 	}
 
 	// The drive's trash retention runs in the background: the first pass runs

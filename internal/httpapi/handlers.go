@@ -318,6 +318,17 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
+	// Signing out also drops the XMPP web credentials minted for this session:
+	// the embedded chat client must not keep a usable credential after the
+	// person left. Best effort — a failure here must not keep the session from
+	// ending, and the credential expires on its own anyway.
+	if s.xmpp != nil {
+		if address := Principal(r.Context()).Address; address != "" {
+			if err := s.xmpp.RevokeCredential(r.Context(), address); err != nil {
+				s.log.WarnContext(r.Context(), "revoking the xmpp web credential failed", "error", err)
+			}
+		}
+	}
 	if err := s.sessions.Revoke(r.Context(), s.db, id); err != nil {
 		s.writeError(w, http.StatusInternalServerError, "could not end the session")
 		return
