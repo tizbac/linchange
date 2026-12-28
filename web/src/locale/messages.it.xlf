@@ -7084,6 +7084,38 @@ carol@esterno.example</target></trans-unit>
         <source> Extra tools that work with your mail, files and organization. </source>
         <target>Strumenti aggiuntivi che funzionano con posta, file e organizzazione.</target>
       </trans-unit>
+      <trans-unit id="title.chat" datatype="html">
+        <source>Chat</source>
+        <target>Chat</target>
+      </trans-unit>
+      <trans-unit id="apps.chat" datatype="html">
+        <source>Chat</source>
+        <target>Chat</target>
+      </trans-unit>
+      <trans-unit id="apps.chatDesc" datatype="html">
+        <source> Organization messaging and rooms over XMPP, with full history and attachments. </source>
+        <target> Messaggistica e stanze dell'organizzazione via XMPP, con cronologia completa e allegati. </target>
+      </trans-unit>
+      <trans-unit id="widget.chat" datatype="html">
+        <source>Chat</source>
+        <target>Chat</target>
+      </trans-unit>
+      <trans-unit id="widget.title" datatype="html">
+        <source>Chat</source>
+        <target>Chat</target>
+      </trans-unit>
+      <trans-unit id="widget.openApp" datatype="html">
+        <source>Open in the Chat app</source>
+        <target>Apri nell'app Chat</target>
+      </trans-unit>
+      <trans-unit id="widget.close" datatype="html">
+        <source>Close</source>
+        <target>Chiudi</target>
+      </trans-unit>
+      <trans-unit id="chat.loading" datatype="html">
+        <source>Opening chat…</source>
+        <target>Apertura della chat…</target>
+      </trans-unit>
       <trans-unit id="apps.forms" datatype="html">
         <source>Forms</source>
         <target>Moduli</target>

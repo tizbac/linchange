@@ -4,6 +4,7 @@ import { AuthService } from './core/auth/auth.service';
 import { ThemeOption } from './core/auth/models';
 import { AppNotification, NotificationsApi } from './core/notifications/notifications-api';
 import { setUILocale } from './core/calendar/ui';
+import { ChatWidgetComponent } from './xmpp/chat-widget.component';
 
 // The locales the build produces. The language selector and the server agree on
 // this list: a value here is a directory the server can serve.
@@ -26,7 +27,7 @@ function isFullScreen(url: string): boolean {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ChatWidgetComponent],
   templateUrl: './app.html',
 })
 export class App implements OnInit {

@@ -43,6 +43,11 @@ export const routes: Routes = [
         title: $localize`:@@title.apps:Apps`,
       },
       {
+        path: 'chat',
+        loadComponent: () => import('./xmpp/chat.component').then((m) => m.XmppChatComponent),
+        title: $localize`:@@title.chat:Chat`,
+      },
+      {
         path: 'forms',
         loadComponent: () => import('./forms/forms-list.component').then((m) => m.FormsListComponent),
         title: $localize`:@@title.forms:Forms`,

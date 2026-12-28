@@ -20,6 +20,22 @@ import { FilesApi } from '../core/files/files-api';
            same card grid, so "Apps" is the single place everything lives. -->
       <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <a
+          routerLink="/apps/chat"
+          class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow-md"
+          data-testid="chat-app"
+        >
+          <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+            <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            </svg>
+          </div>
+          <h2 class="mt-4 text-base font-semibold text-slate-900 group-hover:text-brand-700" i18n="@@apps.chat">Chat</h2>
+          <p class="mt-1 text-sm text-slate-500" i18n="@@apps.chatDesc">
+            Organization messaging and rooms over XMPP, with full history and attachments.
+          </p>
+        </a>
+
+        <a
           routerLink="/apps/forms"
           class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow-md"
         >

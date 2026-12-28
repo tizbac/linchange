@@ -7835,7 +7835,39 @@ carol@outside.example</source>
         <source> Extra tools that work with your mail, files and organization. </source>
         <target>Zusätzliche Werkzeuge, die mit Ihrer E-Mail, Ihren Dateien und Ihrer Organisation arbeiten.</target>
       </trans-unit>
-      <trans-unit id="apps.forms" datatype="html">
+            <trans-unit id="title.chat" datatype="html">
+        <source>Chat</source>
+        <target>Chat</target>
+      </trans-unit>
+      <trans-unit id="widget.chat" datatype="html">
+        <source>Chat</source>
+        <target>Chat</target>
+      </trans-unit>
+      <trans-unit id="widget.title" datatype="html">
+        <source>Chat</source>
+        <target>Chat</target>
+      </trans-unit>
+      <trans-unit id="widget.openApp" datatype="html">
+        <source>Open in the Chat app</source>
+        <target>In der Chat-App öffnen</target>
+      </trans-unit>
+      <trans-unit id="widget.close" datatype="html">
+        <source>Close</source>
+        <target>Schließen</target>
+      </trans-unit>
+      <trans-unit id="apps.chat" datatype="html">
+        <source>Chat</source>
+        <target>Chat</target>
+      </trans-unit>
+      <trans-unit id="apps.chatDesc" datatype="html">
+        <source>Organization messaging and rooms over XMPP, with full history and attachments.</source>
+        <target>Organisationsnachrichten und Räume über XMPP, mit vollständigem Verlauf und Anhängen.</target>
+      </trans-unit>
+      <trans-unit id="chat.loading" datatype="html">
+        <source>Opening chat…</source>
+        <target>Chat wird geöffnet…</target>
+      </trans-unit>
+<trans-unit id="apps.forms" datatype="html">
         <source>Forms</source>
         <target>Formulare</target>
       </trans-unit>
