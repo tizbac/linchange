@@ -25,6 +25,9 @@ async function signIn(page: Page): Promise<void> {
 }
 
 test('the web UI switches between every built locale', async ({ page }) => {
+  // Four locale builds, each a full app load, across six routes apiece: this
+  // is far past the suite's default per-test budget, so it carries its own.
+  test.setTimeout(300_000);
   await signIn(page);
   await page.goto('/mail');
   const nav = page.getByRole('navigation');

@@ -45,17 +45,25 @@ test('an event written over CalDAV is drawn on the calendar page', async ({ page
 
   const title = `CalDAV browser ${RUN}`;
   const uid = `caldav-browser-${RUN}`;
-  const start = '2026-11-05T10:00:00Z';
-  const end = '2026-11-05T11:00:00Z';
+  // Place the appointment on today, not a fixed date: the calendar opens on the
+  // current period, and an event in some other month is never in the drawn view
+  // no matter how correctly the page fetches it.
+  const now = new Date();
+  const day =
+    `${now.getUTCFullYear()}` +
+    `${String(now.getUTCMonth() + 1).padStart(2, '0')}` +
+    `${String(now.getUTCDate()).padStart(2, '0')}`;
+  const start = `${day}T100000Z`;
+  const end = `${day}T110000Z`;
   const card = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//e2e//EN',
     'BEGIN:VEVENT',
     `UID:${uid}`,
-    'DTSTAMP:20261102T200000Z',
-    'DTSTART:20261105T100000Z',
-    'DTEND:20261105T110000Z',
+    `DTSTAMP:${day}T090000Z`,
+    `DTSTART:${start}`,
+    `DTEND:${end}`,
     'TRANSP:TRANSPARENT',
     `SUMMARY:${title}`,
     'END:VEVENT',

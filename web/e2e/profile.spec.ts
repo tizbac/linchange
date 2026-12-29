@@ -21,6 +21,9 @@ test('the profile page saves a recovery email and starts a 2FA setup', async ({ 
 
   const recovery = `recover-${RUN}@outside.example`;
   await page.locator('input[name="recoveryEmail"]').fill(recovery);
+  // Changing the recovery address is a sensitive account change: the form
+  // only enables Save once the current password is re-entered alongside it.
+  await page.locator('input[name="recoveryPassword"]').fill(PASS);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Recovery email saved.')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('input[name="recoveryEmail"]')).toHaveValue(recovery);

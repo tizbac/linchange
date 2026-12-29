@@ -210,8 +210,12 @@ test('the drive panel lists favourites and folders shared with the user', async 
   await folderRow.click({ button: 'right' });
   await menu.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(page.getByRole('heading', { name: `Share “${folderName}”` })).toBeVisible();
-  await page.locator('input[name="shareAddress"]').fill(MEMBER);
-  await page.getByRole('button', { name: 'Share with person' }).click();
+  // The share dialog is a tag input: type an address and commit it with Enter
+  // (or a suggestion) to add the person chip, then share to everyone added.
+  const draft = page.locator('input[name="shareDraft"]');
+  await draft.fill(MEMBER);
+  await draft.press('Enter');
+  await page.getByRole('button', { name: 'Share with people' }).click();
   await expect(page.getByText(MEMBER)).toBeVisible({ timeout: 15000 });
 
   // The other side sees the tree under "Shared with me", opens it and reads
