@@ -361,6 +361,7 @@ func (m *Manager) Subscribe(uid, member string, streams []string) {
 	p.streams = wanted
 	p.mu.Unlock()
 	m.reconcileVideo(r, p)
+	m.reconcileAudio(r, p)
 	// Whatever the reconciliation left watched decides whether a relay for a
 	// remote stream is still needed.
 	m.syncRelay(r.uid)
@@ -386,6 +387,10 @@ func (m *Manager) Speaking(uid, member string, speaking bool) {
 		if len(r.allowed) >= MaxSpeakers {
 			m.mu.Unlock()
 			p.send(Signal{Type: "sfu-audio", Allowed: false})
+			// The cap refused the microphone: the other instances must not
+			// admit a relayed copy of it either.
+			blocked := false
+			m.publishMedia(MediaEvent{Action: "speaking", Room: uid, Member: member, Speaking: &blocked})
 			return
 		}
 		r.allowed[member] = true
@@ -395,6 +400,10 @@ func (m *Manager) Speaking(uid, member string, speaking bool) {
 		delete(r.allowed, member)
 	}
 	m.mu.Unlock()
+	// The other instances gate a relayed microphone by this state, so they
+	// hear about the change too.
+	state := speaking
+	m.publishMedia(MediaEvent{Action: "speaking", Room: uid, Member: member, Speaking: &state})
 	p.send(Signal{Type: "sfu-audio", Allowed: speaking})
 }
 
@@ -620,6 +629,43 @@ func (m *Manager) reconcileVideo(r *room, p *participant) {
 	}
 }
 
+// reconcileAudio attaches the audio sources a participant asked to watch.
+// Video reconciliation skips audio: a local microphone is attached when its
+// track arrives and never appears in a subscription list, while a remote one
+// exists only because the participant subscribed to it — this is where that
+// subscription turns into a track, and the sinks it creates are what make the
+// instance publish a relay for the stream.
+func (m *Manager) reconcileAudio(r *room, p *participant) {
+	m.mu.Lock()
+	sources := make([]*source, 0, len(r.sources))
+	for _, src := range r.sources {
+		if src.audio {
+			sources = append(sources, src)
+		}
+	}
+	m.mu.Unlock()
+
+	p.mu.Lock()
+	wanted := make(map[string]bool, len(p.streams))
+	for key := range p.streams {
+		wanted[key] = true
+	}
+	p.mu.Unlock()
+
+	changed := false
+	for _, src := range sources {
+		if src.member == p.member || !wanted[src.key] {
+			continue
+		}
+		changed = m.addSourceToParticipant(src, p) || changed
+	}
+	if changed {
+		if err := m.offer(p); err != nil {
+			m.log.Warn("sfu: offer after audio subscription failed", "member", p.member, "error", err)
+		}
+	}
+}
+
 func (m *Manager) addSourceToParticipant(src *source, p *participant) bool {
 	p.mu.Lock()
 	if p.closed {
@@ -672,7 +718,8 @@ func (m *Manager) addSourceToParticipant(src *source, p *participant) bool {
 		// the sender's encoder setup, and fake or mobile encoders sometimes
 		// ignore a request that arrives too early. A virtual source (a stream
 		// relayed from another instance) has no connection of its own to ask
-		// through; its keyframes arrive with the relayed media.
+		// through: when its relay starts, the watching instance asks the
+		// publishing one for a keyframe over the cluster.
 		if src.pc == nil {
 			return true
 		}
@@ -718,6 +765,21 @@ func (m *Manager) broadcastSources(r *room) {
 		members = append(members, p)
 	}
 	m.mu.Unlock()
+
+	// The streams another instance publishes for this room belong to the list
+	// too: a client here subscribes to them by name exactly as it does to a
+	// local one, and the relay pulls the media in. Audio keys are included —
+	// a remote microphone needs the subscription, a local one is attached at
+	// join instead.
+	seen := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		seen[key] = true
+	}
+	for _, key := range m.remoteKeys(r.uid) {
+		if !seen[key] {
+			keys = append(keys, key)
+		}
+	}
 
 	sort.Strings(keys)
 	for _, p := range members {

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
 
@@ -41,7 +43,8 @@ const topicSfu = "sfu"
 
 // MediaEvent is one stream or relay change as the cluster sees it.
 type MediaEvent struct {
-	// Action is "source", "gone", "relay-start" or "relay-stop".
+	// Action is "source", "gone", "relay-start", "relay-stop", "speaking" or
+	// "keyframe".
 	Action string `json:"action"`
 	Room   string `json:"room"`
 	// Key names the stream: the member for a camera, "member:screen" for a
@@ -53,6 +56,9 @@ type MediaEvent struct {
 	// Target is the instance a relay-start or relay-stop names: the one whose
 	// watchers need the stream (or no longer do).
 	Target string `json:"target,omitempty"`
+	// Speaking is the member's talk state on a "speaking" event: a watcher
+	// instance gates a relayed microphone by it, exactly as it gates its own.
+	Speaking *bool `json:"speaking,omitempty"`
 }
 
 // remoteSource is a stream another instance is publishing.
@@ -117,6 +123,62 @@ func (m *Manager) handleMediaEvent(ctx context.Context, ev cluster.Event) {
 		m.handleRelayStart(me)
 	case "relay-stop":
 		m.handleRelayStop(me)
+	case "speaking":
+		m.noteRemoteSpeaking(ev.Instance, me)
+	case "keyframe":
+		m.handleKeyframeRequest(me)
+	}
+}
+
+// handleKeyframeRequest asks a local stream for a fresh keyframe: a watcher on
+// another instance just started a relay for the stream, and it can only decode
+// from a keyframe onward — the relay began after the last one was produced.
+func (m *Manager) handleKeyframeRequest(me MediaEvent) {
+	if me.Target != m.cluster.node {
+		return
+	}
+	m.mu.Lock()
+	r := m.rooms[me.Room]
+	var src *source
+	if r != nil {
+		src = r.sources[me.Key]
+	}
+	m.mu.Unlock()
+	if src == nil || src.pc == nil || src.track == nil {
+		return
+	}
+	// The publisher's encoder can race the request, as it does for a local
+	// subscriber: ask more than once, as addSourceToParticipant does.
+	pc, ssrc := src.pc, uint32(src.track.SSRC())
+	go func() {
+		for attempt := 0; attempt < 10; attempt++ {
+			if err := pc.WriteRTCP([]rtcp.Packet{
+				&rtcp.PictureLossIndication{MediaSSRC: ssrc},
+			}); err != nil {
+				return
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+	}()
+}
+
+// noteRemoteSpeaking records another instance's speaker in the local room's
+// talk list: a relayed microphone is gated by it exactly as a local one is,
+// and the ten-speaker cap counts everybody, wherever they sit.
+func (m *Manager) noteRemoteSpeaking(instance string, me MediaEvent) {
+	if instance == m.cluster.node || me.Speaking == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r := m.rooms[me.Room]
+	if r == nil {
+		return
+	}
+	if *me.Speaking {
+		r.allowed[me.Member] = true
+	} else {
+		delete(r.allowed, me.Member)
 	}
 }
 
@@ -149,6 +211,17 @@ func (m *Manager) noteRemoteSource(instance string, me MediaEvent) {
 		audio:     strings.HasSuffix(me.Key, ":audio"),
 	}
 	m.cluster.mu.Unlock()
+
+	// The clients of this instance learn of the stream from the list this
+	// sends them. The room may not exist here yet — nobody on this instance
+	// has joined — in which case there is nobody to tell, and a joiner's own
+	// list carries the stream from then on.
+	m.mu.Lock()
+	r = m.rooms[me.Room]
+	m.mu.Unlock()
+	if r != nil {
+		m.broadcastSources(r)
+	}
 }
 
 // dropRemoteSource removes a stream that ended on another instance, along with
@@ -182,6 +255,11 @@ func (m *Manager) dropRemoteSource(room, key string) {
 		}
 	}
 	m.mu.Unlock()
+	// The clients' lists lose the stream with it, so they stop expecting it
+	// and drop any tile it gave them.
+	if r != nil {
+		m.broadcastSources(r)
+	}
 }
 
 // remoteSourceInfo returns the stream another instance publishes under key, if
@@ -235,9 +313,10 @@ func (m *Manager) ensureVirtualSource(room, key string) *source {
 
 // handleRelayStart adds the requesting instance to a local stream's relay
 // targets: from then on, every packet the stream forwards also travels to that
-// instance over the media tunnel.
+// instance over the media tunnel. The event names the watcher, so an event
+// naming this instance is its own: its sinks are already fed directly.
 func (m *Manager) handleRelayStart(me MediaEvent) {
-	if me.Target != m.cluster.node {
+	if me.Target == m.cluster.node {
 		return
 	}
 	m.mu.Lock()
@@ -258,9 +337,10 @@ func (m *Manager) handleRelayStart(me MediaEvent) {
 }
 
 // handleRelayStop drops the requesting instance from a local stream's relay
-// targets.
+// targets. As with the start, the event names the watcher: one naming this
+// instance is its own and has nothing to drop here.
 func (m *Manager) handleRelayStop(me MediaEvent) {
-	if me.Target != m.cluster.node {
+	if me.Target == m.cluster.node {
 		return
 	}
 	m.mu.Lock()
@@ -354,6 +434,14 @@ func (m *Manager) syncRelay(room string) {
 		}
 		m.cluster.mu.Unlock()
 		m.publishMedia(MediaEvent{Action: action, Room: room, Key: p.key, Target: m.cluster.node})
+		if p.start {
+			// The relay forwards packets from now on, and the publisher's
+			// last keyframe is already in the past: without a fresh one the
+			// watcher decodes nothing. Ask the publishing instance for one.
+			if rs, ok := m.remoteSourceInfo(room, p.key); ok {
+				m.publishMedia(MediaEvent{Action: "keyframe", Room: room, Key: p.key, Target: rs.instance})
+			}
+		}
 	}
 }
 
