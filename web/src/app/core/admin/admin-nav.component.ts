@@ -18,6 +18,7 @@ const TABS: Tab[] = [
   { label: $localize`:@@adminNav.impersonation:Impersonation`, path: '/admin/impersonation' },
   { label: $localize`:@@adminNav.queue:Outbound queue`, path: '/admin/queue' },
   { label: $localize`:@@adminNav.health:Health`, path: '/admin/health' },
+  { label: $localize`:@@adminNav.cluster:Cluster`, path: '/admin/cluster' },
   { label: $localize`:@@adminNav.audit:Audit log`, path: '/admin/audit' },
 ];
 
@@ -32,6 +33,7 @@ const GLOBAL_ONLY = new Set([
   '/admin/impersonation',
   '/admin/queue',
   '/admin/health',
+  '/admin/cluster',
   '/admin/audit',
 ]);
 

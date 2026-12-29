@@ -325,6 +325,11 @@ func mountAdminRoutes(r chi.Router, s *Server) {
 	// completed yet.
 	r.Get("/health", s.adminHealth)
 
+	// The cluster's shape and health for the global admin: whether this
+	// instance belongs to a cluster, the members it expects, and for each
+	// whether it is reachable now and how recently it last published.
+	r.Get("/cluster", s.adminClusterStatus)
+
 	// The AI search index: whether it is on and can run, what it runs with,
 	// and where the queue stands. It carries no key and no mail.
 	r.Get("/ai/embeddings", s.handleAdminEmbeddingsStatus)
@@ -3139,4 +3144,61 @@ func (s *Server) dnsCheckDomain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeJSON(w, http.StatusOK, result)
+}
+
+// clusterMemberView is one expected cluster instance as the status page sees
+// it: who it is, where to reach it, and how healthy it looks right now.
+type clusterMemberView struct {
+	ID        string     `json:"id"`
+	URL       string     `json:"url"`
+	Online    bool       `json:"online"`
+	LastEvent *time.Time `json:"last_event,omitempty"`
+}
+
+// adminClusterStatus answers the global admin's cluster page. A single-node
+// deployment has no bus members and reports enabled=false; a clustered one
+// lists each member with a live reachability probe and the timestamp of its
+// most recent published event, so an operator can see at a glance which
+// instances are up and which have gone quiet.
+func (s *Server) adminClusterStatus(w http.ResponseWriter, r *http.Request) {
+	if err := s.admin.CanAdmin(Principal(r.Context())); err != nil {
+		adminErrors(w, s, err)
+		return
+	}
+	resp := struct {
+		Enabled bool                `json:"enabled"`
+		Node    string              `json:"node"`
+		Members []clusterMemberView `json:"members"`
+		Events  struct {
+			Total  int64      `json:"total"`
+			Latest *time.Time `json:"latest,omitempty"`
+		} `json:"events"`
+	}{Members: []clusterMemberView{}}
+
+	if s.clusterBus != nil {
+		resp.Node = s.clusterBus.NodeID()
+		members := s.clusterBus.Members()
+		resp.Enabled = len(members) > 0
+		// The probe is a read of the member's own health endpoint; a member
+		// that is down must not stall the page, so it is bounded tightly.
+		client := &http.Client{Timeout: 2 * time.Second}
+		for _, m := range members {
+			view := clusterMemberView{ID: m.ID, URL: m.URL}
+			var last *time.Time
+			_ = s.db.QueryRowxContext(r.Context(),
+				`SELECT MAX(created_at) FROM cluster_events WHERE instance = $1`, m.ID).Scan(&last)
+			view.LastEvent = last
+			if req, err := http.NewRequestWithContext(r.Context(), http.MethodGet,
+				strings.TrimSuffix(m.URL, "/")+"/healthz", nil); err == nil {
+				if res, err := client.Do(req); err == nil {
+					view.Online = res.StatusCode == http.StatusOK
+					_ = res.Body.Close()
+				}
+			}
+			resp.Members = append(resp.Members, view)
+		}
+		_ = s.db.QueryRowxContext(r.Context(),
+			`SELECT COUNT(*), MAX(created_at) FROM cluster_events`).Scan(&resp.Events.Total, &resp.Events.Latest)
+	}
+	s.writeJSON(w, http.StatusOK, resp)
 }

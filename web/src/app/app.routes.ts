@@ -344,6 +344,12 @@ export const routes: Routes = [
         title: $localize`:@@title.adminHealth:Health`,
       },
       {
+        path: 'cluster',
+        canActivate: [requireGlobalAdmin],
+        loadComponent: () => import('./admin/admin-cluster.component').then((m) => m.AdminClusterComponent),
+        title: $localize`:@@title.adminCluster:Cluster`,
+      },
+      {
         path: 'audit',
         canActivate: [requireGlobalAdmin],
         loadComponent: () => import('./admin/admin-audit.component').then((m) => m.AdminAuditComponent),
