@@ -54,6 +54,14 @@ test('the web UI switches between every built locale', async ({ page }) => {
     await page.goto('/mail');
   }
 
+  // Let the shell finish restoring the session before navigating again. The
+  // bootstrap refresh rotates the server-side token as it runs; a navigation
+  // that lands while it is still in flight cancels the response, so the new
+  // token is never stored and the next load presents the stale one — which the
+  // server reads as theft and revokes the session. The header only renders
+  // once the restore has settled, so its language selector is the settle point.
+  await expect(page.getByRole('combobox', { name: LANGUAGE_SELECTOR })).toBeVisible({ timeout: 15000 });
+
   // The cookie makes the bare root serve the language last chosen, and going
   // back to English works from any locale.
   await page.goto('/');
