@@ -141,21 +141,18 @@ func (s *Server) FileHandler() http.Handler {
 			return
 		}
 		handle := path.Base(strings.TrimSuffix(r.URL.Path, "/"))
-		reader, ok := s.authenticateBearer(r.Context(), r.Header.Get("Authorization"))
-		if !ok {
-			http.Error(w, "the attachment needs a credential", http.StatusUnauthorized)
-			return
-		}
-		// The row the URL names, by digest or by token.
+		// The row the URL names, by digest or by token. Which column matched
+		// decides how access is judged below, so it comes back with the row.
 		var (
 			digestText  string
 			sender      string
 			counterpart string
+			byToken     bool
 		)
 		err := s.opts.DB.QueryRowContext(r.Context(), `
-			SELECT digest, sender, counterpart FROM xmpp_attachments
+			SELECT digest, sender, counterpart, token = $1 FROM xmpp_attachments
 			WHERE digest = $1 OR token = $1 LIMIT 1`, handle).
-			Scan(&digestText, &sender, &counterpart)
+			Scan(&digestText, &sender, &counterpart, &byToken)
 		if err != nil {
 			http.Error(w, "unknown attachment", http.StatusNotFound)
 			return
@@ -165,28 +162,39 @@ func (s *Server) FileHandler() http.Handler {
 			http.Error(w, "the attachment is unreadable", http.StatusInternalServerError)
 			return
 		}
-		// The uploader and the room's peers are parties. An attachment whose
-		// counterpart is still empty (an XEP-0363 upload that has not been
-		// tied to a conversation yet) is its token's to give away: the token
-		// is an unguessable capability, like a shared link.
-		allowed := sender == reader || counterpart == reader || counterpart == ""
-		if !allowed && strings.Contains(counterpart, "@") && isRoomJID(counterpart, s.opts.Domain) {
-			room, rerr := s.rooms.GetByJID(r.Context(), counterpart)
-			if rerr == nil {
-				members, merr := s.rooms.Members(r.Context(), room.ID)
-				if merr == nil {
-					for _, m := range members {
-						if m.Address == reader {
-							allowed = true
-							break
+		// An XEP-0363 GET URL names the attachment by the unguessable token the
+		// slot handed out, and the XEP asks that anyone who knows the URL be
+		// able to fetch it — the recipient of a chat message has no credential
+		// to attach to a plain link, so the token is the whole credential. An
+		// attachment already tied to a conversation (a non-empty counterpart)
+		// is not given away by its token alone.
+		givenAway := byToken && counterpart == ""
+		if !givenAway {
+			reader, ok := s.authenticateBearer(r.Context(), r.Header.Get("Authorization"))
+			if !ok {
+				http.Error(w, "the attachment needs a credential", http.StatusUnauthorized)
+				return
+			}
+			// The uploader and the room's peers are parties.
+			allowed := sender == reader || counterpart == reader || counterpart == ""
+			if !allowed && strings.Contains(counterpart, "@") && isRoomJID(counterpart, s.opts.Domain) {
+				room, rerr := s.rooms.GetByJID(r.Context(), counterpart)
+				if rerr == nil {
+					members, merr := s.rooms.Members(r.Context(), room.ID)
+					if merr == nil {
+						for _, m := range members {
+							if m.Address == reader {
+								allowed = true
+								break
+							}
 						}
 					}
 				}
 			}
-		}
-		if !allowed {
-			http.Error(w, "you are not a party of this conversation", http.StatusForbidden)
-			return
+			if !allowed {
+				http.Error(w, "you are not a party of this conversation", http.StatusForbidden)
+				return
+			}
 		}
 		data, err := s.blobs.Get(digest)
 		if err != nil {

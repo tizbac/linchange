@@ -64,24 +64,29 @@ func (s *RoomStore) EnsureOrgDefaultRoom(ctx context.Context, domain, createdBy 
 	err := s.db.QueryRowxContext(ctx, `
 		SELECT id, jid, domain, title, created_by, org_default, created_at::text
 		FROM xmpp_rooms WHERE jid = $1`, jid).StructScan(&room)
-	if err == nil {
-		return room, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Room{}, fmt.Errorf("xmpp: loading the organization room: %w", err)
 	}
-	_, err = s.db.ExecContext(ctx, `
-		INSERT INTO xmpp_rooms (jid, domain, title, created_by, org_default)
-		VALUES ($1, $2, $3, $4, true)
-		ON CONFLICT (jid) DO NOTHING`, jid, domain, domain+" chat", createdBy)
-	if err != nil {
-		return Room{}, fmt.Errorf("xmpp: creating the organization room: %w", err)
+	if errors.Is(err, sql.ErrNoRows) {
+		_, err = s.db.ExecContext(ctx, `
+			INSERT INTO xmpp_rooms (jid, domain, title, created_by, org_default)
+			VALUES ($1, $2, $3, $4, true)
+			ON CONFLICT (jid) DO NOTHING`, jid, domain, domain+" chat", createdBy)
+		if err != nil {
+			return Room{}, fmt.Errorf("xmpp: creating the organization room: %w", err)
+		}
+		err = s.db.QueryRowxContext(ctx, `
+			SELECT id, jid, domain, title, created_by, org_default, created_at::text
+			FROM xmpp_rooms WHERE jid = $1`, jid).StructScan(&room)
+		if err != nil {
+			return Room{}, fmt.Errorf("xmpp: loading the organization room: %w", err)
+		}
 	}
-	err = s.db.QueryRowxContext(ctx, `
-		SELECT id, jid, domain, title, created_by, org_default, created_at::text
-		FROM xmpp_rooms WHERE jid = $1`, jid).StructScan(&room)
-	if err != nil {
-		return Room{}, fmt.Errorf("xmpp: loading the organization room: %w", err)
+	// Every account that signs in belongs to the organization room: the room
+	// is open to the domain to join, and the membership is what keeps a copy
+	// of the room's messages in each account's archive.
+	if err := s.AddMember(ctx, room.ID, createdBy, AffiliationMember); err != nil {
+		return Room{}, fmt.Errorf("xmpp: adding the member to the organization room: %w", err)
 	}
 	return room, nil
 }

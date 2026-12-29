@@ -135,13 +135,21 @@ func (s *Server) Handler() http.Handler {
 			// this server over the same connection; origin checks are the
 			// browser's own same-origin policy, not this server's.
 			OriginPatterns: []string{"*"},
+			// XMPP over WebSocket (RFC 7395) names the "xmpp" subprotocol, and
+			// the clients here offer it. A server that stays silent while a
+			// client offers a protocol fails the handshake in the browser, so
+			// it is selected back; a client that offers none simply continues
+			// without one.
+			Subprotocols: []string{"xmpp"},
 		})
 		if err != nil {
 			s.log.WarnContext(r.Context(), "xmpp: websocket accept failed", "error", err)
 			return
 		}
 		ctx := r.Context()
-		s.serve(ctx, &wsReadWriter{c: conn})
+		// The WebSocket clients speak the <open/> framing convention, so the
+		// session negotiates in framing mode.
+		s.serve(ctx, &wsReadWriter{c: conn}, true)
 	})
 }
 
@@ -209,6 +217,6 @@ func (s *Server) Start(ctx context.Context) error {
 		if s.tlsConfig != nil {
 			conn = tls.Server(conn, s.tlsConfig.Clone())
 		}
-		go s.serve(ctx, conn)
+		go s.serve(ctx, conn, false)
 	}
 }

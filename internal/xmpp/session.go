@@ -10,12 +10,14 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"time"
 
 	"mellium.im/sasl"
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/stanza"
+	"mellium.im/xmpp/websocket"
 )
 
 // newUID is the archive entry id a client pages with.
@@ -147,21 +149,50 @@ func (s *Server) roomOccupants(roomJID string) []*client {
 	return out
 }
 
-// serve runs one client-to-client stream: the connection is negotiated as an XMPP
-// stream, the credential is checked during SASL, the resource is bound and the
-// stanza loop starts.
-func (s *Server) serve(ctx context.Context, rw io.ReadWriter) {
+// serve runs one client-to-client stream: the connection is negotiated as an
+// XMPP stream, the credential is checked during SASL, the resource is bound
+// and the stanza loop starts. The framing argument selects the stream
+// convention: a TCP connection speaks the classic <?xml?><stream:stream>
+// header, a WebSocket connection speaks the <open/> framing its clients use.
+func (s *Server) serve(ctx context.Context, rw io.ReadWriter, framing bool) {
+	// The address the credential proved and the resource the binding assigned.
+	// A client that follows the WebSocket framing convention sends no "from"
+	// in its stream header, so what names the stream is the authenticated
+	// address, not anything the client declared.
+	var authed string
+	var boundResource string
 	permissions := func(n *sasl.Negotiator) bool {
 		user, password, _ := n.Credentials()
-		_, err := s.authenticate(ctx, string(user), string(password))
+		address, err := s.authenticate(ctx, string(user), string(password))
 		if err != nil {
 			if !errors.Is(err, errAuthFailed) {
 				s.log.Error("xmpp: credential check failed", "error", err)
 			}
 			return false
 		}
+		authed = address
 		return true
 	}
+	// The bound JID: always the address the credential proved — the address a
+	// stream header declares is a claim, and the credential is the proof —
+	// with the resource the client asked for, or a generated one when it
+	// asked for none.
+	bind := xmpp.BindCustom(func(_ jid.JID, resource string) (jid.JID, error) {
+		j, err := jid.Parse(authed)
+		if err != nil {
+			return jid.JID{}, fmt.Errorf("xmpp: the authenticated address is unusable: %w", err)
+		}
+		base := j.Bare()
+		if resource == "" {
+			resource = randomResource()
+		}
+		boundResource = resource
+		bound, err := base.WithResource(resource)
+		if err != nil {
+			return jid.JID{}, err
+		}
+		return bound, nil
+	})
 	// The session is marked Secure: linchange terminates TLS at its listener or
 	// a reverse proxy, exactly as it does for the HTTP API, so the XMPP server
 	// trusts the transport it is handed. The Secure bit is what makes the SASL
@@ -172,25 +203,31 @@ func (s *Server) serve(ctx context.Context, rw io.ReadWriter) {
 	streamCfg := xmpp.StreamConfig{
 		Features: []xmpp.StreamFeature{
 			xmpp.SASLServer(permissions, sasl.Plain),
-			xmpp.BindResource(),
+			bind,
 		},
 	}
-	session, err := xmpp.ReceiveSession(ctx, rw, xmpp.Secure,
-		xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
-			return streamCfg
-		}))
+	cfg := func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
+		return streamCfg
+	}
+	negotiate := xmpp.NewNegotiator(cfg)
+	if framing {
+		// The WebSocket negotiator switches the session to the <open/> framing
+		// convention the browser clients speak; the same features and the same
+		// negotiation run underneath it.
+		negotiate = websocket.Negotiator(cfg)
+	}
+	session, err := xmpp.ReceiveSession(ctx, rw, xmpp.Secure, negotiate)
 	if err != nil {
 		if !errors.Is(err, errAuthFailed) {
 			s.log.Debug("xmpp: stream closed", "error", err)
 		}
 		return
 	}
-	remote := session.RemoteAddr()
 	c := &client{
 		srv:      s,
 		session:  session,
-		addr:     remote.Localpart() + "@" + remote.Domainpart(),
-		resource: remote.Resourcepart(),
+		addr:     authed,
+		resource: boundResource,
 	}
 	s.register(c)
 	defer s.unregister(c)
@@ -209,6 +246,18 @@ func (s *Server) serve(ctx context.Context, rw io.ReadWriter) {
 	if err := session.Serve(c); err != nil && !errors.Is(err, io.EOF) && ctx.Err() == nil {
 		s.log.Debug("xmpp: session ended", "error", err)
 	}
+}
+
+// randomResource is the resource a binding assigns when the client asked for
+// none: an opaque token, the shape a generated resource has.
+func randomResource() string {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		// crypto/rand does not fail on a healthy system; a constant is a
+		// degenerate resource, not a dropped stream.
+		return "0000000000000000"
+	}
+	return hex.EncodeToString(buf[:])
 }
 
 // HandleXMPP routes one incoming stanza.
@@ -259,6 +308,28 @@ type messageView struct {
 	Body    string `xml:"body"`
 	Subject string `xml:"subject"`
 	Thread  string `xml:"thread"`
+	// The XEP-0085 chat state elements: a message carrying one of these and
+	// no content is an ephemeral hint about the sender — a typing indicator,
+	// not a message to archive or replay.
+	Composing *chatStateEl `xml:"http://jabber.org/protocol/chatstates composing"`
+	Paused    *chatStateEl `xml:"http://jabber.org/protocol/chatstates paused"`
+	Active    *chatStateEl `xml:"http://jabber.org/protocol/chatstates active"`
+	Gone      *chatStateEl `xml:"http://jabber.org/protocol/chatstates gone"`
+	Inactive  *chatStateEl `xml:"http://jabber.org/protocol/chatstates inactive"`
+}
+
+// chatStateEl is one XEP-0085 chat state element: its presence is the signal,
+// it carries no content.
+type chatStateEl struct{}
+
+// isChatState says whether the message is a chat state notification: one of
+// the XEP-0085 states and no content of its own. A message that carries both
+// content and a state is a message; the state rides along with it.
+func (m messageView) isChatState() bool {
+	if m.Body != "" || m.Subject != "" {
+		return false
+	}
+	return m.Composing != nil || m.Paused != nil || m.Active != nil || m.Gone != nil || m.Inactive != nil
 }
 
 // presenceView is the routing view of a <presence>, including the nick child
@@ -277,9 +348,26 @@ type iqView struct {
 	Request requestEl `xml:"request"`
 }
 
-// queryEl captures the payload's name without its content.
+// queryEl captures the payload's name, the query's handle, and — when the
+// payload is a XEP-0004 data form — the fields it submitted. The queryid is
+// what the client matches the pushed result set against; the fields are how
+// an XEP-0313 query names the conversation it wants.
 type queryEl struct {
 	XMLName xml.Name
+	QueryID string   `xml:"queryid,attr"`
+	X       dataForm `xml:"x"`
+}
+
+// dataForm is a XEP-0004 data form: the fields a MAM query submits with it.
+type dataForm struct {
+	Type   string      `xml:"type,attr"`
+	Fields []formField `xml:"field"`
+}
+
+// formField is one data-form field: its variable name and its values.
+type formField struct {
+	Var    string   `xml:"var,attr"`
+	Values []string `xml:"value"`
 }
 
 // requestEl is an XEP-0363 slot request: the file it describes.
@@ -299,6 +387,25 @@ func (c *client) routeChat(ctx context.Context, raw string, m messageView) error
 		return nil
 	}
 	target := bare(to)
+	if m.isChatState() {
+		// XEP-0085: a chat state is ephemeral. It is forwarded as it arrived
+		// and never archived — the history is for messages, not for typing
+		// hints that mean nothing once delivered.
+		for _, dest := range c.srv.localTargets(target) {
+			if dest == c {
+				continue
+			}
+			c.sendTo(dest.session, raw)
+		}
+		c.srv.publishMessage(ctx, MessageEvent{
+			From:   c.addr,
+			To:     []string{target},
+			Stanza: raw,
+			Sender: c.addr,
+			Except: c.resource,
+		})
+		return nil
+	}
 	// Both parties keep the message in their archive: the sender's copy of
 	// what they sent, the recipient's copy of what they received, so the
 	// history is complete for whoever looks (XEP-0313).
@@ -337,14 +444,55 @@ func (c *client) routeGroupChat(ctx context.Context, raw string, m messageView) 
 	if !ok {
 		return nil
 	}
+	if m.isChatState() {
+		// XEP-0085: a chat state is ephemeral. It is forwarded from the room
+		// and the sender's nick — that is what lets the occupants' clients
+		// render the hint against the right occupant — and never archived.
+		routed := groupMessage{
+			XMLName:   xml.Name{Local: "message", Space: "jabber:client"},
+			Type:      stanza.GroupChatMessage,
+			From:      jidOf(room.JID + "/" + nick),
+			Composing: m.Composing,
+			Paused:    m.Paused,
+			Active:    m.Active,
+			Gone:      m.Gone,
+			Inactive:  m.Inactive,
+		}
+		out, err := xml.Marshal(routed)
+		if err != nil {
+			return err
+		}
+		stanzaXML := string(out)
+		for _, occupant := range c.srv.roomOccupants(roomJID) {
+			if occupant == c {
+				continue
+			}
+			c.sendTo(occupant.session, stanzaXML)
+		}
+		c.srv.publishMessage(ctx, MessageEvent{
+			From:   c.addr,
+			Room:   roomJID,
+			Stanza: stanzaXML,
+			Sender: c.addr,
+			Except: c.resource,
+		})
+		return nil
+	}
 	// The routed form: from the room and the sender's nick, to no one in
-	// particular, groupchat type.
+	// particular, groupchat type. The message carries an XEP-0359 stanza id —
+	// the sender's own when it has one, a fresh one otherwise — so every copy
+	// of the message shares one identity: a client that sees the same message
+	// twice, once live and once out of the archive, recognises the duplicate
+	// instead of rendering it twice.
+	id := strings.TrimSpace(m.ID)
+	if id == "" {
+		id = newUID()
+	}
 	routed := groupMessage{
-		Message: stanza.Message{
-			XMLName: xml.Name{Local: "message"},
-			Type:    stanza.GroupChatMessage,
-			From:    jidOf(room.JID + "/" + nick),
-		},
+		XMLName: xml.Name{Local: "message", Space: "jabber:client"},
+		ID:      id,
+		Type:    stanza.GroupChatMessage,
+		From:    jidOf(room.JID + "/" + nick),
 		Body:    m.Body,
 		Subject: m.Subject,
 		Thread:  m.Thread,
@@ -377,13 +525,23 @@ func (c *client) routeGroupChat(ctx context.Context, raw string, m messageView) 
 	return nil
 }
 
-// groupMessage is the wire form of a routed room message.
+// groupMessage is the wire form of a routed room message: from the room and
+// the sender's nick, in the client namespace. The element name carries no tag
+// on purpose — encoding/xml drops the namespace of an XMLName field whose tag
+// names it, so the name and namespace are set in the literal instead.
 type groupMessage struct {
-	XMLName xml.Name `xml:"message"`
-	stanza.Message
-	Body    string `xml:"body,omitempty"`
-	Subject string `xml:"subject,omitempty"`
-	Thread  string `xml:"thread,omitempty"`
+	XMLName   xml.Name
+	ID        string             `xml:"id,attr,omitempty"`
+	Type      stanza.MessageType `xml:"type,attr"`
+	From      jid.JID            `xml:"from,attr"`
+	Body      string             `xml:"body,omitempty"`
+	Subject   string             `xml:"subject,omitempty"`
+	Thread    string             `xml:"thread,omitempty"`
+	Composing *chatStateEl       `xml:"http://jabber.org/protocol/chatstates composing,omitempty"`
+	Paused    *chatStateEl       `xml:"http://jabber.org/protocol/chatstates paused,omitempty"`
+	Active    *chatStateEl       `xml:"http://jabber.org/protocol/chatstates active,omitempty"`
+	Gone      *chatStateEl       `xml:"http://jabber.org/protocol/chatstates gone,omitempty"`
+	Inactive  *chatStateEl       `xml:"http://jabber.org/protocol/chatstates inactive,omitempty"`
 }
 
 func (c *client) handlePresence(ctx context.Context, p presenceView, t xmlstream.TokenReadEncoder) error {
@@ -426,31 +584,44 @@ func (c *client) handleRoomPresence(ctx context.Context, p presenceView, room Ro
 		}
 		return nil
 	}
-	// The organization-wide room is open to the domain; every other room is
-	// members-only, so a stranger who guesses its JID cannot walk in. Meeting
-	// rooms and guest credentials make their members here before they join.
-	if !room.OrgDefault {
-		aff, err := c.srv.rooms.Membership(ctx, room.ID, c.addr)
-		if err != nil || aff == AffiliationNone {
-			c.writeSelf(t, marshalStanza(stanza.Presence{
-				Type: stanza.ErrorPresence,
-				From: jidOf(room.JID + "/" + strings.SplitN(c.addr, "@", 2)[0]),
-			}))
-			return nil
-		}
-	}
-	nick := p.Nick
+	// The nick the client asked for lives in the join presence's "to" address
+	// (room@conference.example.org/nick), not in an element.
+	nick := p.To.Resourcepart()
 	if nick == "" {
 		nick = strings.SplitN(c.addr, "@", 2)[0]
 	}
+	// The organization-wide room is open to the domain; every other room is
+	// members-only, so a stranger who guesses its JID cannot walk in. Meeting
+	// rooms and guest credentials make their members here before they join.
+	aff := AffiliationNone
+	if !room.OrgDefault {
+		a, err := c.srv.rooms.Membership(ctx, room.ID, c.addr)
+		if err != nil || a == AffiliationNone {
+			// XEP-0045 §7.5: a members-only room refuses a stranger with a
+			// forbidden error, so the client can tell the user why.
+			c.writeSelf(t, `<presence from='`+xmlEscape(room.JID+"/"+nick)+`' type='error'>`+
+				`<error type='auth'><forbidden xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/>`+
+				`<text xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'>This room is members-only</text>`+
+				`</error></presence>`)
+			return nil
+		}
+		aff = a
+	}
 	c.join(room.JID, nick)
 	c.srv.addOccupant(room.JID, c, nick)
+	// XEP-0045 §7.2: the joiner's own presence carries its item and status
+	// code 110 — that code is what tells the client the presence is its own
+	// and the room is entered. The joiner's presence towards the room carries
+	// the same item without the code.
+	item := `<item affiliation='` + aff + `' role='participant'/>`
+	self := `<presence from='` + xmlEscape(room.JID+"/"+nick) + `' type='available'>` +
+		`<x xmlns='http://jabber.org/protocol/muc#user'>` + item +
+		`<status code='110'/></x></presence>`
+	joiner := `<presence from='` + xmlEscape(room.JID+"/"+nick) + `' type='available'>` +
+		`<x xmlns='http://jabber.org/protocol/muc#user'>` + item + `</x></presence>`
 	// The joiner learns about the room and its occupants; the occupants learn
 	// about the joiner.
-	c.writeSelf(t, marshalStanza(stanza.Presence{
-		Type: stanza.AvailablePresence,
-		From: jidOf(room.JID + "/" + nick),
-	}))
+	c.writeSelf(t, self)
 	for _, occupant := range c.srv.roomOccupants(room.JID) {
 		if occupant == c {
 			continue
@@ -459,14 +630,8 @@ func (c *client) handleRoomPresence(ctx context.Context, p presenceView, room Ro
 		if !ok {
 			continue
 		}
-		c.writeSelf(t, marshalStanza(stanza.Presence{
-			Type: stanza.AvailablePresence,
-			From: jidOf(room.JID + "/" + on),
-		}))
-		c.sendTo(occupant.session, marshalStanza(stanza.Presence{
-			Type: stanza.AvailablePresence,
-			From: jidOf(room.JID + "/" + nick),
-		}))
+		c.writeSelf(t, `<presence from='`+xmlEscape(room.JID+"/"+on)+`' type='available'/>`)
+		c.sendTo(occupant.session, joiner)
 	}
 	return nil
 }
@@ -484,47 +649,95 @@ func (c *client) nickOf(roomJID string) string {
 }
 
 func (c *client) handleIQ(ctx context.Context, t xmlstream.TokenReadEncoder, iq iqView) error {
-	if iq.Type != stanza.GetIQ {
-		// XEP-0363 slots are also requested with a get; a set carries nothing
-		// this server changes.
-		return nil
-	}
 	// The payload element decides the answer; its namespace is what the client
-	// asked for.
+	// asked for. An XEP-0313 query is submitted as a "set" — its data form is
+	// the query — while discovery and upload-slot requests arrive as "get".
 	switch {
 	case iq.Query.XMLName.Space == "urn:xmpp:mam:2":
 		return c.answerMAM(ctx, t, iq)
-	case iq.Query.XMLName.Space == "http://jabber.org/protocol/disco#info":
+	case iq.Type == stanza.GetIQ && iq.Query.XMLName.Space == "http://jabber.org/protocol/disco#info":
 		return answerDisco(t, iq)
-	case iq.Request.XMLName.Space == "urn:xmpp:http/upload":
+	case iq.Type == stanza.GetIQ && iq.Request.XMLName.Space == "urn:xmpp:http:upload:0":
 		return c.answerUploadSlot(ctx, t, iq)
 	}
 	return nil
 }
 
-// answerMAM replies to an XEP-0313 query with the archived page. The query
-// names the account (the signing-in client); the whole archive for it is
-// returned, paged. The result is assembled as XML text and fed back as tokens:
-// the archived stanza is already wire XML, and wrapping it in the forwarded
-// envelope by hand keeps the archive byte-identical to what was routed.
+// embeddedStanza returns an archived stanza ready to sit inside a forwarded
+// envelope: with the client namespace declared, the forwarded message is a
+// jabber:client message and not an element of the forwarding protocol — a
+// stanza archived before namespaces were declared would otherwise inherit
+// the envelope's.
+func embeddedStanza(stanza string) string {
+	const open = "<message"
+	if !strings.HasPrefix(stanza, open) {
+		return stanza
+	}
+	end := strings.Index(stanza, ">")
+	if end < 0 || strings.Contains(stanza[:end], "xmlns") {
+		return stanza
+	}
+	return stanza[:len(open)] + ` xmlns='jabber:client'` + stanza[len(open):]
+}
+
+// answerMAM replies to an XEP-0313 query. The archived messages go back as
+// pushed <message> stanzas carrying a <result> element — the shape clients
+// collect while the query is in flight — and the IQ result closes the set with
+// its <fin>. A groupchat query names the room by the IQ's "to" rather than a
+// "with" field, and the pushed messages carry the room as their from: that is
+// what tells the client the history is the room's and not a stray message.
 func (c *client) answerMAM(ctx context.Context, t xmlstream.TokenReadEncoder, iq iqView) error {
-	messages, err := c.srv.archive.Query(ctx, c.addr, "", nil, nil, 50)
+	with := ""
+	for _, f := range iq.Query.X.Fields {
+		if f.Var == "with" && len(f.Values) > 0 {
+			with = f.Values[0]
+		}
+	}
+	// The conversation the archive is asked for: the data form's "with", or —
+	// for a groupchat query, which carries no "with" — the room the query is
+	// addressed to. Without either, the whole archive for the account comes
+	// back.
+	counterpart := with
+	if counterpart == "" {
+		counterpart = bare(iq.To.String())
+	}
+	messages, err := c.srv.archive.Query(ctx, c.addr, counterpart, nil, nil, 50)
 	if err != nil {
 		return err
 	}
-	var b strings.Builder
-	b.WriteString(`<iq type='result' id='`)
-	b.WriteString(xmlEscape(iq.ID))
-	b.WriteString(`'><fin xmlns='urn:xmpp:mam:2'/><result xmlns='urn:xmpp:mam:2' queryid='`)
-	b.WriteString(xmlEscape(iq.ID))
-	b.WriteString(`'>`)
-	for _, m := range messages {
-		b.WriteString(`<message><forwarded xmlns='urn:xmpp:forward:0'>`)
-		b.WriteString(m.Stanza)
-		b.WriteString(`</forwarded></message>`)
+	// The pushed form is anonymous for a one-to-one history — the client reads
+	// that as its own account's archive — and carries the room for a groupchat
+	// history, which is what the client checks the messages against.
+	outerFrom := ""
+	if _, err := c.srv.rooms.GetByJID(ctx, counterpart); err == nil {
+		outerFrom = counterpart
 	}
-	b.WriteString(`</result></iq>`)
-	return feedTokens(t, b.String())
+	for _, m := range messages {
+		var b strings.Builder
+		b.WriteString(`<message`)
+		if outerFrom != "" {
+			b.WriteString(` from='`)
+			b.WriteString(xmlEscape(outerFrom))
+			b.WriteString(`'`)
+		}
+		b.WriteString(`><result xmlns='urn:xmpp:mam:2' queryid='`)
+		b.WriteString(xmlEscape(iq.Query.QueryID))
+		b.WriteString(`' id='`)
+		b.WriteString(xmlEscape(m.UID))
+		b.WriteString(`'><forwarded xmlns='urn:xmpp:forward:0'>`)
+		b.WriteString(`<delay xmlns='urn:xmpp:delay' stamp='`)
+		b.WriteString(m.ReceivedAt.UTC().Format(time.RFC3339))
+		b.WriteString(`'/>`)
+		// The archived stanza is already wire XML; feeding it through keeps
+		// the history byte-identical to what was routed, with the client
+		// namespace declared so it survives the forwarded envelope.
+		b.WriteString(embeddedStanza(m.Stanza))
+		b.WriteString(`</forwarded></result></message>`)
+		if err := feedTokens(t, b.String()); err != nil {
+			return err
+		}
+	}
+	return feedTokens(t, `<iq type='result' id='`+xmlEscape(iq.ID)+`'><fin xmlns='urn:xmpp:mam:2'/></iq>`)
 }
 
 // feedTokens writes a wire-XML document back through the handler's stream.
@@ -553,14 +766,18 @@ func xmlEscape(s string) string {
 func answerDisco(t xmlstream.TokenReadEncoder, iq iqView) error {
 	// The upload service is advertised with its data form (XEP-0363 §3), so a
 	// client that asks "who takes uploads" finds the server and its ceiling.
+	// The form carries the jabber:x:data namespace of its own: inside a
+	// disco#info query an undeclared <x> would inherit the query's namespace,
+	// and a client looking for a data form would not see it. The size field is
+	// named "max-file-size" exactly, as the XEP requires.
 	doc := `<iq type='result' id='` + xmlEscape(iq.ID) + `'><query xmlns='http://jabber.org/protocol/disco#info'>` +
 		`<identity category='server' type='im' name='linchange'/>` +
 		`<feature var='urn:xmpp:mam:2'/>` +
 		`<feature var='http://jabber.org/protocol/disco#info'/>` +
-		`<feature var='urn:xmpp:http/upload'/>` +
-		`<x type='result'>` +
-		`<field var='FORM_TYPE' type='hidden'><value>urn:xmpp:http/upload</value></field>` +
-		`<field var='urn:xmpp:http/upload#max-file-size'><value>` + fmt.Sprintf("%d", maxUploadBytes) + `</value></field>` +
+		`<feature var='urn:xmpp:http:upload:0'/>` +
+		`<x type='result' xmlns='jabber:x:data'>` +
+		`<field var='FORM_TYPE' type='hidden'><value>urn:xmpp:http:upload:0</value></field>` +
+		`<field var='max-file-size'><value>` + fmt.Sprintf("%d", maxUploadBytes) + `</value></field>` +
 		`</x>` +
 		`</query></iq>`
 	return feedTokens(t, doc)
@@ -576,7 +793,7 @@ func (c *client) answerUploadSlot(ctx context.Context, t xmlstream.TokenReadEnco
 		return err
 	}
 	doc := `<iq type='result' id='` + xmlEscape(iq.ID) + `'>` +
-		`<slot xmlns='urn:xmpp:http/upload'>` +
+		`<slot xmlns='urn:xmpp:http:upload:0'>` +
 		`<get url='` + xmlEscape(base+"/xmpp/files/"+token) + `'/>` +
 		`<put url='` + xmlEscape(base+"/xmpp/upload/"+token) + `' max-file-size='` + fmt.Sprintf("%d", maxUploadBytes) + `'/>` +
 		`</slot></iq>`

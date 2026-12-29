@@ -58,8 +58,13 @@ func (s *Server) mountXMPPTransport(r chi.Router) {
 		path = "/xmpp/websocket"
 	}
 	r.Handle(path, s.xmpp.Handler())
-	r.Handle(path+"/upload/*", s.xmpp.UploadHandler())
-	r.Handle(path+"/files/*", s.xmpp.FileHandler())
+	// The attachment endpoints sit under /xmpp, not beneath the socket path:
+	// the slot URLs the XMPP server hands out name /xmpp/upload and /xmpp/files,
+	// and a browser fetching one — a plain link with no credential — has no
+	// reason to know where the socket lives. The prefixes must stay in step with
+	// the URLs answerUploadSlot builds.
+	r.Handle("/xmpp/upload/*", s.xmpp.UploadHandler())
+	r.Handle("/xmpp/files/*", s.xmpp.FileHandler())
 }
 
 func (s *Server) handleXMPPConfig(w http.ResponseWriter, r *http.Request) {
