@@ -3,9 +3,10 @@ import {
   Component,
   ElementRef,
   OnDestroy,
-  afterNextRender,
+  effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { XmppService } from '../core/xmpp/xmpp.service';
 
@@ -13,21 +14,22 @@ import { XmppService } from '../core/xmpp/xmpp.service';
 // embedded XMPP client in a panel, full screen when the Chat app asks for it.
 //
 // The widget owns the one converse instance on the page. converse renders once
-// into a container and cannot be re-parented, so both presentations (popup and
-// the /apps/chat full page) are the same element, restyled — the Chat route
-// just flips widgetExpanded.
+// into a container and cannot be re-parented, so the panel is kept in the DOM
+// and hidden when closed — both presentations (popup and the /apps/chat full
+// page) are the same element, restyled, and reopening shows the live client
+// without a reconnect.
 @Component({
   selector: 'app-chat-widget',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (xmpp.widgetOpen()) {
-      <div
-        class="fixed z-40 flex flex-col overflow-hidden"
-        [class]="xmpp.widgetExpanded()
-          ? 'inset-0 bg-white dark:bg-slate-900'
-          : 'bottom-4 right-4 h-[32rem] w-[24rem] rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900'"
-        data-testid="chat-widget-panel"
-      >
+    <div
+      class="fixed z-40 flex flex-col overflow-hidden"
+      [class]="xmpp.widgetExpanded()
+        ? 'inset-0 bg-white dark:bg-slate-900'
+        : 'bottom-4 right-4 h-[32rem] w-[24rem] rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900'"
+      [style.display]="xmpp.widgetOpen() ? '' : 'none'"
+      data-testid="chat-widget-panel"
+    >
         <div
           class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
         >
@@ -64,9 +66,9 @@ import { XmppService } from '../core/xmpp/xmpp.service';
         @if (error()) {
           <div class="m-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">{{ error() }}</div>
         }
-        <div #host class="chat-widget-host min-h-0 flex-1" data-testid="chat-widget-host"></div>
-      </div>
-    } @else {
+        <div #host class="chat-widget-host converse-embed min-h-0 flex-1" data-testid="chat-widget-host"></div>
+    </div>
+    @if (!xmpp.widgetOpen()) {
       <button
         type="button"
         (click)="open()"
@@ -84,28 +86,47 @@ import { XmppService } from '../core/xmpp/xmpp.service';
     }
   `,
   styles: `
-    .chat-widget-host converse-root,
-    .chat-widget-host converse-container {
-      height: 100%;
+    /* The host panel itself is an Angular element; converse's own elements are
+       created at runtime, so their layout lives in the global stylesheet (see
+       the converse section of styles.css) — scoped rules here would never
+       match them. */
+    .chat-widget-host {
+      display: flex;
+      flex-direction: column;
     }
   `,
 })
 export class ChatWidgetComponent implements OnDestroy {
   protected readonly xmpp = inject(XmppService);
-  private readonly hostRef = inject(ElementRef<HTMLElement>);
   protected readonly error = signal('');
+  // The host element converse renders into. The panel is kept in the DOM and
+  // hidden when closed, so the host exists from the first render; the query
+  // signal is what lets the effect below see it.
+  private readonly hostRef = viewChild<ElementRef<HTMLElement>>('host');
   private started = false;
 
   constructor() {
-    // The panel may already be open (the Chat route flips the signal before
-    // this component renders, or a re-render keeps it open): start the client
-    // as soon as a host element exists.
-    afterNextRender(() => this.maybeStart());
+    // The panel can be opened by the widget's own button or by the Chat route
+    // flipping the signal, and the host element only exists once change
+    // detection has rendered the panel. An effect re-runs whenever the query
+    // result changes, so the client starts as soon as the host is on the page
+    // whichever flow put it there — a one-shot render hook fires while the
+    // widget is still closed, and a microtask races change detection and finds
+    // no host yet.
+    effect(() => {
+      if (this.started || !this.xmpp.widgetOpen()) return;
+      const host = this.hostRef()?.nativeElement;
+      if (!host) return;
+      this.started = true;
+      this.xmpp.startChat(host).catch((err: unknown) => {
+        this.started = false;
+        this.error.set(err instanceof Error ? err.message : String(err));
+      });
+    });
   }
 
   open(): void {
     this.xmpp.widgetOpen.set(true);
-    queueMicrotask(() => this.maybeStart());
   }
 
   close(): void {
@@ -115,19 +136,6 @@ export class ChatWidgetComponent implements OnDestroy {
 
   openApp(): void {
     this.xmpp.widgetExpanded.set(true);
-  }
-
-  private maybeStart(): void {
-    if (this.started || !this.xmpp.widgetOpen()) return;
-    const host = this.hostRef.nativeElement.querySelector('.chat-widget-host') as HTMLElement | null;
-    if (!host) return;
-    this.started = true;
-    this.xmpp
-      .startChat(host, 'overlayed')
-      .catch((err: unknown) => {
-        this.started = false;
-        this.error.set(err instanceof Error ? err.message : String(err));
-      });
   }
 
   ngOnDestroy(): void {

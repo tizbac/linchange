@@ -2,6 +2,7 @@ import { Component, HostListener, LOCALE_ID, OnInit, inject, signal } from '@ang
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth/auth.service';
 import { ThemeOption } from './core/auth/models';
+import { XmppService } from './core/xmpp/xmpp.service';
 import { AppNotification, NotificationsApi } from './core/notifications/notifications-api';
 import { setUILocale } from './core/calendar/ui';
 import { ChatWidgetComponent } from './xmpp/chat-widget.component';
@@ -33,6 +34,7 @@ function isFullScreen(url: string): boolean {
 export class App implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly xmpp = inject(XmppService);
   private readonly notificationsApi = inject(NotificationsApi);
   protected readonly ready = signal(false);
   protected readonly menuOpen = signal(false);
@@ -273,6 +275,10 @@ export class App implements OnInit {
   }
 
   protected async signOut(): Promise<void> {
+    // The embedded chat client signs out with the session: its XMPP connection
+    // must not outlive the login, and the credential it signed in with is
+    // revoked anyway.
+    this.xmpp.stopChat();
     await this.auth.logout();
     this.router.navigateByUrl('/login');
   }

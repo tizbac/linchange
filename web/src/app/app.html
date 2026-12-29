@@ -379,7 +379,9 @@
       }
     }
     <router-outlet />
-    <app-chat-widget />
+    @if (!fullScreen()) {
+      <app-chat-widget />
+    }
   </div>
 } @else {
   <div class="flex min-h-screen items-center justify-center bg-slate-50">

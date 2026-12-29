@@ -25,8 +25,10 @@ export class XmppChatComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    // Leaving the Chat app shrinks the panel back to the widget; the session
-    // stays connected, which is the point of the widget.
+    // Leaving the Chat app shrinks the panel back to the widget button; the
+    // session stays connected — it lives in the service, not in the panel —
+    // which is the point of the widget.
+    this.xmpp.widgetOpen.set(false);
     this.xmpp.widgetExpanded.set(false);
   }
 }

@@ -194,3 +194,46 @@ body {
 [data-theme="dark"] .text-brand-800 {
   color: #a5b4fc;
 }
+
+/* ---------------------------------------------------------------------------
+   converse.js embedded client (chat widget and meeting sidebar)
+
+   converse renders its UI into the host element as plain custom elements,
+   created at runtime outside Angular: component-scoped styles never match
+   them, so the embedded layout lives here instead. converse's own CSS sizes
+   everything from the room's flyout down, but leaves the outer chain to the
+   host page — its embedded view mode only makes the root `position:relative`
+   and its app container stays an inline element. Without these rules the
+   chain collapses to zero height and the composer renders unclickable.
+
+   The host panel (`.converse-embed`) supplies a definite height; this gives
+   converse's root and app container that height so the room, its message
+   list and the composer all resolve.
+--------------------------------------------------------------------------- */
+.converse-embed converse-root {
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
+.converse-embed converse-app-container {
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
+.converse-embed converse-app-chat {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.converse-embed converse-muc {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+/* The meeting room already shows every participant in the call gallery, so
+   the room's own occupant sidebar and its drag handle are dead weight in a
+   320px panel. The widget keeps its sidebar: the popup has room for it. */
+.converse-meeting-host converse-muc-sidebar,
+.converse-meeting-host converse-split-resize {
+  display: none;
+}

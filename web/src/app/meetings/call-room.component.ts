@@ -21,7 +21,7 @@ import { errorMessage } from '../core/http-error';
 import { MeetingsApi } from '../core/meetings/meetings-api';
 import { Meeting } from '../core/meetings/meetings.models';
 import { formatWhen } from '../core/meetings/meetings.ui';
-import { XmppService } from '../core/xmpp/xmpp.service';
+import { XmppConfig, XmppService } from '../core/xmpp/xmpp.service';
 import { firstValueFrom } from 'rxjs';
 
 interface CallParticipant {
@@ -367,8 +367,15 @@ interface CallParticipant {
         </footer>
       </section>
 
-      @if (chatOpen() && m.chatConversation) {
-        <aside class="flex h-80 w-full shrink-0 flex-col border-t border-white/10 bg-slate-900 lg:h-auto lg:w-80 lg:border-l lg:border-t-0">
+      @if (m.chatConversation) {
+        <!-- The panel is hidden with CSS rather than removed: the embedded
+             client renders into the host element below, and removing it from
+             the DOM would strand converse in a detached element — reopening
+             the chat would show an empty panel. -->
+        <aside
+          class="flex h-80 w-full shrink-0 flex-col border-t border-white/10 bg-slate-900 lg:h-auto lg:w-80 lg:border-l lg:border-t-0"
+          [style.display]="chatOpen() ? '' : 'none'"
+        >
           <div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
             <h2 class="text-sm font-semibold" i18n="@@call.chatTitle">Chat</h2>
             <button type="button" (click)="chatOpen.set(false)" class="rounded-md px-2 py-1 text-lg leading-none text-slate-400 hover:bg-white/10 hover:text-white" aria-label="Collapse chat" i18n-aria-label="@@call.collapseChat">
@@ -385,7 +392,7 @@ interface CallParticipant {
                 </button>
               </div>
             } @else {
-              <div #converseHost class="converse-meeting-host min-h-0 flex-1" data-testid="meeting-chat-host"></div>
+              <div #converseHost class="converse-meeting-host converse-embed min-h-0 flex-1" data-testid="meeting-chat-host"></div>
             }
           } @else if (chatError()) {
             <div class="p-4 text-xs text-rose-300">
@@ -488,23 +495,13 @@ interface CallParticipant {
 `,
   styles: `
     /* The meeting chat is the embedded XMPP client inside the call room's dark
-       sidebar: it fills the panel and follows the room's dark theme. */
+       sidebar. The host panel itself is an Angular element; converse's own
+       elements are created at runtime, so their layout lives in the global
+       stylesheet (see the converse section of styles.css) — scoped rules here
+       would never match them. */
     .converse-meeting-host {
       display: flex;
       flex-direction: column;
-    }
-    .converse-meeting-host converse-root,
-    .converse-meeting-host converse-container {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      min-height: 0;
-    }
-    .converse-meeting-host .converse-chatbox,
-    .converse-meeting-host .chatbox,
-    .converse-meeting-host .Flyout {
-      flex: 1;
-      min-height: 0;
     }
   `,
 })
@@ -812,16 +809,29 @@ export class CallRoomComponent implements OnInit, OnDestroy {
     try {
       let jid: string;
       let password: string;
+      // An invitee has no session: the config endpoint that answers signed-in
+      // participants refuses them, so they fetch the guest-flavoured config
+      // with their invitation token, alongside the credential.
+      let cfg: XmppConfig | undefined;
       if (this.mode() === 'invitee') {
-        const res = await firstValueFrom(
-          this.http.post<{ jid: string; password: string }>(
-            `/api/v1/meeting-invites/${encodeURIComponent(this.uid)}/xmpp-credential` +
-              `?to=${encodeURIComponent(this.inviteeTo())}&token=${encodeURIComponent(this.inviteeToken)}`,
-            {},
+        const [credRes, cfgRes] = await Promise.all([
+          firstValueFrom(
+            this.http.post<{ jid: string; password: string }>(
+              `/api/v1/meeting-invites/${encodeURIComponent(this.uid)}/xmpp-credential` +
+                `?to=${encodeURIComponent(this.inviteeTo())}&token=${encodeURIComponent(this.inviteeToken)}`,
+              {},
+            ),
           ),
-        );
-        jid = res.jid;
-        password = res.password;
+          firstValueFrom(
+            this.http.get<XmppConfig>(
+              `/api/v1/meeting-invites/${encodeURIComponent(this.uid)}/xmpp-config` +
+                `?to=${encodeURIComponent(this.inviteeTo())}&token=${encodeURIComponent(this.inviteeToken)}`,
+            ),
+          ),
+        ]);
+        jid = credRes.jid;
+        password = credRes.password;
+        cfg = cfgRes;
       } else {
         const cred = await firstValueFrom(
           this.http.post<{ token: string }>('/api/v1/xmpp/credential', {}),
@@ -835,7 +845,7 @@ export class CallRoomComponent implements OnInit, OnDestroy {
         return;
       }
       this.xmppChatStarted = true;
-      await this.xmpp.startMeetingChat(host, { jid, password, roomJid });
+      await this.xmpp.startMeetingChat(host, { jid, password, roomJid, cfg });
     } catch (err) {
       this.xmppChatStarted = false;
       this.xmppChatError.set(errorMessage(err) || 'The chat connection could not be opened.');
