@@ -76,6 +76,7 @@ type Pool struct {
 	quit    chan struct{}
 	done    chan struct{}
 	active  atomic.Int64
+	started atomic.Bool
 	stopped atomic.Bool
 
 	// lookupMX and lookupHost are the DNS the exchanger search asks. They are
@@ -176,6 +177,7 @@ func (p *Pool) ApplyConfig(cfg Config) { p.cfg = cfg }
 // Start launches the worker pool. Workers run until Stop is called or ctx is
 // cancelled. Start returns after all workers have exited.
 func (p *Pool) Start(ctx context.Context) {
+	p.started.Store(true)
 	go func() {
 		defer close(p.done)
 
@@ -209,13 +211,18 @@ func (p *Pool) Start(ctx context.Context) {
 	}()
 }
 
-// Stop signals the worker pool to finish in-flight work and exit.
+// Stop signals the worker pool to finish in-flight work and exit. A pool that
+// never started has no workers to wait for: stopping one must return at once,
+// or a failed startup that unwinds through Close would hang forever instead
+// of reporting the failure that caused it.
 func (p *Pool) Stop() {
 	if p.stopped.Swap(true) {
 		return // Already stopped.
 	}
 	close(p.quit)
-	<-p.done
+	if p.started.Load() {
+		<-p.done
+	}
 }
 
 // IsActive returns true if the pool has been started and not yet stopped.
