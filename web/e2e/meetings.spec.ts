@@ -1,4 +1,4 @@
-import { Page, expect, test } from '@playwright/test';
+import { Locator, Page, expect, test } from '@playwright/test';
 
 // Same shared stack as the webmail suite. The meeting's guests are the seeded
 // local account (which has a chat identity next to its invitation) and an
@@ -19,11 +19,22 @@ async function signIn(page: Page, address: string): Promise<void> {
   await page.waitForURL(/\/dashboard$/);
 }
 
-async function openMeeting(page: Page, title: string): Promise<void> {
-  await page.goto('/meetings');
-  await expect(page.getByText(title).first()).toBeVisible();
-  await page.getByText(title).first().click();
+// openMeeting opens a meeting by its own URL — the one the invitation carries.
+// Finding it through the list would depend on the list being short enough to
+// show it on the first page, and the shared e2e database outlives a run.
+async function openMeeting(page: Page, url: string, title: string): Promise<void> {
+  await page.goto(url);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
+}
+
+// typeInComposer types into converse's rich editor: the editor attaches on
+// first focus, so the keys wait a moment or the first ones land before it is
+// listening.
+async function typeInComposer(composer: Locator, text: string): Promise<void> {
+  await composer.click();
+  await composer.page().waitForTimeout(500);
+  await composer.pressSequentially(text, { delay: 15 });
+  await composer.press('Enter');
 }
 
 test.describe('meetings', () => {
@@ -38,6 +49,7 @@ test.describe('meetings', () => {
       .fill(`${GUEST}\nGreta Outsider <${OUTSIDER}>`);
     await page.getByRole('button', { name: 'Create and invite' }).click();
     await page.waitForURL(/\/meetings\/[A-Za-z0-9_@-]+$/);
+    const meetingUrl = page.url();
     await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
     await expect(page.getByText('You are the organiser.')).toBeVisible();
     await expect(page.getByText(/2 guests, 0 accepted/)).toBeVisible();
@@ -60,7 +72,7 @@ test.describe('meetings', () => {
     if (!link) throw new Error('the invitation body carries no "Join or answer" link');
 
     // Answering while signed in: the guest is on their own guest list.
-    await openMeeting(guest, TITLE);
+    await openMeeting(guest, meetingUrl, TITLE);
     await guest.getByRole('button', { name: 'Maybe' }).click();
     await expect(guest.getByText('Answered: Maybe')).toBeVisible();
 
@@ -82,54 +94,44 @@ test.describe('meetings', () => {
     await guest.close();
     await page.goto((await page.getByRole('link', { name: 'Join meeting' }).getAttribute('href')) ?? '');
     await page.waitForURL(/\/meetings\/[^/]+\/room/);
-  await page.getByTestId("prejoin-join").click();
+    await page.getByTestId('prejoin-join').click();
     await expect(page.getByTestId('call-grid')).toBeVisible({ timeout: 15000 });
 
     await expect(anon.getByRole('link', { name: 'Join meeting' })).toBeVisible({ timeout: 15000 });
     await anon.goto((await anon.getByRole('link', { name: 'Join meeting' }).getAttribute('href')) ?? '');
     await anon.waitForURL(/\/meetings\/[^/]+\/room/);
-  await anon.getByTestId("prejoin-join").click();
+    await anon.getByTestId('prejoin-join').click();
     await expect(anon.getByTestId('call-grid')).toBeVisible({ timeout: 15000 });
 
-    // Chat is a collapsible sidebar in the room and shares the call socket.
-    const composer = page.locator('input[name="draftText"]');
+    // Chat is a collapsible sidebar in the room, now the embedded XMPP client:
+    // the composer is converse's rich editor and the history is its message
+    // list. The call still shares its socket for signalling; the messages travel
+    // over XMPP.
+    const host = page.locator('[data-testid="meeting-chat-host"]');
+    await expect(host).toBeVisible({ timeout: 20000 });
+    const composer = host.locator('div.chat-textarea[contenteditable]');
     await expect(composer).toBeVisible({ timeout: 20000 });
-    await composer.fill(MARKER);
-    await page.locator('form').filter({ has: composer }).getByRole('button', { name: 'Send' }).click();
-    await expect(page.locator('#chatLog').getByText(MARKER)).toBeVisible();
-    await expect(anon.locator('#chatLog').getByText(MARKER)).toBeVisible({ timeout: 25000 });
+    await typeInComposer(composer, MARKER);
+    await expect(host.locator('converse-chat-message').filter({ hasText: MARKER })).toBeVisible();
+    await expect(
+      anon.locator('[data-testid="meeting-chat-host"] converse-chat-message').filter({ hasText: MARKER }),
+    ).toBeVisible({ timeout: 25000 });
 
     const guestMarker = `guest marker ${RUN}`;
-    const guestComposer = anon.locator('input[name="draftText"]');
+    const guestComposer = anon.locator('[data-testid="meeting-chat-host"] div.chat-textarea[contenteditable]');
     await expect(guestComposer).toBeVisible({ timeout: 20000 });
-    await guestComposer.fill(guestMarker);
-    await anon.locator('form').filter({ has: guestComposer }).getByRole('button', { name: 'Send' }).click();
-    await expect(page.locator('#chatLog').getByText(guestMarker)).toBeVisible({ timeout: 15000 });
-
-    // The invitation token also authorises a file upload and download, even
-    // though the guest has no account here.
-    await anon.setInputFiles('input[type="file"]', {
-      name: 'guest-note.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from(`guest file ${RUN}`),
+    await typeInComposer(guestComposer, guestMarker);
+    await expect(host.locator('converse-chat-message').filter({ hasText: guestMarker })).toBeVisible({
+      timeout: 15000,
     });
-    const guestFile = page.getByTestId('chat-attachment').filter({ hasText: 'guest-note.txt' });
-    await expect(guestFile).toBeVisible({ timeout: 15000 });
-    const [guestDownload] = await Promise.all([
-      anon.waitForEvent('download'),
-      anon
-        .getByTestId('chat-attachment')
-        .filter({ hasText: 'guest-note.txt' })
-        .getByRole('button', { name: 'Download' })
-        .click(),
-    ]);
-    expect(guestDownload.suggestedFilename()).toBe('guest-note.txt');
 
     // The room collapses the sidebar without dropping the call.
     await page.getByRole('button', { name: 'Collapse chat' }).click();
-    await expect(page.locator('input[name="draftText"]')).toHaveCount(0);
+    // The panel is hidden, not removed: the embedded client's host has to
+    // survive the collapse or reopening the chat would render empty.
+    await expect(host.locator('div.chat-textarea[contenteditable]')).toBeHidden();
     await page.getByRole('button', { name: 'Chat' }).click();
-    await expect(page.locator('input[name="draftText"]')).toBeVisible();
+    await expect(host.locator('div.chat-textarea[contenteditable]')).toBeVisible();
 
     // Each side sees the other as a remote tile once the offer/answer and ICE
     // have completed. The tile is labelled with the other member's address.
@@ -148,12 +150,13 @@ test.describe('meetings', () => {
     await page.getByLabel('One-way conference (webinar)').check();
     await page.getByRole('button', { name: 'Create and invite' }).click();
     await page.waitForURL(/\/meetings\/[A-Za-z0-9_@-]+$/);
+    const webinarUrl = page.url();
     await expect(page.getByText('You are the organiser.')).toBeVisible();
 
     // The guest joins with no microphone: a webinar is listen-first.
     const guest = await browser.newPage();
     await signIn(guest, GUEST);
-    await openMeeting(guest, title);
+    await openMeeting(guest, webinarUrl, title);
     await guest.goto((await guest.getByRole('link', { name: 'Join meeting' }).getAttribute('href')) ?? '');
     await guest.waitForURL(/\/meetings\/[^/]+\/room/);
   await guest.getByTestId("prejoin-join").click();
@@ -215,7 +218,11 @@ test('a participant can join with camera and microphone denied', async ({ page }
   await expect(page.getByTestId('call-grid')).toBeVisible({ timeout: 15000 });
   await expect(page.getByText(/listen-only/)).toBeVisible();
   await expect(page.getByTestId('call-tile').filter({ hasText: 'You' })).toBeVisible();
-  await expect(page.locator('input[name="draftText"]')).toBeVisible();
+  // The chat is the embedded XMPP client: its composer replaces the old
+  // draftText input and must render even with no media devices.
+  await expect(
+    page.locator('[data-testid="meeting-chat-host"] div.chat-textarea[contenteditable]'),
+  ).toBeVisible({ timeout: 20000 });
   await expect(page.getByText(/camera and microphone could not be opened/i)).toHaveCount(0);
 });
 

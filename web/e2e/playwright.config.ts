@@ -9,6 +9,9 @@ const base = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: '.',
   testMatch: /.*\.spec\.ts/,
+  // The cluster suite needs the two-instance stack and runs under its own
+  // config; here it would only ever fail against the single instance.
+  testIgnore: /cluster.*\.spec\.ts/,
   timeout: 90_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,

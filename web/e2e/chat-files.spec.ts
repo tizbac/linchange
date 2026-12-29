@@ -1,8 +1,10 @@
 import { Page, expect, test } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
 
-// A file sent into a meeting's chat is stored once in the blob store and
-// downloaded by the other side through the room's membership check.
+// A file sent into a meeting's chat travels the XMPP way: the embedded client
+// uploads it to the deployment's HTTP upload service (XEP-0363), the room
+// carries the file's URL as a message, and the other side reads the bytes back
+// from the unified blob store through that URL.
+
 const USER = process.env.E2E_USER ?? 'e2e-user@example.com';
 const PASS = process.env.E2E_PASSWORD ?? 'correct horse battery staple';
 const GUEST = 'e2e-other@example.com';
@@ -14,6 +16,15 @@ async function signIn(page: Page, address: string): Promise<void> {
   await page.getByLabel('Password').fill(PASS);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/dashboard$/);
+}
+
+// roomChat waits for the meeting's embedded chat client to reach the room: the
+// composer only exists once converse has connected and joined, so it is the
+// readiness signal for everything the test does with the panel.
+async function roomChat(page: Page) {
+  const host = page.locator('[data-testid="meeting-chat-host"]');
+  await expect(host.locator('div.chat-textarea[contenteditable]')).toBeVisible({ timeout: 30000 });
+  return host;
 }
 
 test('a file sent in the meeting chat is downloadable by the other side', async ({ page, browser }) => {
@@ -31,38 +42,40 @@ test('a file sent in the meeting chat is downloadable by the other side', async 
 
   await page.goto((await page.getByRole('link', { name: 'Join meeting' }).getAttribute('href')) ?? '');
   await page.waitForURL(/\/meetings\/[^/]+\/room/);
-  await page.getByTestId("prejoin-join").click();
-  await expect(page.locator('input[name="draftText"]')).toBeVisible({ timeout: 20000 });
+  await page.getByTestId('prejoin-join').click();
+  const host = await roomChat(page);
 
   const guest = await browser.newPage();
   await signIn(guest, GUEST);
   await guest.goto(meetingUrl);
   await guest.goto((await guest.getByRole('link', { name: 'Join meeting' }).getAttribute('href')) ?? '');
   await guest.waitForURL(/\/meetings\/[^/]+\/room/);
-  await guest.getByTestId("prejoin-join").click();
-  await expect(guest.locator('input[name="draftText"]')).toBeVisible({ timeout: 20000 });
+  await guest.getByTestId('prejoin-join').click();
+  const guestHost = await roomChat(guest);
 
-  // The composer's hidden file input is what the paperclip opens.
-  await page.setInputFiles('input[type="file"]', {
+  // The paperclip's hidden file input is what carries the file: the client
+  // discovers the upload service, asks for a slot and puts the bytes.
+  await host.locator('input.fileupload').setInputFiles({
     name: 'notes.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from(body),
   });
 
-  // Both sides see the attachment chip; the sender gets it immediately and
-  // the guest after the socket fans the stored message out.
-  await expect(page.getByTestId('chat-attachment').first()).toContainText('notes.txt');
-  await expect(guest.getByTestId('chat-attachment').first()).toContainText('notes.txt', {
-    timeout: 20000,
-  });
+  // The sender's message is the file's URL once the upload is done, and the
+  // room delivers the same message to the other side.
+  const senderMsg = host.locator('converse-chat-message').filter({ hasText: '/xmpp/files/' });
+  await expect(senderMsg.first()).toBeVisible({ timeout: 20000 });
+  const guestMsg = guestHost.locator('converse-chat-message').filter({ hasText: '/xmpp/files/' });
+  await expect(guestMsg.first()).toBeVisible({ timeout: 20000 });
 
-  const [download] = await Promise.all([
-    guest.waitForEvent('download'),
-    guest.getByRole('button', { name: 'Download' }).first().click(),
-  ]);
-  const path = await download.path();
-  if (!path) throw new Error('the download produced no file');
-  expect(await readFile(path, 'utf8')).toBe(body);
+  // The URL is the file: read it back through the guest's own context and the
+  // bytes are the bytes sent.
+  const text = await guestMsg.first().innerText();
+  const url = /https?:\/\/\S*\/xmpp\/files\/\S+/.exec(text)?.[0];
+  if (!url) throw new Error('the delivered message carries no file URL');
+  const res = await guest.request.get(url);
+  expect(res.ok()).toBeTruthy();
+  expect(await res.text()).toBe(body);
 
   await guest.close();
 });

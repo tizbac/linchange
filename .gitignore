@@ -13,6 +13,8 @@
 /.certs/
 linchange.dev.yaml
 .e2e-linchange.yaml
+.e2e-cluster-a.yaml
+.e2e-cluster-b.yaml
 
 # Web interface
 /web/node_modules/

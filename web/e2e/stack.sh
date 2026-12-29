@@ -91,13 +91,16 @@ awk -v port="$PORT" '
 # not serve, so a test that follows its own invitation lands on a dead page.
 # The value is written under the heading (or a heading is added) rather than
 # appended, because two public_url lines in one block are refused, not merged.
+# The per-organiser meeting ceiling is lifted with it: the e2e database
+# outlives a run and every run books meetings that stay non-expired.
 awk -v port="$PORT" '
-  BEGIN { url = "  public_url: http://127.0.0.1:" port }
-  /^meetings:/ { print; print url; inmeetings = 1; seen = 1; next }
+  BEGIN { url = "  public_url: http://127.0.0.1:" port; limit = "  max_active_per_user: 500" }
+  /^meetings:/ { print; print url; print limit; inmeetings = 1; seen = 1; next }
   inmeetings && /^  public_url:/ { next }
+  inmeetings && /^  max_active_per_user:/ { next }
   inmeetings && /^[^ ]/ { inmeetings = 0 }
   { print }
-  END { if (!seen) { print "meetings:"; print url } }
+  END { if (!seen) { print "meetings:"; print url; print limit } }
 ' .e2e-linchange.yaml > .e2e-linchange.yaml.tmp \
   && mv .e2e-linchange.yaml.tmp .e2e-linchange.yaml
 
