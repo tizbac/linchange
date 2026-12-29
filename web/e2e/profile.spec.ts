@@ -26,7 +26,9 @@ test('the profile page saves a recovery email and starts a 2FA setup', async ({ 
   await page.locator('input[name="recoveryPassword"]').fill(PASS);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Recovery email saved.')).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('input[name="recoveryEmail"]')).toHaveValue(recovery);
+  // A brand-new address is not adopted until it is verified, so the reloaded
+  // profile carries no recovery address yet and the field comes back empty.
+  await expect(page.locator('input[name="recoveryEmail"]')).toHaveValue('');
 
   // Starting the setup returns a QR code and one-time recovery codes. The
   // enrolment stays disabled until a code is confirmed, so this does not
