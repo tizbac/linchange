@@ -1,4 +1,15 @@
-import { Component, HostListener, LOCALE_ID, OnInit, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  LOCALE_ID,
+  OnDestroy,
+  OnInit,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth/auth.service';
 import { ThemeOption } from './core/auth/models';
@@ -31,7 +42,7 @@ function isFullScreen(url: string): boolean {
   imports: [RouterOutlet, RouterLink, RouterLinkActive, ChatWidgetComponent],
   templateUrl: './app.html',
 })
-export class App implements OnInit {
+export class App implements OnInit, OnDestroy {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly xmpp = inject(XmppService);
@@ -63,10 +74,35 @@ export class App implements OnInit {
     { key: 'meetings', path: '/meetings', label: $localize`:@@nav.meetingsMenu:Meetings` },
   ];
 
+  // The shell header's height, published as --shell-header-h: the chat
+  // widget's expanded panel hangs below the sticky header instead of covering
+  // it, so the Chat app keeps the navigation bar. The header appears once
+  // signed in and is absent on full-screen routes, so the observer is
+  // re-attached whenever it comes and goes.
+  private readonly shellHeader = viewChild<ElementRef<HTMLElement>>('shellHeader');
+  private headerObserver?: ResizeObserver;
+
   constructor() {
     // The page's own locale, not the browser's, is what dates in mail and
     // calendar views should use.
     setUILocale(this.locale);
+    effect(() => {
+      this.headerObserver?.disconnect();
+      const el = this.shellHeader()?.nativeElement;
+      if (!el) {
+        document.documentElement.style.removeProperty('--shell-header-h');
+        return;
+      }
+      const publish = () =>
+        document.documentElement.style.setProperty('--shell-header-h', `${el.offsetHeight}px`);
+      publish();
+      this.headerObserver = new ResizeObserver(publish);
+      this.headerObserver.observe(el);
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.headerObserver?.disconnect();
   }
 
   ngOnInit(): void {

@@ -237,3 +237,14 @@ body {
 .converse-meeting-host converse-split-resize {
   display: none;
 }
+
+/* converse's base rule ties --button-text-color to --background-color, so
+   every icon and default button takes the colour of the surface behind it —
+   black-on-dark in the dark theme, pale-on-pale in the light one. They are
+   foreground: read the theme's text colour instead. The host-prefixed
+   selector out-specifies converse's own `.conversejs` declaration however
+   the two stylesheets are ordered. */
+.converse-embed .conversejs,
+.converse-meeting-host .conversejs {
+  --button-text-color: var(--foreground-color);
+}

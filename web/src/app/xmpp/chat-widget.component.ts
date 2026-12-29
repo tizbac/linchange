@@ -25,8 +25,9 @@ import { XmppService } from '../core/xmpp/xmpp.service';
     <div
       class="fixed z-40 flex flex-col overflow-hidden"
       [class]="xmpp.widgetExpanded()
-        ? 'inset-0 bg-white dark:bg-slate-900'
+        ? 'left-0 right-0 bottom-0 bg-white dark:bg-slate-900'
         : 'bottom-4 right-4 h-[32rem] w-[24rem] rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900'"
+      [style.top]="xmpp.widgetExpanded() ? 'var(--shell-header-h, 0px)' : null"
       [style.display]="xmpp.widgetOpen() ? '' : 'none'"
       data-testid="chat-widget-panel"
     >
