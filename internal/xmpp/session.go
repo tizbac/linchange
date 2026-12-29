@@ -193,18 +193,27 @@ func (s *Server) serve(ctx context.Context, rw io.ReadWriter, framing bool) {
 		}
 		return bound, nil
 	})
-	// The session is marked Secure: linchange terminates TLS at its listener or
-	// a reverse proxy, exactly as it does for the HTTP API, so the XMPP server
-	// trusts the transport it is handed. The Secure bit is what makes the SASL
-	// and bind features advertise at all — without it a client is offered no
-	// way to authenticate. The plaintext TCP listener stays a private-network
-	// convenience (see Options); a deployment that exposes it exposes the
-	// credential exchange, TLS or nothing.
+	// A TCP connection on a certified listener starts plaintext and upgrades on
+	// STARTTLS: that is what the client port is standardised to, and what every
+	// real client (Conversations included) negotiates before it will send a
+	// credential. The session is therefore not Secure yet, and the feature list
+	// leads with the upgrade; SASL and bind appear on the reopened stream. The
+	// WebSocket path is already secure (TLS terminates at the HTTP layer) and a
+	// certificate-less TCP listener stays a private-network convenience: both
+	// keep the Secure bit so SASL and bind advertise at once — without it a
+	// client is offered no way to authenticate.
+	state := xmpp.Secure
 	streamCfg := xmpp.StreamConfig{
 		Features: []xmpp.StreamFeature{
 			xmpp.SASLServer(permissions, sasl.Plain),
 			bind,
 		},
+	}
+	if !framing && s.tlsConfig != nil {
+		state = 0
+		streamCfg.Features = append(
+			[]xmpp.StreamFeature{xmpp.StartTLS(s.tlsConfig.Clone())},
+			streamCfg.Features...)
 	}
 	cfg := func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
 		return streamCfg
@@ -216,7 +225,7 @@ func (s *Server) serve(ctx context.Context, rw io.ReadWriter, framing bool) {
 		// negotiation run underneath it.
 		negotiate = websocket.Negotiator(cfg)
 	}
-	session, err := xmpp.ReceiveSession(ctx, rw, xmpp.Secure, negotiate)
+	session, err := xmpp.ReceiveSession(ctx, rw, state, negotiate)
 	if err != nil {
 		if !errors.Is(err, errAuthFailed) {
 			s.log.Debug("xmpp: stream closed", "error", err)

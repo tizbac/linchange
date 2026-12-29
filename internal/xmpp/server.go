@@ -62,7 +62,8 @@ type Options struct {
 	// at (attachment uploads and files); the XEP-0363 slot URLs are built
 	// from it.
 	PublicURL string
-	// TLS certifies the listener when both files are set; without them the
+	// TLS certifies the listener when both files are set: the listener then
+	// advertises STARTTLS and upgrades the stream on request. Without them the
 	// listener speaks plaintext and must stay on a private network.
 	TLSCert string
 	TLSKey  string
@@ -214,9 +215,12 @@ func (s *Server) Start(ctx context.Context) error {
 			}
 			return fmt.Errorf("xmpp: accepting: %w", err)
 		}
-		if s.tlsConfig != nil {
-			conn = tls.Server(conn, s.tlsConfig.Clone())
-		}
+		// A TLS-configured listener upgrades on STARTTLS request, the way the
+		// client port is standardised: the stream opens plaintext and the
+		// feature list offers the upgrade before anything else. Wrapping the
+		// connection before the stream exists would leave every real client
+		// (which negotiates STARTTLS on the client port) unable to speak to it
+		// at all.
 		go s.serve(ctx, conn, false)
 	}
 }
