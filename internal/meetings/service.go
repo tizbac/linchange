@@ -1062,8 +1062,12 @@ func (s *Service) openXMPPRoomBestEffort(ctx context.Context, meeting *store.Mee
 	organizer string, invitees []store.MeetingInvite, title string) {
 	domain := s.xmpp.Domain()
 	// The room's local part names the meeting, so a room is recognisable in
-	// the roster and in the archive; Create de-duplicates taken slugs.
-	local := "meet-" + strings.ToLower(meeting.UID)
+	// the roster and in the archive; Create de-duplicates taken slugs. The
+	// meeting's UID is a calendar-style UID carrying a domain suffix, and a
+	// JID's local part cannot carry an "@" of its own, so the local part takes
+	// the random part only.
+	uid := strings.SplitN(strings.ToLower(meeting.UID), "@", 2)[0]
+	local := "meet-" + uid
 	jid := s.xmpp.Rooms().RoomJID(local)
 	room, err := s.xmpp.Rooms().GetByJID(ctx, jid)
 	if err != nil {
@@ -1099,6 +1103,37 @@ func (s *Service) openXMPPRoomBestEffort(ctx context.Context, meeting *store.Mee
 		}
 		if err := s.xmpp.Rooms().AddMember(ctx, room.ID, address, xmpp.AffiliationMember); err != nil {
 			s.log.Warn("meeting chat: adding an invitee failed",
+				"meeting", meeting.UID, "error", err)
+		}
+	}
+	// The call still rides the native chat socket, and the socket resolves its
+	// rooms against native conversations. Keep an anchor conversation keyed by
+	// the room's JID so the call's frames — join, media, hand, floor — resolve
+	// against the same name the meeting carries. The room's messages live in
+	// XMPP now; this row is the socket's identity, never a chat surface.
+	if s.chat != nil {
+		presenter := strings.ToLower(strings.TrimSpace(meeting.Host))
+		if presenter == "" {
+			presenter = organizer
+		}
+		members := []string{organizer}
+		for _, inv := range invitees {
+			address := strings.ToLower(strings.TrimSpace(inv.Address))
+			if address != "" && address != organizer {
+				members = append(members, address)
+			}
+		}
+		if _, err := s.chat.CreateMeetingRoom(ctx, s.db, chat.CreateRequest{
+			Kind:       chat.KindMeeting,
+			Title:      title,
+			Members:    members,
+			CreatedBy:  organizer,
+			MeetingUID: meeting.UID,
+			OneWay:     meeting.OneWay,
+			Presenter:  presenter,
+			UID:        jid,
+		}); err != nil {
+			s.log.Warn("meeting chat: anchoring the call room failed",
 				"meeting", meeting.UID, "error", err)
 		}
 	}

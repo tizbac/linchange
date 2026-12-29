@@ -41,6 +41,10 @@ func (s *Server) mountMeetings(r chi.Router) {
 		// token is exchanged for the JID and password the embedded client signs
 		// in with. Rooms created before the XMPP conversion have none.
 		r.Post("/{uid}/xmpp-credential", s.handleMeetingInviteXMPPCredential)
+		// The connection settings the embedded client needs — the same ones the
+		// signed-in /xmpp/config returns, minus the signer's own JID, which the
+		// credential above carries.
+		r.Get("/{uid}/xmpp-config", s.handleMeetingInviteXMPPConfig)
 	})
 
 	r.Route("/meetings", func(r chi.Router) {
@@ -278,6 +282,28 @@ func (s *Server) handleMeetingInviteXMPPCredential(w http.ResponseWriter, r *htt
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]string{"jid": guestJID, "password": password})
+}
+
+// handleMeetingInviteXMPPConfig gives a guest holding their invitation link the
+// connection settings the embedded meeting client needs: the deployment's XMPP
+// domain, the conference domain and the socket path. The guest's own JID is not
+// part of it — the credential endpoint above carries that.
+func (s *Server) handleMeetingInviteXMPPConfig(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	if _, err := s.meetings.GetByInvite(r.Context(), meetingUID(r),
+		q.Get("to"), q.Get("token")); err != nil {
+		s.writeError(w, mapErrorCode(err), err.Error())
+		return
+	}
+	if s.xmpp == nil {
+		s.writeError(w, http.StatusNotFound, "this deployment has no chat server")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]any{
+		"domain":         s.xmpp.Domain(),
+		"conference":     s.xmpp.ConferenceDomain(),
+		"websocket_path": s.xmpp.WebSocketPath(),
+	})
 }
 
 // handleMeetingInviteUploadAttachment stores a file for a guest's room. The

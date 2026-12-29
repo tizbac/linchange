@@ -118,6 +118,11 @@ type CreateRequest struct {
 	// and everybody else asks for the floor.
 	OneWay    bool
 	Presenter string
+	// UID names the conversation explicitly instead of drawing a random one.
+	// A converted meeting anchors its call socket with a conversation keyed by
+	// its XMPP room JID, so the socket's frames resolve against the same name
+	// the meeting carries.
+	UID string
 }
 
 // Service is the chat store and the rules over it.
@@ -230,8 +235,12 @@ func (s *Service) create(ctx context.Context, q store.Querier, req CreateRequest
 		members = withMember(members, createdBy)
 	}
 
+	uid := newUID()
+	if named := strings.TrimSpace(req.UID); named != "" {
+		uid = named
+	}
 	conv := Conversation{
-		UID:       newUID(),
+		UID:       uid,
 		Kind:      kind,
 		Title:     strings.TrimSpace(req.Title),
 		CreatedBy: createdBy,
